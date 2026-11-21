@@ -16,10 +16,7 @@ struct FillerRulesTests {
 
     /// The cases of the evaluation set, read from the source tree.
     static let cases: [Case] = {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Tools/rewrite-eval/cases.jsonl")
+        let url = RewriteEvalFiles.folder.appendingPathComponent("cases.jsonl")
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let decoder = JSONDecoder()
         return text.split(separator: "\n").compactMap { line in

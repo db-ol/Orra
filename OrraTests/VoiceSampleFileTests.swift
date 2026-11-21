@@ -624,7 +624,7 @@ struct VoiceSampleFileTests {
     /// The code that keeps the sample on disk has no logger and prints nothing, and the
     /// log lines of Speak Translation name lengths and reasons, never the audio or the words.
     @Test func neitherTheAudioNorTheWordsAreLogged() throws {
-        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Orra")
+        let folder = SourceTree.root.appendingPathComponent("Orra")
         let fileSource = try String(contentsOf: folder.appendingPathComponent("VoiceSampleFile.swift"), encoding: .utf8)
         for call in ["Logger", "logger", "print(", "NSLog", "os_log", "ProblemReport"] {
             #expect(!fileSource.contains(call), "VoiceSampleFile.swift uses \(call)")

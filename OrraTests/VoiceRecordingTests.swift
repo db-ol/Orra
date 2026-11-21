@@ -285,7 +285,7 @@ struct VoiceRecordingTests {
     // MARK: Memory only
 
     @Test func theRecordingCodeHasNoWayToWriteAFile() throws {
-        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Orra")
+        let folder = SourceTree.root.appendingPathComponent("Orra")
         for name in ["VoiceRecording.swift", "VoiceRecordingSheet.swift"] {
             let source = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
             for call in ["FileManager", "write(to", "AVAudioFile", "createFile", "UserDefaults", "FileHandle", "NSTemporaryDirectory", "temporaryDirectory"] {

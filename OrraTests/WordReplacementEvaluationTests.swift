@@ -28,8 +28,7 @@ struct WordReplacementEvaluationTests {
     /// Every text of the evaluation sets in Tools/rewrite-eval: dictations, their cleaned
     /// and translated forms, and the number cases.
     static let texts: [String] = {
-        let tools = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Tools/rewrite-eval")
+        let tools = RewriteEvalFiles.folder
         var texts: [String] = []
         for file in ["cases.jsonl", "adversarial.jsonl", "numbers.jsonl"] {
             guard let content = try? String(contentsOf: tools.appendingPathComponent(file), encoding: .utf8) else { continue }

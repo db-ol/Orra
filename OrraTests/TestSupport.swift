@@ -161,12 +161,14 @@ enum EvaluationData {
     }
 }
 
+/// The repository's source tree, the folder that holds Orra, OrraTests and Tools.
+enum SourceTree {
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+}
+
 /// The cases of Tools/rewrite-eval, one JSON object per line.
 enum RewriteEvalFiles {
-    static let folder = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .appendingPathComponent("Tools/rewrite-eval")
+    static let folder = SourceTree.root.appendingPathComponent("Tools/rewrite-eval")
 
     /// The objects of a file in the folder.
     static func objects(_ file: String) throws -> [[String: Any]] {
