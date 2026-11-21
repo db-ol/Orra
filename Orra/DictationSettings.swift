@@ -118,22 +118,12 @@ private struct CleanupToggle: View {
             get: { cleanup.isOn },
             set: { $0 ? cleanup.turnOn() : cleanup.turnOff() }
         )) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Clean up with a local model")
-                    Group {
-                        Text("Removes fillers and applies spoken self corrections, such as “三点，哦不对，四点”. It needs a \(size) download and about 4 GB of memory, adds under a second to a short dictation and more to a long one, and runs on this Mac. Paste Original Text in the Orra menu brings back the text from before the cleanup.")
-                        if language != .chinese {
-                            Text("Clean Up Text works on English sentences only for now.")
-                        }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            } icon: {
-                Image(systemName: "wand.and.sparkles")
-            }
+            DescribedLabel(
+                title: "Clean up with a local model",
+                detail: "Removes fillers and applies spoken self corrections, such as “三点，哦不对，四点”. It needs a \(size) download and about 4 GB of memory, adds under a second to a short dictation and more to a long one, and runs on this Mac. Paste Original Text in the Orra menu brings back the text from before the cleanup.",
+                systemImage: "wand.and.sparkles",
+                note: language == .chinese ? nil : "Clean Up Text works on English sentences only for now."
+            )
         }
         // Off while Orra looks for the model on disk, a moment at launch.
         .disabled(!cleanup.isOn && !cleanup.canTurnOn)
@@ -162,22 +152,12 @@ private struct PolishToggle: View {
             get: { cleanup.polishIsOn },
             set: { $0 ? cleanup.turnOnPolish() : cleanup.turnOffPolish() }
         )) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Polish with a local model")
-                    Group {
-                        Text("Rewrites what you say as clear, concise written text with the model of Clean Up Text, which adds time to a dictation as cleanup does. A rewrite can leave out a detail or change what you meant, most often in Concise. Paste Original Text in the Orra menu brings back the text from before it.")
-                        if language != .chinese {
-                            Text("Polishing works on English sentences only for now.")
-                        }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            } icon: {
-                Image(systemName: "pencil.line")
-            }
+            DescribedLabel(
+                title: "Polish with a local model",
+                detail: "Rewrites what you say as clear, concise written text with the model of Clean Up Text, which adds time to a dictation as cleanup does. A rewrite can leave out a detail or change what you meant, most often in Concise. Paste Original Text in the Orra menu brings back the text from before it.",
+                systemImage: "pencil.line",
+                note: language == .chinese ? nil : "Polishing works on English sentences only for now."
+            )
         }
         // Off while Orra looks for the model on disk, a moment at launch.
         .disabled(!cleanup.polishIsOn && !cleanup.canTurnOn)
