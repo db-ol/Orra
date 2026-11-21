@@ -16,7 +16,6 @@ final class ProjectsWindowModel {
     nonisolated enum Notice: Equatable, Sendable {
         /// What Explain Message Selected in Mail found, when it found no email to show.
         case selection(ProjectsRuntime.SelectedMessage)
-        case projectNotSaved
         case projectNotForgotten
         case ruleNotSaved
         case ruleNotRemoved
