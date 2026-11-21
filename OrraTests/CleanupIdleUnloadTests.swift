@@ -271,7 +271,7 @@ struct CleanupIdleUnloadTests {
         #expect(fake.events == ["load", "unload"])
         #expect(cleanup.engineState == .unloadedWhileIdle)
         // Settings still shows cleanup as working, since the next dictation loads it.
-        #expect(CleanupLabels.status(cleanup.models.state, engine: cleanup.engineState, total: cleanup.models.manifest.totalBytes, use: .cleanup) == nil)
+        #expect(!CleanupLabels.showsStatus(cleanup.models.state, engine: cleanup.engineState))
         #expect(cleanup.isOn)
     }
 
@@ -619,7 +619,7 @@ struct CleanupIdleUnloadTests {
         try await unloadWhileIdle(cleanup)
         #expect(fake.events == ["load", "unload"])
         // Ready in Settings, but no translation can start on a model out of memory.
-        #expect(CleanupLabels.status(cleanup.models.state, engine: cleanup.engineState, total: cleanup.models.manifest.totalBytes, use: .translation) == nil)
+        #expect(!CleanupLabels.showsStatus(cleanup.models.state, engine: cleanup.engineState))
         #expect(cleanup.translation.isReady() == false)
         #expect(await cleanup.translation.waitUntilLoaded() == false)
         cleanup.dictationStarted()

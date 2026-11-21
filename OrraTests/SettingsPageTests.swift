@@ -145,13 +145,19 @@ struct SettingsPageTests {
     }
 
     /// The status row under the switch of Clean Up Text: nothing while cleanup has its
-    /// model ready, and where the model stands otherwise.
+    /// model ready or while the files are checked, and where the model stands otherwise.
     @Test func theCleanupRowSaysWhereTheModelStands() {
-        #expect(CleanupLabels.status(.installed(URL(fileURLWithPath: "/")), engine: .ready, total: 100, use: .cleanup) == nil)
-        #expect(CleanupLabels.status(.installed(URL(fileURLWithPath: "/")), engine: .loading, total: 100, use: .cleanup) == "Loading the cleanup model…")
-        #expect(CleanupLabels.status(.installed(URL(fileURLWithPath: "/")), engine: .failed, total: 100, use: .cleanup) == "The cleanup model could not be loaded")
-        #expect(CleanupLabels.status(.missing(bytesPresent: 0), engine: .unloaded, total: 100, use: .cleanup) == "The cleanup model is not on this Mac yet. Until it is, Orra pastes the text without cleanup.")
-        #expect(CleanupLabels.status(.downloading(bytes: 50, source: nil), engine: .unloaded, total: 100, use: .cleanup)?.hasPrefix("Downloading the cleanup model: 50%") == true)
+        let installed = ModelInstaller.State.installed(URL(fileURLWithPath: "/"))
+        #expect(!CleanupLabels.showsStatus(installed, engine: .ready))
+        #expect(!CleanupLabels.showsStatus(installed, engine: .unloadedWhileIdle))
+        #expect(!CleanupLabels.showsStatus(.checking, engine: .unloaded))
+        #expect(CleanupLabels.showsStatus(installed, engine: .loading))
+        #expect(CleanupLabels.showsStatus(installed, engine: .failed))
+        #expect(CleanupLabels.showsStatus(.missing(bytesPresent: 0), engine: .unloaded))
+        #expect(CleanupLabels.showsStatus(.downloading(bytes: 50, source: nil), engine: .unloaded))
+        #expect(CleanupLabels.failedToLoad(.cleanup) == "The cleanup model could not be loaded")
+        #expect(CleanupLabels.lines(.missing(bytesPresent: 0), total: 100) == ["The cleanup model is not on this Mac yet. Until it is, Orra pastes the text without cleanup."])
+        #expect(CleanupLabels.progress(bytes: 50, total: 100).hasPrefix("Downloading the cleanup model: 50%"))
     }
 
     /// The target picker on the Translation page shows each direction with its
@@ -178,7 +184,6 @@ struct SettingsPageTests {
         #expect(CleanupLabels.loading(.translation) == "Loading the local model…")
         #expect(CleanupLabels.loading(.cleanup) == "Loading the cleanup model…")
         #expect(CleanupLabels.progress(bytes: 50, total: 100, use: .translation).hasPrefix("Downloading the local model: 50%"))
-        #expect(CleanupLabels.status(.installed(URL(fileURLWithPath: "/")), engine: .loading, total: 100, use: .translation) == "Loading the local model…")
     }
 
     /// Captions listen to, on the Meeting Interpretation page and in the caption window,

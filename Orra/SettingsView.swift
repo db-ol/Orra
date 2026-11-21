@@ -446,7 +446,7 @@ struct ModelStatusRow: View {
     let symbol: String
 
     var body: some View {
-        if CleanupLabels.status(cleanup.models.state, engine: cleanup.engineState, total: cleanup.models.manifest.totalBytes, use: use) != nil {
+        if CleanupLabels.showsStatus(cleanup.models.state, engine: cleanup.engineState) {
             Label {
                 LocalModelStatus(cleanup: cleanup, use: use)
             } icon: {
@@ -585,22 +585,20 @@ nonisolated enum CleanupLabels {
         }
     }
 
-    /// One line on the page under Clean Up Text, Polish or Translation while it is on and
-    /// the model is not ready, or nil once it is. The status row under the switch shows the details.
-    static func status(_ state: ModelInstaller.State, engine: TextCleanup.EngineState, total: Int64, use: Use) -> String? {
+    /// Whether the row under the switch of Clean Up Text, Polish or Translation shows,
+    /// which it does while the model is not ready. LocalModelStatus shows what the row
+    /// says, and shows nothing in the states left out here.
+    static func showsStatus(_ state: ModelInstaller.State, engine: TextCleanup.EngineState) -> Bool {
         switch state {
         case .installed:
             switch engine {
-            case .unloaded, .loading: loading(use)
-            case .ready, .unloadedWhileIdle: nil
-            case .failed: failedToLoad(use)
+            case .unloaded, .loading, .failed: true
+            case .ready, .unloadedWhileIdle: false
             }
         case .checking:
-            nil
-        case .downloading(let bytes, _):
-            progress(bytes: bytes, total: total, use: use)
-        case .verifying, .missing, .failed:
-            lines(state, total: total, use: use).joined(separator: " ")
+            false
+        case .downloading, .verifying, .missing, .failed:
+            true
         }
     }
 }
