@@ -60,19 +60,6 @@ nonisolated enum TranslationStep {
     /// waiting several seconds for the paste, so it is pasted without translation.
     static let maximumLength = 300
 
-    /// Whether a text can be translated: something to translate, a Han character or a Latin
-    /// letter, however short, and no longer than `maximumLength`.
-    static func isWorthTranslating(_ text: String) -> Bool {
-        text.count <= maximumLength && TranslationDirection.sourceLanguage(of: text) != nil
-    }
-
-    /// Whether a text of a user who dictates in `language` can be translated: a letter of
-    /// any script for Japanese and Spanish, kana only Japanese among them, and the rule
-    /// above for Chinese.
-    static func isWorthTranslating(_ text: String, in language: DictationLanguage) -> Bool {
-        text.count <= maximumLength && TranslationDirection.source(of: text, in: language) != nil
-    }
-
     /// The outcome for the model's answer for `text` on a route, as TranslationPrompt.parse
     /// read it, for text whose language `source` the caller read, see
     /// TranslationDirection.plan(for:in:): unreadable when it could not be read, held back

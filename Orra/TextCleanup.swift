@@ -896,17 +896,10 @@ final class TextCleanup {
         savePolish(on)
     }
 
-    /// The targets whose translation prompts are read ahead for a direction of a user who
-    /// dictates in Chinese: the fixed one, or both for the automatic direction, which picks
-    /// one per dictation. English first, since most dictations into Orra are Chinese. Each
-    /// takes about 0.8 s on the GPU and keeps about 110 MB, see docs/manual-testing.md.
-    nonisolated static func preparedTargets(_ direction: TranslationDirection) -> [TranslationTarget] {
-        preparedRoutes(direction, .chinese).map(\.target)
-    }
-
     /// The routes whose prompts are read ahead for a direction and a dictation language:
     /// the route of the direction as it acts for that language, see
-    /// TranslationDirection.effective(for:), or both of the language for Automatic.
+    /// TranslationDirection.effective(for:), or both of the language for Automatic. Each
+    /// takes about 0.8 s on the GPU and keeps about 110 MB, see docs/manual-testing.md.
     nonisolated static func preparedRoutes(_ direction: TranslationDirection, _ language: DictationLanguage) -> [TranslationRoute] {
         direction.fixedTarget(for: language).map { [TranslationRoute(language, into: $0)] } ?? language.translationRoutes
     }
