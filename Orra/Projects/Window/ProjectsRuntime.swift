@@ -418,11 +418,6 @@ final class ProjectsRuntime {
         dependencies.choice
     }
 
-    /// Hands a draft to Mail or the clipboard, for the email view.
-    var handoff: ReplyHandoff {
-        dependencies.handoff
-    }
-
     // MARK: Following the switch
 
     /// Starts following the switch at launch: Projects starts now when it is on, and starts
@@ -1837,12 +1832,6 @@ final class ProjectsRuntime {
             imitatingDomains: check.imitatingDomains,
             asksForData: check.asksForData
         )
-    }
-
-    /// The language explanations are in, which the user reads, see
-    /// ProjectsLanguage.forExplanations.
-    var userLanguage: ProjectsLanguage {
-        dependencies.language
     }
 
     /// A service for one revision of a draft, which saves its version as made when the
