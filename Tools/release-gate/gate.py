@@ -1149,10 +1149,7 @@ def summarize_wrong_pair(documents: list[dict], manifest: dict[str, dict]) -> di
             by_lang.setdefault(manifest[clip_id]["lang"], {})[clip_id] = row
     fleurs = {}
     for lang, rows in sorted(by_lang.items()):
-        errors = tokens = 0
-        for clip_id, row in rows.items():
-            found, count = speech_score.clip_errors(manifest[clip_id], row.get("text", ""))
-            errors, tokens = errors + found, tokens + count
+        errors, tokens, _ = speech_score.totals(manifest, {clip_id: row.get("text", "") for clip_id, row in rows.items()}, lambda clip: True)
         first = manifest[next(iter(rows))]
         group = next((name for name, keep in speech_score.GROUPS.items() if keep(first)), lang)
         fleurs[lang] = {"group": group, "error_rate": rate(errors, tokens), **pass_counts({"clips": rows}, manifest)}
