@@ -777,16 +777,14 @@ final class FolderIndex {
     private func sweep(_ id: UUID, generation: Int) async throws -> Bool {
         guard let folders = projects[id]?.folders else { return false }
         let started = ContinuousClock.now
-        await waitWhileDictating()
-        guard isCurrent(id, generation),
+        guard await isCurrentAfterDictation(id, generation),
               let survey = try await Self.survey(project: id, folders: folders, limits: limits, walk: walk, database: database),
               isCurrent(id, generation)
         else { return false }
         var facts = survey.facts
         var removedText = false
         if !survey.gone.isEmpty {
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { return false }
+            guard await isCurrentAfterDictation(id, generation) else { return false }
             removedText = try await database.transaction { [gone = survey.gone] database in
                 var removed = false
                 for path in gone {
@@ -819,8 +817,7 @@ final class FolderIndex {
                     .map { Unread(file: $0, skip: .overFileLimit) }
                 break
             }
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let result = await readText(file.url)
             if case .failure(.cancelled) = result { break }
             let prepared = await Self.prepare(result, file: file, project: id, chunker: chunker)
@@ -830,8 +827,7 @@ final class FolderIndex {
             if prepared.skip == .waitsForRecognition {
                 waiting += 1
             }
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let removed: Bool
             if let skip = prepared.skip, Self.passingSkips.contains(skip) {
                 facts.skipped[skip, default: 0] += 1
@@ -880,11 +876,9 @@ final class FolderIndex {
         var removedText = false
         for start in stride(from: 0, to: unread.count, by: Self.rowsPerWrite) {
             let batch = Array(unread[start..<min(start + Self.rowsPerWrite, unread.count)])
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let rows = await Self.prepare(batch, project: id)
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let removed = try await database.transaction { database in
                 try rows.reduce(false) { removed, row in try Self.store(row, in: database) || removed }
             }
@@ -1084,6 +1078,14 @@ final class FolderIndex {
         while isDictating() && !Task.isCancelled {
             try? await sleep(Self.pollInterval)
         }
+    }
+
+    /// Waits while a dictation is under way, as every write does, and then tells whether the
+    /// project still runs as it did, so a write stops for a project that was stopped or
+    /// started again meanwhile.
+    private func isCurrentAfterDictation(_ id: UUID, _ generation: Int) async -> Bool {
+        await waitWhileDictating()
+        return isCurrent(id, generation)
     }
 
     // MARK: Recognition
@@ -1374,8 +1376,7 @@ final class FolderIndex {
         case .success(let success):
             read = success
         case .failure(let reason) where Self.recognitionFailures.contains(reason):
-            await waitWhileDictating()
-            guard isCurrent(id, next.generation) else { return }
+            guard await isCurrentAfterDictation(id, next.generation) else { return }
             do {
                 try await database.transaction { [row = next.row, size = next.size, modified = next.modified] database in
                     // A file with text keeps it, and stops waiting.
@@ -1414,8 +1415,7 @@ final class FolderIndex {
         }
         guard !madeNoProgress else { return }
         let prepared = await Self.recognizedChunks(read, file: job.file, modified: next.modified, chunker: chunker)
-        await waitWhileDictating()
-        guard isCurrent(id, next.generation) else { return }
+        guard await isCurrentAfterDictation(id, next.generation) else { return }
         let isPDF = job.kind == .pdf
         do {
             try await database.transaction { [row = next.row, size = next.size, modified = next.modified] database in
@@ -1529,11 +1529,9 @@ final class FolderIndex {
         var written = 0
         for start in stride(from: 0, to: missing.count, by: Self.rowsPerWrite) {
             let batch = Array(missing[start..<min(start + Self.rowsPerWrite, missing.count)])
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let named = await Self.names(of: batch, roots: roots)
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             written += try await database.transaction { database in
                 var count = 0
                 for found in named {
