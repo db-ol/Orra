@@ -65,7 +65,7 @@ final class ProjectsSwitch {
         self.physicalMemory = physicalMemory
         self.storage = storage
         chosen = defaults.bool(forKey: Self.key)
-        revisesAfterDictation = defaults.object(forKey: Self.revisesAfterDictationKey) as? Bool ?? true
+        revisesAfterDictation = defaults.bool(forKey: Self.revisesAfterDictationKey, default: true)
     }
 
     /// Turns the change on letting go of the talk key on or off, and saves it.
