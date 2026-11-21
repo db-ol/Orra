@@ -122,19 +122,12 @@ nonisolated final class CaptionMicrophone: @unchecked Sendable {
         guard let device = Self.resolve(preferredInput: preferredInput, connected: AudioInput.device(uid:), systemDefault: AudioInput.systemDefault) else {
             throw MicrophoneCaptionProblem.noInput
         }
-        var description = AudioComponentDescription(
-            componentType: kAudioUnitType_Output,
-            componentSubType: kAudioUnitSubType_HALOutput,
-            componentManufacturer: kAudioUnitManufacturer_Apple,
-            componentFlags: 0,
-            componentFlagsMask: 0
-        )
-        guard let component = AudioComponentFindNext(nil, &description) else {
-            throw Self.failure("find the input unit", kAudioUnitErr_FailedInitialization)
+        let unit: AudioUnit
+        do {
+            unit = try InputUnit.makeUnit()
+        } catch AudioRecorderError.inputUnitFailed(let step, let status) {
+            throw Self.failure(step, status)
         }
-        var instance: AudioUnit?
-        try Self.check(AudioComponentInstanceNew(component, &instance), "create the input unit")
-        guard let unit = instance else { throw Self.failure("create the input unit", kAudioUnitErr_FailedInitialization) }
         let rate: Double
         let context: CaptionInputContext
         let chunker: Chunker
