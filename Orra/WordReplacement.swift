@@ -312,11 +312,32 @@ nonisolated enum ChineseWords {
     static func boundaries(in text: String) -> Set<Int> {
         let string = text as NSString
         guard string.length > 0 else { return [0] }
+        let characterOffset = characterOffsets(of: text)
+        var result: Set<Int> = [0, text.count]
+        for range in wordRanges(in: text) {
+            if let start = characterOffset[range.location] { result.insert(start) }
+            if let end = characterOffset[range.location + range.length] { result.insert(end) }
+        }
+        return result
+    }
+
+    /// The words the word breaker finds in the text, in order, as UTF-16 ranges.
+    static func wordRanges(in text: String) -> [CFRange] {
+        let length = (text as NSString).length
+        guard length > 0 else { return [] }
         let tokenizer = CFStringTokenizerCreate(
-            nil, text as CFString, CFRangeMake(0, string.length),
+            nil, text as CFString, CFRangeMake(0, length),
             kCFStringTokenizerUnitWord, Locale(identifier: "zh-Hans") as CFLocale
         )
-        // UTF-16 offsets to character offsets.
+        var ranges: [CFRange] = []
+        while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {
+            ranges.append(CFStringTokenizerGetCurrentTokenRange(tokenizer))
+        }
+        return ranges
+    }
+
+    /// UTF-16 offsets to character offsets, with an entry for the end of the text.
+    static func characterOffsets(of text: String) -> [Int: Int] {
         var characterOffset: [Int: Int] = [:]
         var utf16 = 0
         for (index, character) in text.enumerated() {
@@ -324,13 +345,7 @@ nonisolated enum ChineseWords {
             utf16 += character.utf16.count
         }
         characterOffset[utf16] = text.count
-        var result: Set<Int> = [0, text.count]
-        while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {
-            let range = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-            if let start = characterOffset[range.location] { result.insert(start) }
-            if let end = characterOffset[range.location + range.length] { result.insert(end) }
-        }
-        return result
+        return characterOffset
     }
 
     /// Whether the word breaker splits the text into words of its lexicon only: words of

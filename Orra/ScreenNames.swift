@@ -440,22 +440,12 @@ nonisolated enum ScreenNames {
     static func hanTerms(in text: String, common: CommonWords) -> [(String, Int, Source)] {
         let string = text as NSString
         guard string.length > 0 else { return [] }
-        let tokenizer = CFStringTokenizerCreate(nil, text as CFString, CFRangeMake(0, string.length),
-                                                kCFStringTokenizerUnitWord, Locale(identifier: "zh-Hans") as CFLocale)
-        var tokens: [(text: String, location: Int)] = []
-        while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {
-            let range = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-            tokens.append((string.substring(with: NSRange(location: range.location, length: range.length)), range.location))
+        let tokens: [(text: String, location: Int)] = ChineseWords.wordRanges(in: text).map {
+            (string.substring(with: NSRange(location: $0.location, length: $0.length)), $0.location)
         }
         // UTF-16 offsets to character offsets: Han text in the BMP has one unit per character,
         // which is all this looks at, but other text before it may not.
-        var offsets: [Int: Int] = [:]
-        var unit = 0
-        for (index, character) in text.enumerated() {
-            offsets[unit] = index
-            unit += character.utf16.count
-        }
-        offsets[unit] = text.count
+        let offsets = ChineseWords.characterOffsets(of: text)
 
         enum Kind { case single, rare, other }
         func kind(_ token: String) -> Kind {
