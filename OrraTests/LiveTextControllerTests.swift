@@ -43,7 +43,8 @@ struct LiveTextControllerTests {
             releaseTail: .zero,
             listeningCueDelay: .zero,
             showsLiveText: showsLiveText,
-            liveTextAllowed: allowed
+            liveTextAllowed: allowed,
+            dictationLanguage: .chinese
         )
         let shown = Shown()
         controller.onLiveText = { shown.texts.append($0) }
@@ -235,7 +236,8 @@ struct LiveTextControllerTests {
             saveShowsLiveText: {
                 saved.append($0)
                 LiveTextPreference.save($0, to: suite.defaults)
-            }
+            },
+            dictationLanguage: .chinese
         )
         #expect(controller.showsLiveText == false)
         controller.setShowsLiveText(true)
