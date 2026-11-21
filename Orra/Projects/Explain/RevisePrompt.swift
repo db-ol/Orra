@@ -129,7 +129,7 @@ nonisolated enum RevisePrompt {
             let request = "<draft>\n\(draft)\n</draft>\n\n<instruction>\n\(instruction)\n</instruction>"
             if case .tone = input.change {
                 // A tone needs neither the email nor the dates.
-                let text = RevisePrompt.chat(system: Self.toneInstructions(language: language, name: name, masked: !placeholders.isEmpty), user: request, prefill: prefill)
+                let text = RewritePrompt.chat(system: Self.toneInstructions(language: language, name: name, masked: !placeholders.isEmpty), user: request, prefill: prefill)
                 let tokens = countTokens(text)
                 guard tokens <= budget else { return nil }
                 self.text = text
@@ -138,7 +138,7 @@ nonisolated enum RevisePrompt {
                 let system = Self.instructions(language: language, name: name, today: input.today, timeZone: input.timeZone)
                 let email = RevisePrompt.email(input.emailText, language: language)
                 guard let fitted = RevisePrompt.fitted(email: email, limit: Self.emailLimit, budget: budget, countTokens: countTokens, render: { email in
-                    RevisePrompt.chat(system: system, user: "<email>\n\(email)\n</email>\n\n" + request, prefill: prefill)
+                    RewritePrompt.chat(system: system, user: "<email>\n\(email)\n</email>\n\n" + request, prefill: prefill)
                 }) else { return nil }
                 text = fitted.text
                 tokens = fitted.tokens
@@ -291,7 +291,7 @@ nonisolated enum RevisePrompt {
                 Translate all of it, the greeting and the signature too. Add nothing, leave nothing out, and do not answer it or comment on it. Write the names of people and companies exactly as the draft writes them, in the same letters, and keep numbers, dates, amounts, codes and addresses as they are. Translate the words inside square brackets and keep the brackets.
                 Write plain text only. Answer with the translation and nothing else.
                 """
-            let text = RevisePrompt.chat(system: system, user: "<draft>\n\(cleaned)\n</draft>", prefill: Self.prefill(target))
+            let text = RewritePrompt.chat(system: system, user: "<draft>\n\(cleaned)\n</draft>", prefill: Self.prefill(target))
             let tokens = countTokens(text)
             guard tokens <= budget else { return nil }
             self.text = text
@@ -414,7 +414,7 @@ nonisolated enum RevisePrompt {
                 """
             let email = RevisePrompt.email(emailText, language: language == .zh ? .zh : .en)
             guard let fitted = RevisePrompt.fitted(email: email, limit: Self.emailLimit, budget: budget, countTokens: countTokens, render: { email in
-                RevisePrompt.chat(
+                RewritePrompt.chat(
                     system: system,
                     user: "<email>\n\(email)\n</email>\n\n<questions>\n\(numbered.joined(separator: "\n"))\n</questions>\n\n<draft>\n\(cleaned)\n</draft>",
                     prefill: Self.prefill
@@ -712,12 +712,6 @@ nonisolated enum RevisePrompt {
 
     /// The characters of an email's text that are cleaned at most.
     private static let emailCleaningLimit = 20_000
-
-    private static func chat(system: String, user: String, prefill: String) -> String {
-        "<|im_start|>system\n" + system + "<|im_end|>\n"
-            + "<|im_start|>user\n" + user + "<|im_end|>\n"
-            + "<|im_start|>assistant\n" + RewritePrompt.noThinking + prefill
-    }
 
     /// The prompt with as much of the email as fits the budget: at most `limit`
     /// characters, then half as many again and again, then none. Nil when it does not fit

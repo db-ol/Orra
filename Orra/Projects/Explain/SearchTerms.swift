@@ -47,9 +47,7 @@ nonisolated struct SearchTermsPrompt: Sendable {
             .filter { !$0.isEmpty }
             .prefix(Self.attachmentNames)
         let user = "<email>\n" + shown + "\nAttachments: " + (names.isEmpty ? "none" : names.joined(separator: ", ")) + "\n</email>"
-        text = "<|im_start|>system\n" + Self.instructions + "<|im_end|>\n"
-            + "<|im_start|>user\n" + user + "<|im_end|>\n"
-            + "<|im_start|>assistant\n" + RewritePrompt.noThinking + Self.prefill
+        text = RewritePrompt.chat(system: Self.instructions, user: user, prefill: Self.prefill)
     }
 
     private static let instructions = """

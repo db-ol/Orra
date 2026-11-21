@@ -857,9 +857,7 @@ nonisolated struct ExplainPrompt: Sendable {
             flags.chosenNames = chosenIndices.contains { chunks[$0].isName }
             flags.chosenElsewhere = chosenIndices.contains { chunks[$0].projectName?.isEmpty == false }
             let rules = ExplainPrompt.rules(language: language, ownName: ownName, flags: flags)
-            let text = "<|im_start|>system\n" + opening + "\n\n" + rules + "<|im_end|>\n"
-                + "<|im_start|>user\n" + parts.joined(separator: "\n\n") + "<|im_end|>\n"
-                + "<|im_start|>assistant\n" + RewritePrompt.noThinking + ExplainPrompt.prefill(language)
+            let text = RewritePrompt.chat(system: opening + "\n\n" + rules, user: parts.joined(separator: "\n\n"), prefill: ExplainPrompt.prefill(language))
             return Rendered(text: text, rules: rules, sources: sources, checks: findings, removed: removed)
         }
 

@@ -50,9 +50,11 @@ nonisolated struct ProjectSuggestionPrompt: Sendable, Equatable {
     /// say who the user is.
     init(group: ProjectSuggestions.Group, mail: [ProjectSuggestions.Mail], ownName: String?, ownAddresses: [String]) {
         let own = Set(ownAddresses.compactMap(ProjectsAddress.normalized))
-        text = "<|im_start|>system\n" + Self.instructions(language: group.language, ownName: ownName, ownAddresses: own.sorted()) + "<|im_end|>\n"
-            + "<|im_start|>user\n" + Self.user(group: group, mail: Self.chosen(group, from: mail), own: own) + "<|im_end|>\n"
-            + "<|im_start|>assistant\n" + RewritePrompt.noThinking + Self.prefill
+        text = RewritePrompt.chat(
+            system: Self.instructions(language: group.language, ownName: ownName, ownAddresses: own.sorted()),
+            user: Self.user(group: group, mail: Self.chosen(group, from: mail), own: own),
+            prefill: Self.prefill
+        )
     }
 
     /// The model's answer, read from what it wrote with the prefill in front.
