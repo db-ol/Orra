@@ -127,13 +127,8 @@ private struct CleanupToggle: View {
         }
         // Off while Orra looks for the model on disk, a moment at launch.
         .disabled(!cleanup.isOn && !cleanup.canTurnOn)
-        .alert("Download the cleanup model?", isPresented: $cleanup.isConfirmingDownload) {
-            Button(CleanupLabels.downloadButton(models.state, total: total)) {
-                cleanup.confirmDownload()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The model comes from Hugging Face or a mirror. Your text stays on this Mac.")
+        .modelDownloadAlert("Download the cleanup model?", isPresented: $cleanup.isConfirmingDownload, models: models) {
+            cleanup.confirmDownload()
         }
     }
 }
@@ -147,7 +142,6 @@ private struct PolishToggle: View {
 
     var body: some View {
         let models = cleanup.models
-        let total = models.manifest.totalBytes
         Toggle(isOn: Binding(
             get: { cleanup.polishIsOn },
             set: { $0 ? cleanup.turnOnPolish() : cleanup.turnOffPolish() }
@@ -162,13 +156,8 @@ private struct PolishToggle: View {
         // Off while Orra looks for the model on disk, a moment at launch.
         .disabled(!cleanup.polishIsOn && !cleanup.canTurnOn)
         .help(Text("Dictations over \(PolishStep.maximumLength) characters are pasted without polishing, and so is a polish that fails Orra's checks or takes too long. The checks catch some changes of meaning, not all of them.") + Text(verbatim: "\n") + Text("Orra never learns corrections from a polished paste."))
-        .alert("Download the model for polishing?", isPresented: $cleanup.isConfirmingPolishDownload) {
-            Button(CleanupLabels.downloadButton(models.state, total: total)) {
-                cleanup.confirmPolishDownload()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The model comes from Hugging Face or a mirror. Your text stays on this Mac.")
+        .modelDownloadAlert("Download the model for polishing?", isPresented: $cleanup.isConfirmingPolishDownload, models: models) {
+            cleanup.confirmPolishDownload()
         }
     }
 }

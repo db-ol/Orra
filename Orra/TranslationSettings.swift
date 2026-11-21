@@ -58,7 +58,6 @@ private struct TranslationRow: View {
 
     var body: some View {
         let models = cleanup.models
-        let total = models.manifest.totalBytes
         Toggle(isOn: Binding(
             get: { cleanup.translationIsOn },
             set: { $0 ? cleanup.turnOnTranslation() : cleanup.turnOffTranslation() }
@@ -72,13 +71,8 @@ private struct TranslationRow: View {
         // Off while Orra looks for the model on disk, a moment at launch.
         .disabled(!cleanup.translationIsOn && !cleanup.canTurnOn)
         .help(Text("Dictations over \(TranslationStep.maximumLength) characters are pasted without translation, and so is a translation that fails Orra's checks or takes too long, so nothing you say is lost.") + Text(verbatim: "\n") + Text("Paste Original Text in the Orra menu brings back the text from before the translation, and Copy Last Dictation copies the translation.") + Text(verbatim: "\n") + Text("Orra never learns corrections from a translated paste."))
-        .alert("Download the model for translation?", isPresented: $cleanup.isConfirmingTranslationDownload) {
-            Button(CleanupLabels.downloadButton(models.state, total: total)) {
-                cleanup.confirmTranslationDownload()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The model comes from Hugging Face or a mirror. Your text stays on this Mac.")
+        .modelDownloadAlert("Download the model for translation?", isPresented: $cleanup.isConfirmingTranslationDownload, models: models) {
+            cleanup.confirmTranslationDownload()
         }
     }
 }

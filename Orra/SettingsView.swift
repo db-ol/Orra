@@ -605,6 +605,22 @@ nonisolated enum CleanupLabels {
     }
 }
 
+extension View {
+    /// The question before the local model downloads, for Clean Up Text, Polish,
+    /// Translation and the caption window: Download with the size, or what the model's
+    /// state offers instead, and Cancel. `confirm` runs on Download.
+    func modelDownloadAlert(_ title: LocalizedStringKey, isPresented: Binding<Bool>, models: ModelInstaller, confirm: @escaping () -> Void) -> some View {
+        alert(title, isPresented: isPresented) {
+            Button(CleanupLabels.downloadButton(models.state, total: models.manifest.totalBytes)) {
+                confirm()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The model comes from Hugging Face or a mirror. Your text stays on this Mac.")
+        }
+    }
+}
+
 /// The user's words and names, laid out as System Settings shows text replacements: a
 /// field to add a word, then the words in a table, over the full height of the window.
 private struct VocabularySettings: View {
