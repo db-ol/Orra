@@ -672,7 +672,10 @@ private nonisolated struct CellStyles {
 
     var uses1904: Bool
     private var formats: [StylesReader.Format] = []
-    private var numberFormats: [Int: String] = [:]
+    /// What each custom number format that a cell format names shows as nothing and how it
+    /// shows a number, by its id, parsed once for every cell that uses it.
+    private var empties: [Int: Empty] = [:]
+    private var customNumbers: [Int: Number] = [:]
     private var fonts: [StylesReader.Font] = []
     private var fills: [StylesReader.Fill] = []
 
@@ -682,9 +685,12 @@ private nonisolated struct CellStyles {
 
     mutating func read(_ reader: StylesReader) {
         formats = reader.formats
-        numberFormats = reader.numberFormats
         fonts = reader.fonts
         fills = reader.fills
+        let named = Set(reader.formats.map { $0.numberFormat })
+        let codes = reader.numberFormats.filter { named.contains($0.key) }
+        empties = codes.mapValues(Self.empty(code:))
+        customNumbers = codes.mapValues(Self.number(code:))
     }
 
     /// Whether whatever a cell of that style holds cannot be seen: a format whose every
@@ -713,8 +719,8 @@ private nonisolated struct CellStyles {
     }
 
     private func empty(style: Int) -> Empty {
-        guard formats.indices.contains(style), let code = numberFormats[formats[style].numberFormat] else { return [] }
-        return Self.empty(code: code)
+        guard formats.indices.contains(style) else { return [] }
+        return empties[formats[style].numberFormat] ?? []
     }
 
     /// The values a custom format shows as nothing: one section is for every number, two
@@ -782,7 +788,7 @@ private nonisolated struct CellStyles {
     func number(style: Int) -> Number {
         guard formats.indices.contains(style) else { return .plain }
         let id = formats[style].numberFormat
-        if let code = numberFormats[id] { return Self.number(code: code) }
+        if let custom = customNumbers[id] { return custom }
         switch id {
         case 9: return .percent(decimals: 0)
         case 10: return .percent(decimals: 2)
