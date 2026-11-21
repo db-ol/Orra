@@ -808,17 +808,10 @@ final class PushToTalkController {
         secondTalkKey.map(Hotkey.key)
     }
 
-    /// The keys the tap watches: the talk key, the second talk key when there is one, and the
-    /// translation key while translation is on.
+    /// The keys the tap watches, the keys of `modes`: the talk key, the second talk key when
+    /// there is one, and the translation key while translation is on.
     private var watchedKeys: Set<Hotkey> {
-        var keys: Set<Hotkey> = [talkKey]
-        if let secondTalkHotkey {
-            keys.insert(secondTalkHotkey)
-        }
-        if translationKeyIsOn {
-            keys.insert(translationKey)
-        }
-        return keys
+        Set(modes.keys)
     }
 
     /// The translation key waits before its press counts, as a left hand key does, so
