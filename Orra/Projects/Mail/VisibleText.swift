@@ -1594,22 +1594,22 @@ nonisolated extension VisibleText {
             case .start(let tag):
                 switch tag.name {
                 case "caption":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     active.append(Self.marker)
                     if insertElement(tag) != nil { mode = .inCaption }
                 case "colgroup":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     if insertElement(tag) != nil { mode = .inColumnGroup }
                 case "col":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     guard insertElement(Tag(name: "colgroup")) != nil else { return }
                     mode = .inColumnGroup
                     process(token)
                 case "tbody", "tfoot", "thead":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     if insertElement(tag) != nil { mode = .inTableBody }
                 case "td", "th", "tr":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     guard insertElement(Tag(name: "tbody")) != nil else { return }
                     mode = .inTableBody
                     process(token)
@@ -1656,16 +1656,16 @@ nonisolated extension VisibleText {
         private mutating func inTableBody(_ token: Token) {
             switch token {
             case .start(let tag) where tag.name == "tr":
-                clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+                clearStack(backTo: Self.tableBodyContext)
                 if insertElement(tag) != nil { mode = .inRow }
             case .start(let tag) where tag.name == "th" || tag.name == "td":
-                clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+                clearStack(backTo: Self.tableBodyContext)
                 guard insertElement(Tag(name: "tr")) != nil else { return }
                 mode = .inRow
                 process(token)
             case .end(let name) where ["tbody", "tfoot", "thead"].contains(name):
                 guard inScope(name, .table) else { return }
-                clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+                clearStack(backTo: Self.tableBodyContext)
                 pop()
                 mode = .inTable
             case .start(let tag) where ["caption", "col", "colgroup", "tbody", "tfoot", "thead"].contains(tag.name):
@@ -1681,7 +1681,7 @@ nonisolated extension VisibleText {
 
         private mutating func endTableBody(then token: Token) {
             guard ["tbody", "thead", "tfoot"].contains(where: { inScope($0, .table) }) else { return }
-            clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+            clearStack(backTo: Self.tableBodyContext)
             pop()
             mode = .inTable
             process(token)
@@ -1690,13 +1690,13 @@ nonisolated extension VisibleText {
         private mutating func inRow(_ token: Token) {
             switch token {
             case .start(let tag) where tag.name == "th" || tag.name == "td":
-                clearStack(backTo: ["tr", "template", "html"])
+                clearStack(backTo: Self.tableRowContext)
                 guard insertElement(tag) != nil else { return }
                 mode = .inCell
                 active.append(Self.marker)
             case .end("tr"):
                 guard inScope("tr", .table) else { return }
-                clearStack(backTo: ["tr", "template", "html"])
+                clearStack(backTo: Self.tableRowContext)
                 pop()
                 mode = .inTableBody
             case .start(let tag) where ["caption", "col", "colgroup", "tbody", "tfoot", "thead", "tr"].contains(tag.name):
@@ -1715,7 +1715,7 @@ nonisolated extension VisibleText {
 
         private mutating func endRow(then token: Token) {
             guard inScope("tr", .table) else { return }
-            clearStack(backTo: ["tr", "template", "html"])
+            clearStack(backTo: Self.tableRowContext)
             pop()
             mode = .inTableBody
             process(token)
@@ -2331,6 +2331,10 @@ nonisolated extension VisibleText {
         private static let headings: Set<String> = ["h1", "h2", "h3", "h4", "h5", "h6"]
         private static let impliedEndTags: Set<String> = ["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc"]
         private static let scopeBoundaries: Set<String> = ["applet", "caption", "html", "table", "td", "th", "marquee", "object", "template"]
+        /// Where clearing the stack back to a table, table body or table row context stops.
+        private static let tableContext: Set<String> = ["table", "template", "html"]
+        private static let tableBodyContext: Set<String> = ["tbody", "tfoot", "thead", "template", "html"]
+        private static let tableRowContext: Set<String> = ["tr", "template", "html"]
         private static let closesParagraph: Set<String> = [
             "address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset",
             "figcaption", "figure", "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p", "search", "section",
@@ -4109,13 +4113,15 @@ nonisolated extension VisibleText {
             }
         }
 
+        /// The font sizes of the keywords, in CSS pixels.
+        private static let namedFontSizes: [String: Double] = [
+            "xx-small": 9, "x-small": 10, "small": 13, "medium": 16, "large": 18, "x-large": 24, "xx-large": 32, "xxx-large": 48,
+            "initial": 16,
+        ]
+
         /// A font size in CSS pixels: a length, a percentage of the parent's or a keyword.
         static func fontSize(_ text: String, parent: Double) -> Double? {
-            let named: [String: Double] = [
-                "xx-small": 9, "x-small": 10, "small": 13, "medium": 16, "large": 18, "x-large": 24, "xx-large": 32, "xxx-large": 48,
-                "initial": 16,
-            ]
-            if let size = named[text] { return size }
+            if let size = namedFontSizes[text] { return size }
             if text == "smaller" { return parent / 1.2 }
             if text == "larger" { return parent * 1.2 }
             if text == "inherit" || text == "unset" || text == "revert" { return parent }
