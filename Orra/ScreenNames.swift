@@ -160,13 +160,16 @@ nonisolated enum ScreenNames {
         rankedTerms(in: screen, common: common, limit: limit).map(\.text)
     }
 
+    /// What a term loses at either end: spaces, punctuation, brackets and quotes.
+    private static let termTrim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,;:!?，。；：！？、()（）\"'"))
+
     static func rankedTerms(in screen: ScreenText, common: CommonWords, limit: Int = limit) -> [Term] {
         let title = screen.windowTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let text = title.isEmpty ? screen.beforeCursor : title + "\n" + screen.beforeCursor
         var found: [String: Term] = [:]
         var order: [String] = []
         func add(_ raw: String, source: Source, position: Int) {
-            var term = raw.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,;:!?，。；：！？、()（）\"'")))
+            var term = raw.trimmingCharacters(in: termTrim)
             if term.hasSuffix("'s") || term.hasSuffix("’s") { term = String(term.dropLast(2)) }
             guard term.count >= 2, term.count <= 40 else { return }
             let key = term.lowercased()
@@ -187,18 +190,19 @@ nonisolated enum ScreenNames {
         for (term, position, source) in hanTerms(in: text, common: common) { add(term, source: source, position: position) }
         for (term, position) in quoted(in: text) { add(term, source: .name, position: position) }
 
-        var terms = order.compactMap { found[$0] }
+        let all = order.compactMap { found[$0] }
+        let lowered = text.lowercased()
+        let keys = all.map { $0.text.lowercased() }
+        let lengths = all.map { $0.text.count }
+        let counts = all.map { occurrences(of: $0.text, inLowered: lowered) }
         // A term found inside a longer term, such as 青岚 in 青岚计划, stays only when it also
         // stands alone somewhere.
-        terms = terms.filter { term in
-            let longer = terms.filter { $0.text.count > term.text.count && $0.text.lowercased().contains(term.text.lowercased()) }
-            guard !longer.isEmpty else { return true }
-            let alone = occurrences(of: term.text, in: text) - longer.reduce(0) { $0 + occurrences(of: $1.text, in: text) }
-            return alone > 0
-        }
-        terms = terms.map { term in
-            var term = term
-            term.count = max(1, occurrences(of: term.text, in: text))
+        var terms: [Term] = all.indices.compactMap { index -> Term? in
+            let longer = all.indices.filter { lengths[$0] > lengths[index] && keys[$0].contains(keys[index]) }
+            let alone = counts[index] - longer.reduce(0) { $0 + counts[$1] }
+            guard longer.isEmpty || alone > 0 else { return nil }
+            var term = all[index]
+            term.count = max(1, counts[index])
             return term
         }
         if terms.count > limit {
@@ -213,8 +217,14 @@ nonisolated enum ScreenNames {
     }
 
     static func occurrences(of term: String, in text: String) -> Int {
+        occurrences(of: term, inLowered: text.lowercased())
+    }
+
+    /// The same, in text that is lowercased already, so a caller that counts many terms
+    /// lowercases the text once.
+    static func occurrences(of term: String, inLowered lowered: String) -> Int {
         guard !term.isEmpty else { return 0 }
-        return text.lowercased().components(separatedBy: term.lowercased()).count - 1
+        return lowered.components(separatedBy: term.lowercased()).count - 1
     }
 
     static func isHan(_ character: Character) -> Bool {
@@ -264,8 +274,11 @@ nonisolated enum ScreenNames {
     static let titles: Set<String> = ["mister", "missus", "mr", "mrs", "ms", "dr", "doctor", "madame", "miss", "sir", "lord", "lady",
                                       "captain", "colonel", "lieutenant", "professor", "prof", "monsieur"]
 
+    /// The period of an abbreviated title, as in Dr.
+    private static let titleTrim = CharacterSet(charactersIn: ".")
+
     static func isTitle(_ word: String) -> Bool {
-        titles.contains(word.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+        titles.contains(word.lowercased().trimmingCharacters(in: titleTrim))
     }
 
     /// Names in Latin letters that NLTagger finds. Its name type scheme is for English: on
@@ -373,6 +386,9 @@ nonisolated enum ScreenNames {
         return result
     }
 
+    /// The marks a Latin run in Chinese text loses at either end.
+    private static let phraseTrim = CharacterSet(charactersIn: ".-'")
+
     /// Latin runs of up to four words inside Chinese text, as idempotency key in
     /// 是 idempotency key 冲突.
     static func latinInChinese(in text: String) -> [(String, Int)] {
@@ -408,7 +424,7 @@ nonisolated enum ScreenNames {
             let besideChinese = [before, after].contains { isHan($0) || "，。：；！？、（）“”".contains($0) }
                 || (before == " " && start > 1 && isHan(characters[start - 2]))
                 || (after == " " && end + 1 < characters.count && isHan(characters[end + 1]))
-            let phrase = String(characters[start..<end]).trimmingCharacters(in: CharacterSet(charactersIn: ".-'"))
+            let phrase = String(characters[start..<end]).trimmingCharacters(in: phraseTrim)
             if besideChinese, phrase.count >= 2, !notTerms.contains(phrase.lowercased()) {
                 result.append((phrase, start))
             }
