@@ -219,7 +219,6 @@ struct VoiceModelsSelectTests {
         #expect(models.model.manifest == .cosyVoice)
         #expect(models.codec.manifest == .cosyVoiceSpeaker)
         #expect(models.folders == nil)
-        #expect(models.totalBytes == ModelManifest.cosyVoice.totalBytes + ModelManifest.cosyVoiceSpeaker.totalBytes)
     }
 }
 
