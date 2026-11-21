@@ -354,7 +354,7 @@ final class CaptionPipeline {
         }
         // A sentence that ended meanwhile gets its final text next.
         guard !isStopped, !Task.isCancelled, cutCount == number else { return }
-        let text = Self.text(raw, seconds: open.duration, language: language)
+        let text = RecordingPieces.text(of: raw, seconds: open.duration, simplifying: language.simplifiesCharacters)
         guard !text.isEmpty else { return }
         let id: Int
         if let line = interimLine, line.number == number {
@@ -408,7 +408,7 @@ final class CaptionPipeline {
         }
         guard !isStopped, !Task.isCancelled else { return }
         let recognitionSeconds = Self.seconds(recognitionStarted.duration(to: .now))
-        let text = Self.text(raw, seconds: segment.duration, language: language)
+        let text = RecordingPieces.text(of: raw, seconds: segment.duration, simplifying: language.simplifiesCharacters)
         guard !text.isEmpty else {
             emptyCount += 1
             return
@@ -484,12 +484,5 @@ final class CaptionPipeline {
 
     private static func seconds(_ duration: Duration) -> Double {
         Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
-    }
-
-    /// A caption's text as a dictation's: through TranscriptGuard, and into simplified
-    /// characters for a user who dictates in Chinese, see DictationLanguage.
-    private static func text(_ raw: String, seconds: Double, language: DictationLanguage) -> String {
-        let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
-        return language.simplifiesCharacters ? ChineseText.simplified(guarded) : guarded
     }
 }

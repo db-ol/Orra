@@ -435,7 +435,7 @@ final class LiveDictation {
                 counts.piecePasses += 1
                 joined.append(TranscribedPiece(text: raw, seconds: seconds))
                 joinedCut = piece.range.upperBound
-                shown = RecordingPieces.transcript(of: [TranscribedPiece(text: raw, seconds: seconds)], simplifying: language.simplifiesCharacters).text
+                shown = RecordingPieces.text(of: raw, seconds: seconds, simplifying: language.simplifiesCharacters)
             } else {
                 let samples = await audio.samples(forSentence: piece.sentence, after: piece.range.lowerBound, leadIn: settings.leadIn)
                 // The gate lets a cancelled call in when it can enter at once, so a release

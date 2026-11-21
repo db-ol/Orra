@@ -485,8 +485,7 @@ final class FileTranscription {
     /// count only within the segment.
     @concurrent
     nonisolated static func text(_ raw: String, seconds: Double, settings: FileTranscriptionSettings) async -> String {
-        let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
-        var text = settings.language.simplifiesCharacters ? ChineseText.simplified(guarded) : guarded
+        var text = RecordingPieces.text(of: raw, seconds: seconds, simplifying: settings.language.simplifiesCharacters)
         let takesSteps = settings.language == .chinese || LanguageGuard.takesChineseAndEnglishSteps(text, for: settings.language)
         if settings.removesFillers, takesSteps {
             if FillerRules.isOnlyFillers(text) {
