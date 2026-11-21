@@ -101,7 +101,7 @@ struct TalkKeyTests {
     }
 
     @Test func everyModifierButFnModifiesClicks() {
-        #expect(TalkKey.allCases.filter(\.modifiesClicks) == [.rightControl, .rightOption, .rightCommand, .leftControl, .leftOption, .leftCommand])
+        #expect(TalkKey.allCases.filter { Hotkey.key($0).modifiesClicks } == [.rightControl, .rightOption, .rightCommand, .leftControl, .leftOption, .leftCommand])
     }
 
     @Test func namesShowTheSymbolAndOtherKeyboardsLabels() {
@@ -282,9 +282,10 @@ struct KeyRecorderTests {
 
     @Test func theTranslationKeyDefaultsToRightOptionBesideTheTalkKey() {
         for talkKey in TalkKey.allCases where talkKey != .rightOption {
-            #expect(TalkKey.defaultTranslationKey(talkKey: talkKey) == .rightOption)
+            #expect(Hotkey.defaultTranslationKey(talkKey: .key(talkKey)) == .rightOption)
         }
-        #expect(TalkKey.defaultTranslationKey(talkKey: .rightOption) == .rightCommand)
+        #expect(Hotkey.defaultTranslationKey(talkKey: .rightOption) == .rightCommand)
+        #expect(Hotkey.defaultTranslationKey(talkKey: .combination(KeyCombination(modifiers: [.control, .option]))) == .rightOption)
     }
 
     @Test func translateHintAndSwapNoteNameTheKeys() {

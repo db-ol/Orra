@@ -184,13 +184,6 @@ nonisolated enum TalkKey: String, CaseIterable, Identifiable, Sendable {
         self == .fn
     }
 
-    /// Whether holding the key changes what a click does, such as Control click opening a
-    /// context menu. A click during a hold of such a key ends the hold. Clicking into a
-    /// field while holding fn is a plain click, so an fn hold goes on.
-    var modifiesClicks: Bool {
-        sharedFlag != nil
-    }
-
     /// Flags that mean another modifier is down. A press of this key with one of them
     /// held belongs to a shortcut, not to a dictation. Caps Lock is a lock, not a held
     /// key, so it does not count.
@@ -228,13 +221,6 @@ nonisolated enum TalkKey: String, CaseIterable, Identifiable, Sendable {
     func twinIsDown(atReleaseWith flags: CGEventFlags) -> Bool {
         guard let sharedFlag, let twinFlag else { return false }
         return flags.isDisjoint(with: downFlag.union(twinFlag)) && flags.contains(sharedFlag)
-    }
-
-    /// The translation key Orra uses until the user picks one: right Option, next to the
-    /// default talk key, or right Command when the talk key is right Option. Either key is
-    /// a right hand modifier, so the left hand keeps its shortcuts.
-    static func defaultTranslationKey(talkKey: TalkKey) -> TalkKey {
-        talkKey == .rightOption ? .rightCommand : .rightOption
     }
 }
 
@@ -681,7 +667,7 @@ nonisolated enum SecondTalkKeyPreference {
 
 /// Keeps the user's translation key in UserDefaults. Until the user picks one, or picks
 /// the talk key's key for it and the keys swap, nothing is saved and the key follows the
-/// talk key, see `TalkKey.defaultTranslationKey(talkKey:)`.
+/// talk key, see `Hotkey.defaultTranslationKey(talkKey:)`.
 nonisolated enum TranslationKeyPreference {
     static let defaultsKey = "translationKey"
 

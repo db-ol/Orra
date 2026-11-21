@@ -391,7 +391,7 @@ final class PushToTalkController {
     ///   - saveTalkKey: Saves the key after the user changes it.
     ///   - talkKeyChosen: Whether the user has saved a talk key before.
     ///   - translationKey: The translation key, as saved, or nil for the default next to
-    ///     the talk key, see `TalkKey.defaultTranslationKey(talkKey:)`.
+    ///     the talk key, see `Hotkey.defaultTranslationKey(talkKey:)`.
     ///   - saveTranslationKey: Saves the translation key after it changes.
     ///   - secondTalkKey: The second talk key, as saved, or nil. One that is the talk key or
     ///     the translation key is dropped.

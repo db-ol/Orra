@@ -480,7 +480,7 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     }
 
     /// A mouse button went down. Ends a hold of a key that modifies clicks, see
-    /// `TalkKey.modifiesClicks`, and returns `.cancelled` then. Turns a key that waits for
+    /// `Hotkey.modifiesClicks`, and returns `.cancelled` then. Turns a key that waits for
     /// its delay into a shortcut, which drops an early capture, ends a tap's window, and
     /// keeps a press during a hands free dictation from finishing it.
     mutating func cancelForClick() -> PushToTalkStateMachine.Event? {
