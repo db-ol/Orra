@@ -14,6 +14,9 @@ nonisolated struct DictationTimings: Equatable, Sendable {
         case releaseTail
         /// Stopping the microphone and taking its samples.
         case microphoneStop
+        /// The wait for the pass under way at the release to stop, while the text shows as
+        /// the user speaks, see LiveDictation. Almost nothing otherwise, also with it off.
+        case liveTextStop
         /// Resampling to 16 kHz and the silence check.
         case resampling
         /// The speech model, with the language guard, the vocabulary echo check and any
@@ -22,6 +25,7 @@ nonisolated struct DictationTimings: Equatable, Sendable {
         /// TranscriptGuard and the conversion to simplified Chinese.
         case transcriptGuard
         case fillers
+        /// The number rules, and the join of spelled capitals after them, see SpelledLetters.
         case numbers
         case wordReplacement
         /// The translation step, almost nothing for a dictation of the talk key.

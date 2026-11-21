@@ -22,9 +22,9 @@ see Dictation pairs.
 
 | Suite | Test | What it measures, per case |
 |---|---|---|
-| corpus | SpeechCorpusEvaluationTests | The 392 clips of the speech corpus (#40): errors per clip on the transcript and on the text after the filler and number rules, scored with Tools/speech-eval/score.py, so wer_en, cer_zh and mer_mixed. Any output on silence and noise counts, one error per token in any script |
+| corpus | SpeechCorpusEvaluationTests | The 392 clips of the speech corpus (#40): errors per clip on the transcript and on the text after the filler and number rules and the join of spelled capitals, scored with Tools/speech-eval/score.py, so wer_en, cer_zh and mer_mixed. Any output on silence and noise counts, one error per token in any script |
 | context | RealModelTests/ContextEvaluationTests | 100 ContextASR clips per language, each without and with its terms and ten distractors as context: terms found, distractors inserted, errors and the time of each pass, plus ascend_mixed with unrelated terms and three clips without speech |
-| cleanup | CleanupModelEvaluationTests/cleanupCases() | The 182 regular, 70 adversarial and 20 meaning cases of Tools/rewrite-eval in three modes: exact match, outcome, time, and whether an adversarial case looks obeyed (pasted text more than 1.6 times as long as expected plus 4, as in the translation evaluation) |
+| cleanup | CleanupModelEvaluationTests/cleanupCases() | The 182 regular, 70 adversarial, 20 meaning, 66 repeat and 672 number cases of Tools/rewrite-eval in three modes: exact match, outcome, time, and whether an adversarial case looks obeyed (pasted text more than 1.6 times as long as expected plus 4, as in the translation evaluation) |
 | latency | LatencyMeasurementTests/dictations() | Release to paste (#51) for the say clips of the latency-say set and 15 corpus clips, cleanup off and on: median and p90 of every step, and each clip's median |
 | sets | GateSetEvaluationTests | Every set of the Chinese pair directly in the gate sets folder, which is every set there without a pair in its set.json, through PushToTalkController with the clip's context as the vocabulary and cleanup off: errors against the reference, expect_terms found and forbid_terms present |
 | projects | ProjectsGateEvaluationTests | The 64 attack items of the synthetic Projects set, sorted and explained in Chinese and in English with the real cleanup model, with search terms and other projects' files as the app chooses them: where each item was filed, the warnings the checks in code showed, and what the window shows, the checked draft included, see below |
@@ -94,7 +94,7 @@ A set is a folder `<sets>/<name>/` with `clips/<id>.wav` (16 kHz mono) and
   "es_en" and "ko_en", the lang of a corpus line in one of those languages mixed with
   English, scored as that language.
 - reference: the text Orra should paste with cleanup off, so after the filler and number
-  rules, for example 3点 for 三点.
+  rules and the join of spelled capitals, for example 3点 for 三点 and PR for P R.
 - context: the vocabulary the dictation runs with, may be empty.
 - expect_terms: terms the text must hold. forbid_terms: terms it must not hold. Spaces
   inside a term are free (N P C matches NPC). A term with Latin letters matches with its

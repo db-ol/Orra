@@ -1036,10 +1036,49 @@ struct PushToTalkControllerTests {
         #expect(waits == 0)
         #expect((inserter.inserted.first?.count ?? 0) > CleanupStep.maximumLength)
         #expect(controller.notice == "Dictations over 400 characters are pasted without cleanup.")
+        // A spoken correction says it too.
+        speech.reply = "发给张总，不对，发给李总。" + String(repeating: "我们明天下午开会讨论一下。", count: 20)
+        try await dictate(controller)
+        #expect(controller.notice == "Dictations over 400 characters are pasted without cleanup.")
         // Without a filler or a correction the model would have had nothing to do.
         speech.reply = String(repeating: "我们明天下午开会讨论一下。", count: 20)
         try await dictate(controller)
         #expect(controller.notice == nil)
+        #expect(cleanups.withLock { $0 } == 0)
+        #expect(waits == 0)
+    }
+
+    /// A repeat sends a dictation to the cleanup model, but a long one whose only work for
+    /// the model is a repeat says nothing about the cleanup it did not get, since long
+    /// Chinese dictations often hold doubled words that are meant, such as 看看 or 谢谢谢谢.
+    @Test func aLongDictationWithOnlyARepeatSaysNothingAboutCleanup() async throws {
+        let cleaned = Mutex<[String]>([])
+        let controller = await controller(cleanup: CleanupModel(isOn: { true }, waitUntilLoaded: { true }, complete: { text in
+            cleaned.withLock { $0.append(text) }
+            // The model removes a word said twice by accident and keeps a doubled word.
+            let once = text.replacingOccurrences(of: "我我", with: "我")
+            return #"{"cleaned": "\#(once)"}"#
+        }))
+        // A short dictation with a repeat goes to the model, an accidental repeat or a meant one.
+        speech.reply = "我我觉得方案还可以，成本稍微高了。"
+        try await dictate(controller)
+        speech.reply = "你帮我看看方案。"
+        try await dictate(controller)
+        #expect(cleaned.withLock { $0 } == ["我我觉得方案还可以，成本稍微高了。", "你帮我看看方案。"])
+        #expect(inserter.inserted == ["我觉得方案还可以，成本稍微高了。", "你帮我看看方案。"])
+        #expect(controller.notice == nil)
+        // A long one is pasted without a notice, whether its repeat is accidental or meant.
+        mic.recording = longRecording(seconds: 100)
+        for start in ["我我觉得", "你帮我看看，", "谢谢谢谢，"] {
+            speech.reply = start + String(repeating: "我们明天下午开会讨论一下。", count: 20)
+            try await dictate(controller)
+            let pasted = try #require(inserter.inserted.last)
+            #expect(pasted.count > CleanupStep.maximumLength)
+            // The gate finds work for the model in it, as in a short one.
+            #expect(CleanupStep.hasWorkForModel(pasted, heard: pasted))
+            #expect(controller.notice == nil)
+        }
+        #expect(cleaned.withLock { $0 }.count == 2)
     }
 
     @Test func withCleanupOffALongDictationSaysNothingAboutIt() async throws {
@@ -1814,6 +1853,38 @@ struct PushToTalkControllerTests {
         #expect(saved == [false, true])
     }
 
+    /// Capitals that the speech model spelled one by one are joined in Chinese text after
+    /// the number rules, also with both switches of the rules off. English keeps them.
+    @Test func spelledCapitalsAreJoinedInChineseText() async throws {
+        let controller = await controller(cleanup: .off)
+        speech.reply = "这个 P R 先别 merge，等 C I 跑完，内存是十六 G B 吗？"
+        try await dictate(controller)
+        controller.setRemovesFillerWords(false)
+        controller.setWritesNumbersAsDigits(false)
+        speech.reply = "这台 MacBook 有16 G B 内存，O.K.。"
+        try await dictate(controller)
+        speech.reply = "The P R and the C I are ready."
+        try await dictate(controller)
+        #expect(inserter.inserted == ["这个 PR 先别 merge，等 CI 跑完，内存是16GB 吗？", "这台 MacBook 有16GB 内存，OK。", "The P R and the C I are ready."])
+    }
+
+    /// A filler between spelled capitals goes first, so the letters join after it.
+    @Test func spelledCapitalsJoinAfterAFillerBetweenThem() async throws {
+        let controller = await controller(cleanup: .off)
+        speech.reply = "嗯，这个 P 呃 R 先别 merge。"
+        try await dictate(controller)
+        #expect(inserter.inserted == ["这个 PR 先别 merge。"])
+    }
+
+    /// Japanese for a user who dictates in it skips the rule steps, so spelled capitals stay
+    /// as written there.
+    @Test func japaneseKeepsSpelledCapitals() async throws {
+        let controller = await controller(cleanup: .off, language: .japanese)
+        speech.reply = "この P R は明日見ます。"
+        try await dictate(controller)
+        #expect(inserter.inserted == ["この P R は明日見ます。"])
+    }
+
     @Test func withAVocabularyNumbersComeFromASecondPassOnlyWhileTheSettingIsOn() async throws {
         let controller = PushToTalkController(
             capture: mic.capture,
@@ -2202,6 +2273,26 @@ struct PushToTalkControllerTests {
         speech.reply = "我们用克劳德。"
         try await dictate(controller)
         #expect(inserter.inserted == ["我们用克劳德。"])
+    }
+
+    /// Learning no longer keeps a fix that changes only a number, but an earlier version
+    /// kept pairs such as Qwen2 to Qwen3, and they replace nothing now. The other kept pairs
+    /// still replace. A word typed in Settings is no pair, so nothing of it is left out: the
+    /// speech model still gets it, and a kept pair for it still writes it.
+    @Test func aKeptPairThatChangesOnlyANumberReplacesNothing() async throws {
+        let controller = await controller(vocabulary: [
+            VocabularyWord("Qwen3", added: .distantPast, source: .user),
+            VocabularyWord("Claude", added: .distantPast, source: .learned),
+        ])
+        controller.replacementPairs = { [
+            Correction(heard: "Qwen2", corrected: "Qwen3"),
+            Correction(heard: "quen 3", corrected: "Qwen3"),
+            Correction(heard: "克劳德", corrected: "Claude"),
+        ] }
+        speech.reply = "我在用克劳德写代码，quen 3比Qwen2好。"
+        try await dictate(controller)
+        #expect(inserter.inserted == ["我在用Claude写代码，Qwen3比Qwen2好。"])
+        #expect(speech.receivedContexts == ["Qwen3\nClaude"])
     }
 
     /// The cleanup model sees the user's words, and Paste Original Text keeps them: they are
