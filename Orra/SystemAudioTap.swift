@@ -376,18 +376,8 @@ nonisolated final class Chunker: @unchecked Sendable {
 
     private func convert(_ buffer: AVAudioPCMBuffer) {
         guard let converted else { return }
-        var supplied = false
-        var error: NSError?
-        let status = converter.convert(to: converted, error: &error) { _, inputStatus in
-            if supplied {
-                // More comes with the next frames, so the converter keeps its state.
-                inputStatus.pointee = .noDataNow
-                return nil
-            }
-            supplied = true
-            inputStatus.pointee = .haveData
-            return buffer
-        }
+        // More comes with the next frames, so the converter keeps its state.
+        let status = converter.convert(buffer, into: converted, endOfStream: false)
         guard status != .error, let channel = converted.floatChannelData?[0] else { return }
         collected.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
         if collected.count >= chunk {
