@@ -175,9 +175,15 @@ nonisolated enum OneCharacterFix {
         let tokenizer = NLTokenizer(unit: .word)
         tokenizer.setLanguage(.simplifiedChinese)
         tokenizer.string = string
+        // The tokens come in order, so each one's offsets count on from the end of the one
+        // before, and the text is walked once.
+        var previousEnd = string.startIndex
+        var previousOffset = 0
         tokenizer.enumerateTokens(in: string.startIndex..<string.endIndex) { range, _ in
-            let lower = string.distance(from: string.startIndex, to: range.lowerBound)
-            let upper = string.distance(from: string.startIndex, to: range.upperBound)
+            let lower = previousOffset + string.distance(from: previousEnd, to: range.lowerBound)
+            let upper = lower + string.distance(from: range.lowerBound, to: range.upperBound)
+            previousEnd = range.upperBound
+            previousOffset = upper
             for position in lower..<upper where position < ranges.count {
                 ranges[position] = lower..<upper
             }
