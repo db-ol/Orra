@@ -58,7 +58,7 @@ final class ProjectsRuntime {
         var isDictating: () -> Bool
         /// Runs a closure at each press of the talk key or the translation key, before the
         /// dictation reserves the model gate, see EngineTurns.whenDictationStarts.
-        var whenDictationStarts: (@escaping () -> Void) -> Void
+        var whenDictationStarts: (@escaping () -> Void) -> Void = { _ in }
         /// The model's closures for the queue, given the memory pressure the runtime
         /// watches, see TextCleanup.projectsEnvironment.
         var modelEnvironment: (_ memoryPressure: @escaping () -> ProjectsMemoryPressure.Level) -> ProjectsModelEnvironment
@@ -66,81 +66,33 @@ final class ProjectsRuntime {
         var modelIsInstalled: () -> Bool
         /// Where the cleanup model's download stands while the model is not on this Mac, for
         /// the line under the mail list, read where it can be observed.
-        var modelDownloadStatus: () -> ModelDownloadStatus
+        var modelDownloadStatus: () -> ModelDownloadStatus = { .none }
         /// Try Loading Again: looks at the cleanup model's files, hashes included, and loads
         /// the model again, see TextCleanup.retryLoading().
-        var retryLoadingModel: @Sendable () async -> Void
+        var retryLoadingModel: @Sendable () async -> Void = {}
         /// The cleanup model's tokenizer, or nil without the model, see ProjectsTokenCounter.
         var loadTokenCounter: @Sendable () async throws -> (@Sendable (String) -> Int)?
         /// Hands a draft to Mail or to the clipboard on the user's click, see ReplyHandoff.
         var handoff: ReplyHandoff
         /// Whether the memory pressure of the Mac is watched. Tests leave it normal.
-        var watchesMemoryPressure: Bool
+        var watchesMemoryPressure = true
         /// Watches project folders, FolderEvents in the app.
-        var watchFolders: FolderIndex.Watch
+        var watchFolders: FolderIndex.Watch = FolderIndex.watchWithFolderEvents
         /// Reads one file of a project folder, FileTextExtractor in the app.
-        var readText: @Sendable (URL) async -> Result<FileTextResult, FileSkipReason>
+        var readText: @Sendable (URL) async -> Result<FileTextResult, FileSkipReason> = ProjectsRuntime.readFile
         /// Recognizes the text of an image or of scanned PDF pages in a project folder,
         /// TextRecognizer in the app.
-        var recognizeText: FolderIndex.Recognize
+        var recognizeText: FolderIndex.Recognize = ProjectsRuntime.recognize
         /// Whether Low Power Mode is on and whether this Mac is hot, ProcessInfo's in the app.
-        var power: @Sendable () -> PowerState
+        var power: @Sendable () -> PowerState = ProjectsRuntime.power
         /// Where a project's folders are now, Project.resolve in the app.
-        var resolveFolders: @Sendable ([Data]) async -> [URL]
+        var resolveFolders: @Sendable ([Data]) async -> [URL] = ProjectsRuntime.resolveFolders
         /// Opens the database, ProjectsDatabase.open in the app.
-        var openDatabase: @Sendable (ProjectsStorage) async throws -> ProjectsDatabase
-        var now: @Sendable () -> Date
+        var openDatabase: @Sendable (ProjectsStorage) async throws -> ProjectsDatabase = ProjectsRuntime.openDatabase
+        var now: @Sendable () -> Date = Date.init
         /// Waits between the passes of the scan, the sweeps of the index and the runs of
         /// Retention.
-        var sleep: @Sendable (Duration) async throws -> Void
-
-        init(
-            storage: ProjectsStorage,
-            bridge: MailBridge,
-            choice: MailChoice,
-            ownerOverride: @escaping () -> SortingService.Owner?,
-            language: ProjectsLanguage,
-            isDictating: @escaping () -> Bool,
-            whenDictationStarts: @escaping (@escaping () -> Void) -> Void = { _ in },
-            modelEnvironment: @escaping (_ memoryPressure: @escaping () -> ProjectsMemoryPressure.Level) -> ProjectsModelEnvironment,
-            modelIsInstalled: @escaping () -> Bool,
-            modelDownloadStatus: @escaping () -> ModelDownloadStatus = { .none },
-            retryLoadingModel: @escaping @Sendable () async -> Void = {},
-            loadTokenCounter: @escaping @Sendable () async throws -> (@Sendable (String) -> Int)?,
-            handoff: ReplyHandoff,
-            watchesMemoryPressure: Bool = true,
-            watchFolders: @escaping FolderIndex.Watch = FolderIndex.watchWithFolderEvents,
-            readText: @escaping @Sendable (URL) async -> Result<FileTextResult, FileSkipReason> = ProjectsRuntime.readFile,
-            recognizeText: @escaping FolderIndex.Recognize = ProjectsRuntime.recognize,
-            power: @escaping @Sendable () -> PowerState = ProjectsRuntime.power,
-            resolveFolders: @escaping @Sendable ([Data]) async -> [URL] = ProjectsRuntime.resolveFolders,
-            openDatabase: @escaping @Sendable (ProjectsStorage) async throws -> ProjectsDatabase = ProjectsRuntime.openDatabase,
-            now: @escaping @Sendable () -> Date = Date.init,
-            sleep: @escaping @Sendable (Duration) async throws -> Void = ProjectsRuntime.sleep
-        ) {
-            self.storage = storage
-            self.bridge = bridge
-            self.choice = choice
-            self.ownerOverride = ownerOverride
-            self.language = language
-            self.isDictating = isDictating
-            self.whenDictationStarts = whenDictationStarts
-            self.modelEnvironment = modelEnvironment
-            self.modelIsInstalled = modelIsInstalled
-            self.modelDownloadStatus = modelDownloadStatus
-            self.retryLoadingModel = retryLoadingModel
-            self.loadTokenCounter = loadTokenCounter
-            self.handoff = handoff
-            self.watchesMemoryPressure = watchesMemoryPressure
-            self.watchFolders = watchFolders
-            self.readText = readText
-            self.recognizeText = recognizeText
-            self.power = power
-            self.resolveFolders = resolveFolders
-            self.openDatabase = openDatabase
-            self.now = now
-            self.sleep = sleep
-        }
+        var sleep: @Sendable (Duration) async throws -> Void = ProjectsRuntime.sleep
     }
 
     /// Reads a file of a project folder with FileTextExtractor.
