@@ -161,7 +161,7 @@ extension RealModelTests {
                         #expect(errors <= base.errors + 1, "\(set) \(clip.name) \(label): \(errors) errors, \(base.errors) without the pause")
                         // Also against the speech alone, so a clip the model already gets wrong
                         // still checks something.
-                        let change = TranscriptScoring.editDistance(TranscriptScoring.tokens(text, dropFillers: dropFillers), TranscriptScoring.tokens(alone, dropFillers: dropFillers))
+                        let change = editDistance(TranscriptScoring.tokens(text, dropFillers: dropFillers), TranscriptScoring.tokens(alone, dropFillers: dropFillers))
                         #expect(change <= 1, "\(set) \(clip.name) \(label): \(change) tokens differ from the speech alone")
                     }
                 }
@@ -203,7 +203,7 @@ extension RealModelTests {
                     #expect(controller.problem == nil)
                     let pasted = inserter.inserted.count > before ? inserter.inserted[before] : ""
                     #expect(!pasted.isEmpty || direct.isEmpty, "\(set) \(clip.name): nothing was pasted")
-                    let change = TranscriptScoring.editDistance(TranscriptScoring.tokens(pasted, dropFillers: dropFillers), TranscriptScoring.tokens(direct, dropFillers: dropFillers))
+                    let change = editDistance(TranscriptScoring.tokens(pasted, dropFillers: dropFillers), TranscriptScoring.tokens(direct, dropFillers: dropFillers))
                     #expect(change <= 1, "\(set) \(clip.name): \(change) tokens differ from the direct result")
 
                     let viaController = TranscriptScoring.counts(references: [clip.reference], hypotheses: [pasted], dropFillers: dropFillers)

@@ -68,18 +68,6 @@ enum TranscriptScoring {
         }
     }
 
-    static func editDistance(_ a: [String], _ b: [String]) -> Int {
-        var previous = Array(0...b.count)
-        for (i, x) in a.enumerated() {
-            var current = [i + 1]
-            for (j, y) in b.enumerated() {
-                current.append(min(previous[j + 1] + 1, current[j] + 1, previous[j] + (x == y ? 0 : 1)))
-            }
-            previous = current
-        }
-        return previous[b.count]
-    }
-
     /// Errors and reference tokens over all pairs, each clip capped at its reference length.
     static func counts(references: [String], hypotheses: [String], dropFillers: Bool) -> (errors: Int, tokens: Int) {
         var errors = 0
