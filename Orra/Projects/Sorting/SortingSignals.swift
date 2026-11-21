@@ -284,7 +284,7 @@ nonisolated extension SortingSignals {
     }
 
     /// Whether one of the candidate's people, domains or rules names the address.
-    private static func names(_ candidate: SortingCandidate, _ address: String) -> Bool {
+    static func names(_ candidate: SortingCandidate, _ address: String) -> Bool {
         if candidate.people.contains(where: { SortingText.address($0.address) == address })
             || candidate.domains.contains(where: { isAddress(address, in: $0) }) {
             return true
@@ -300,13 +300,7 @@ nonisolated extension SortingSignals {
 
     /// Whether the address is in the domain or a domain under it.
     private static func isAddress(_ address: String, in domain: String) -> Bool {
-        var domain = SortingText.address(domain)
-        if domain.hasPrefix("@") {
-            domain.removeFirst()
-        }
-        guard !domain.isEmpty, let at = address.lastIndex(of: "@") else { return false }
-        let host = address[address.index(after: at)...]
-        return host == domain || host.hasSuffix("." + domain)
+        SortingText.domain(of: address).map { SortingText.isDomain($0, under: domain) } ?? false
     }
 
     /// Whether the subject holds the code, with no letter or digit joined to it where the
@@ -505,5 +499,21 @@ nonisolated enum SortingText {
     /// An address or a domain as sorting compares it: trimmed and lowercased.
     static func address(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// The domain of an address, nil without one.
+    static func domain(of address: String) -> String? {
+        guard let at = address.lastIndex(of: "@") else { return nil }
+        let domain = address[address.index(after: at)...]
+        return domain.isEmpty ? nil : String(domain)
+    }
+
+    /// Whether the domain is this one or under it.
+    static func isDomain(_ domain: String, under other: String) -> Bool {
+        var other = SortingText.address(other)
+        if other.hasPrefix("@") {
+            other.removeFirst()
+        }
+        return !other.isEmpty && (domain == other || domain.hasSuffix("." + other))
     }
 }

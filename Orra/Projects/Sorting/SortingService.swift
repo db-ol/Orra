@@ -360,7 +360,7 @@ final class SortingService {
             return nil
         }
         var kinds: [SortingCandidate.Rule] = [.sender(other)]
-        if let domain = Self.domain(of: other), Self.mayOffer(domain: domain, own: setup.own) {
+        if let domain = SortingText.domain(of: other), Self.mayOffer(domain: domain, own: setup.own) {
             kinds.append(.domain(domain))
         }
         let time = now()
@@ -679,17 +679,11 @@ final class SortingService {
         return others.count == 1 ? others.first : nil
     }
 
-    private nonisolated static func domain(of address: String) -> String? {
-        guard let at = address.lastIndex(of: "@") else { return nil }
-        let domain = address[address.index(after: at)...]
-        return domain.isEmpty ? nil : String(domain)
-    }
-
     /// Whether a domain rule may be offered for the domain: not one of the user's own, and
     /// not a shared mail provider or a domain under one.
     private nonisolated static func mayOffer(domain: String, own: Set<String>) -> Bool {
-        let ownDomains = Set(own.compactMap(Self.domain(of:)))
-        return !ownDomains.contains(domain) && !sharedMailDomains.contains { domain == $0 || domain.hasSuffix("." + $0) }
+        let ownDomains = Set(own.compactMap(SortingText.domain(of:)))
+        return !ownDomains.contains(domain) && !ProjectSuggestions.isSharedProvider(domain)
     }
 
     private nonisolated static func seconds(_ duration: Duration) -> String {

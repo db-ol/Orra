@@ -207,7 +207,7 @@ nonisolated enum ProjectSuggestions {
                 for address in [email.sender.address] + email.recipients.map(\.address)
                 where !address.isEmpty && !own.contains(address) && addresses.insert(address).inserted {
                     byAddress[address, default: []].append(index)
-                    if let domain = ProjectSuggestions.domain(of: address), domains.insert(domain).inserted {
+                    if let domain = SortingText.domain(of: address), domains.insert(domain).inserted {
                         byDomain[domain, default: []].append(index)
                     }
                 }
@@ -235,7 +235,7 @@ nonisolated enum ProjectSuggestions {
         for person in group.people {
             named.formUnion(index.byAddress[person.address] ?? [])
         }
-        for (domain, emails) in index.byDomain where group.domains.contains(where: { isDomain(domain, under: $0) }) {
+        for (domain, emails) in index.byDomain where group.domains.contains(where: { SortingText.isDomain(domain, under: $0) }) {
             named.formUnion(emails)
         }
         let roots = Set(named.map { index.mail[$0].threadRoot })
@@ -266,25 +266,9 @@ nonisolated enum ProjectSuggestions {
         return taken
     }
 
-    /// The domain of an address, nil without one.
-    static func domain(of address: String) -> String? {
-        guard let at = address.lastIndex(of: "@") else { return nil }
-        let domain = address[address.index(after: at)...]
-        return domain.isEmpty ? nil : String(domain)
-    }
-
-    /// Whether the domain is this one or under it.
-    static func isDomain(_ domain: String, under other: String) -> Bool {
-        var other = SortingText.address(other)
-        if other.hasPrefix("@") {
-            other.removeFirst()
-        }
-        return !other.isEmpty && (domain == other || domain.hasSuffix("." + other))
-    }
-
     /// Whether many unrelated people share the domain, such as gmail.com or qq.com.
     static func isSharedProvider(_ domain: String) -> Bool {
-        SortingService.sharedMailDomains.contains { isDomain(domain, under: $0) }
+        SortingService.sharedMailDomains.contains { SortingText.isDomain(domain, under: $0) }
     }
 }
 
@@ -315,7 +299,7 @@ nonisolated extension ProjectSuggestions {
 
         init(mail: [Mail], own: Set<String>, projects: [SortingCandidate], dismissed: Set<String>) {
             self.own = own
-            ownDomains = Set(own.compactMap(ProjectSuggestions.domain(of:)))
+            ownDomains = Set(own.compactMap(SortingText.domain(of:)))
             self.projects = projects
             self.dismissed = dismissed
             let eligible = mail.filter { !$0.movedByUser && !isListMail($0) }
@@ -418,7 +402,7 @@ nonisolated extension ProjectSuggestions {
         /// The anchor an address gives: its domain, or itself at a shared mail provider.
         /// None at the user's own domains, and none for what a project names already.
         private func anchor(for address: String) -> Anchor? {
-            guard let domain = ProjectSuggestions.domain(of: address), !isNamedByProject(address) else { return nil }
+            guard let domain = SortingText.domain(of: address), !isNamedByProject(address) else { return nil }
             if ProjectSuggestions.isSharedProvider(domain) {
                 return .person(address)
             }
@@ -428,18 +412,7 @@ nonisolated extension ProjectSuggestions {
         /// Whether a project of the user names the address, as a person, a sender rule, or
         /// a domain or a domain rule it is in.
         private func isNamedByProject(_ address: String) -> Bool {
-            let domain = ProjectSuggestions.domain(of: address) ?? ""
-            return projects.contains { project in
-                project.people.contains { SortingText.address($0.address) == address }
-                    || project.domains.contains { ProjectSuggestions.isDomain(domain, under: $0) }
-                    || project.rules.contains { rule in
-                        switch rule {
-                        case .sender(let sender): SortingText.address(sender) == address
-                        case .domain(let ruled): ProjectSuggestions.isDomain(domain, under: ruled)
-                        case .list, .subjectCode: false
-                        }
-                    }
-            }
+            projects.contains { SortingSignals.names($0, address) }
         }
 
         /// The mailboxes the user files one party's mail into, which anchor a group before
@@ -636,7 +609,7 @@ nonisolated extension ProjectSuggestions {
             let anchorDomain: String? = if case .domain(let domain) = anchor { domain } else { nil }
             let people = counts.keys
                 .filter { address in
-                    guard let domain = ProjectSuggestions.domain(of: address), !isNamedByProject(address) else { return false }
+                    guard let domain = SortingText.domain(of: address), !isNamedByProject(address) else { return false }
                     if domain == anchorDomain || anchor == .person(address) {
                         return true
                     }
