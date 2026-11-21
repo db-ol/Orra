@@ -1857,10 +1857,10 @@ final class FolderIndex {
         // What the new place held goes. The moved rows lose their name entries, so text goes
         // either way.
         _ = try removeRows(project: project, under: rename.to, in: database)
-        let name = searchableName(URL(filePath: rename.to, directoryHint: .notDirectory))
+        let name = ChunkName(URL(filePath: rename.to, directoryHint: .notDirectory))
         let chunks = "SELECT id FROM index_chunks WHERE file IN (SELECT id FROM index_files WHERE project = ?1 AND path = ?2)"
-        try database.run("UPDATE index_chunk_words SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(ChunkSearch.indexedWords(name))])
-        try database.run("UPDATE index_chunk_trigrams SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(ChunkSearch.indexedTrigramText(name))])
+        try database.run("UPDATE index_chunk_words SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(name.words)])
+        try database.run("UPDATE index_chunk_trigrams SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(name.trigramText)])
         let moved = "SELECT id FROM index_files WHERE project = ?1 AND \(atOrUnder("?2"))"
         try database.run("DELETE FROM index_file_names WHERE rowid IN (\(moved))", old)
         try database.run("DELETE FROM index_file_name_trigrams WHERE rowid IN (\(moved))", old)
