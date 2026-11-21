@@ -73,27 +73,19 @@ nonisolated enum TranslationStep {
         text.count <= maximumLength && TranslationDirection.source(of: text, in: language) != nil
     }
 
-    /// The outcome for the model's answer for `text`, as TranslationPrompt.parse read it:
-    /// unreadable when it could not be read, held back when the translation fails a check,
-    /// unchanged when it is the text itself, and translated otherwise. Captions use it too.
-    static func verdict(on answer: TranslationPrompt.Answer?, for text: String, into target: TranslationTarget) -> Outcome {
-        guard let answer else { return .unreadable }
-        if let failure = TranslationGuard.check(source: text, output: answer.translation, target: target) {
-            return .heldBack(failure)
-        }
-        return answer.translation == text ? .unchanged : .translated
-    }
-
-    /// The outcome on a route, the same way, for text whose language `source` the caller
-    /// read, see TranslationDirection.plan(for:in:). The Chinese routes get the verdict
-    /// above. On the others, for text in the target language already, a translation that
-    /// only repeats the model's cleanup is unchanged too, so the model's cleanup never
-    /// pastes as a translation. Text in the other language keeps a translation that the
-    /// model also wrote into "cleaned", which it sometimes does, and so does English text
-    /// with words of the dictation language, such as "I'll send it 明日の朝。", whose
-    /// translation translates them, see TranslationDirection.holdsWords(of:in:).
+    /// The outcome for the model's answer for `text` on a route, as TranslationPrompt.parse
+    /// read it, for text whose language `source` the caller read, see
+    /// TranslationDirection.plan(for:in:): unreadable when it could not be read, held back
+    /// when the translation fails a check, unchanged when it is the text itself, and
+    /// translated otherwise. Captions use it too. The Chinese routes keep that rule.
+    ///
+    /// On the others, for text in the target language already, a translation that only
+    /// repeats the model's cleanup is unchanged too, so the model's cleanup never pastes as
+    /// a translation. Text in the other language keeps a translation that the model also
+    /// wrote into "cleaned", which it sometimes does, and so does English text with words
+    /// of the dictation language, such as "I'll send it 明日の朝。", whose translation
+    /// translates them, see TranslationDirection.holdsWords(of:in:).
     static func verdict(on answer: TranslationPrompt.Answer?, for text: String, into route: TranslationRoute, source: TranslationDirection.Source?) -> Outcome {
-        guard route.language != .chinese else { return verdict(on: answer, for: text, into: route.target) }
         guard let answer else { return .unreadable }
         if let failure = TranslationGuard.check(source: text, output: answer.translation, route: route) {
             return .heldBack(failure)
@@ -101,6 +93,7 @@ nonisolated enum TranslationStep {
         if answer.translation == text {
             return .unchanged
         }
+        guard route.language != .chinese else { return .translated }
         let inTarget = source == (route.target == .english ? .english : .partner)
         let repeatsCleanup = answer.translation == answer.cleaned && !TranslationDirection.holdsWords(of: route.language, in: text)
         return inTarget && repeatsCleanup ? .unchanged : .translated
