@@ -151,9 +151,10 @@ final class ProblemReporter {
 
     nonisolated private static func entries(in store: OSLogStore, since: Date, predicate: NSPredicate) -> [String]? {
         guard let entries = try? store.getEntries(at: store.position(date: since), matching: predicate) else { return nil }
+        let formatter = ProblemReport.timestampFormatter()
         return entries.compactMap { entry in
             guard let log = entry as? OSLogEntryLog else { return nil }
-            return ProblemReport.logLine(date: log.date, level: level(log.level), category: log.category, message: log.composedMessage)
+            return ProblemReport.logLine(date: log.date, level: level(log.level), category: log.category, message: log.composedMessage, formatter: formatter)
         }
     }
 
