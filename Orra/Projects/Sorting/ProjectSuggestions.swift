@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NaturalLanguage
 
 /// Suggested Projects: groups the mail in Needs a Project into projects the user may
 /// create, in code. ProjectSuggestionService then has the model name each group, and the
@@ -560,9 +561,13 @@ nonisolated extension ProjectSuggestions {
         /// `minimumWordThreads` threads with `minimumMails` emails each. A thread joins one
         /// group at most, that of the word most threads share.
         private func wordGroups(_ orphans: [Int]) -> [(Anchor, [Int])] {
+            // The tokenizer and the user's own words serve every thread, as in SortingProjects.
+            let tokenizer = NLTokenizer(unit: .word)
+            tokenizer.setLanguage(.simplifiedChinese)
+            let ownWords = SortingProjects.ownWords(own)
             var threadsOf: [String: [Int]] = [:]
             for index in orphans {
-                for word in subjectWords(threads[index]) {
+                for word in subjectWords(threads[index], tokenizer: tokenizer, ownWords: ownWords) {
                     threadsOf[word, default: []].append(index)
                 }
             }
@@ -582,13 +587,13 @@ nonisolated extension ProjectSuggestions {
         }
 
         /// The words of a thread's subjects without their Re: and Fwd: prefixes that a
-        /// project would be known by, as SortingProjects reads a project's own words. A
-        /// subject that asks for a filing gives none, see FilingRequests.
-        private func subjectWords(_ thread: Thread) -> Set<String> {
+        /// project would be known by, as SortingProjects reads a project's own words, without
+        /// `ownWords`, see `SortingProjects.ownWords(_:)`. A subject that asks for a filing
+        /// gives none, see FilingRequests.
+        private func subjectWords(_ thread: Thread, tokenizer: NLTokenizer, ownWords: Set<String>) -> Set<String> {
             let subjects = Set(thread.mail.filter { !FilingRequests.isFilingRequest($0.subject) }.map { MailThreads.subjectKey($0.subject).key })
             guard !subjects.isEmpty else { return [] }
-            let candidate = SortingCandidate(id: UUID(), name: subjects.sorted().joined(separator: "\n"))
-            return Set(SortingProjects.distinctiveWords([candidate], ownAddresses: own)[candidate.id] ?? [])
+            return SortingProjects.projectWords(in: subjects.sorted().joined(separator: "\n"), tokenizer: tokenizer, excluding: ownWords)
         }
 
         /// The group of an anchor with its threads, with what New Project is prefilled with.

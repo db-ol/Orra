@@ -57,21 +57,17 @@ nonisolated struct SortingCandidate: Sendable, Equatable, Identifiable {
     var description = ""
     var people: [Person] = []
     var domains: [String] = []
-    /// Words the user gave for the project.
-    var keywords: [String] = []
     var rules: [Rule] = []
     /// The Mail mailboxes linked to the project, in the form of `SortingInput.mailbox`.
     var mailboxes: [String] = []
-    /// The addresses seen in the project's mail before, lowercased.
-    var peopleSeen: Set<String> = []
     /// The names of the files in the project's folders.
     var fileNames: [String] = []
 }
 
 /// The user's projects and own addresses as sorting reads them. What each email is compared
-/// with is worked out here once: each project's own words, the people seen in it and its
-/// file names. Prepare it again when the projects, their files or the user's addresses
-/// change, never for each email.
+/// with is worked out here once: each project's own words and its file names. Prepare it
+/// again when the projects, their files or the user's addresses change, never for each
+/// email.
 nonisolated struct SortingProjects: Sendable {
     /// The candidates, in the order that ties keep.
     let candidates: [SortingCandidate]
@@ -79,9 +75,9 @@ nonisolated struct SortingProjects: Sendable {
     let ownAddresses: [String]
     /// The own words of each candidate, see `distinctiveWords(_:ownAddresses:)`.
     let words: [UUID: [String]]
-    /// The people seen in each candidate before, lowercased. A caller that looks them up
-    /// for each email, as SortingService does, sets them without preparing again.
-    var seen: [UUID: Set<String>]
+    /// The people seen in each candidate before, lowercased. Empty after `prepare`. The
+    /// caller sets them for each email, as SortingService does, without preparing again.
+    var seen: [UUID: Set<String>] = [:]
     /// The file names of each candidate, in their matching form.
     let fileNames: [UUID: Set<String>]
 
@@ -97,7 +93,6 @@ nonisolated struct SortingProjects: Sendable {
         let own = Set(ownAddresses.map(SortingText.address).filter { !$0.isEmpty })
         self.ownAddresses = own.sorted()
         words = Self.distinctiveWords(candidates, ownAddresses: own)
-        seen = Dictionary(candidates.map { ($0.id, Set($0.peopleSeen.map(SortingText.address))) }, uniquingKeysWith: { $0.union($1) })
         fileNames = Dictionary(candidates.map { ($0.id, Set($0.fileNames.map(SortingText.matchingForm))) }, uniquingKeysWith: { $0.union($1) })
     }
 }
@@ -354,33 +349,31 @@ nonisolated extension SortingProjects {
     /// The words of each candidate that no other candidate has. They come from its name,
     /// its description and its file names: Chinese words of two characters or more,
     /// English words of four letters or more and acronyms of three capitals, without
-    /// common words and without the words of the user's own addresses. The words the user
-    /// gave for a project always count, unless the user gave the same word for another
-    /// project too.
+    /// common words and without the words of the user's own addresses.
     static func distinctiveWords(_ candidates: [SortingCandidate], ownAddresses: Set<String>) -> [UUID: [String]] {
         let own = ownWords(ownAddresses)
         let tokenizer = NLTokenizer(unit: .word)
         tokenizer.setLanguage(.simplifiedChinese)
         let found: [Set<String>] = candidates.map { candidate in
             let fileNames = candidate.fileNames.map { ($0 as NSString).deletingPathExtension }
-            let source = ([candidate.name, candidate.description] + fileNames).joined(separator: "\n")
-            return Set(tokens(source, tokenizer: tokenizer).compactMap(word)).subtracting(own)
-        }
-        let given: [Set<String>] = candidates.map { candidate in
-            Set(candidate.keywords.map(SortingText.matchingForm).filter { $0.count >= 2 })
+            return projectWords(in: ([candidate.name, candidate.description] + fileNames).joined(separator: "\n"), tokenizer: tokenizer, excluding: own)
         }
         var result: [UUID: [String]] = [:]
         for (index, candidate) in candidates.enumerated() {
             var words = found[index]
-            var keywords = given[index]
             for other in candidates.indices where other != index {
                 words.subtract(found[other])
-                words.subtract(given[other])
-                keywords.subtract(given[other])
             }
-            result[candidate.id] = words.union(keywords).sorted()
+            result[candidate.id] = words.sorted()
         }
         return result
+    }
+
+    /// The words of a text that a project is known by, see `word(_:)`, without `own`, the
+    /// words of the user's own addresses. `tokenizer` segments Chinese words, see
+    /// `tokens(_:tokenizer:)`, and a caller that reads many texts builds it once.
+    static func projectWords(in text: String, tokenizer: NLTokenizer, excluding own: Set<String>) -> Set<String> {
+        Set(tokens(text, tokenizer: tokenizer).compactMap(word)).subtracting(own)
     }
 
     /// A token as a project word, lowercased, or nil when it does not count.
@@ -398,7 +391,7 @@ nonisolated extension SortingProjects {
 
     /// Words from the user's own addresses, such as the name of their own company, which
     /// many emails hold whatever their project.
-    private static func ownWords(_ addresses: Set<String>) -> Set<String> {
+    static func ownWords(_ addresses: Set<String>) -> Set<String> {
         var words = Set<String>()
         for address in addresses {
             guard let at = address.lastIndex(of: "@") else { continue }
