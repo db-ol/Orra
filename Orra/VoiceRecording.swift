@@ -15,12 +15,11 @@ nonisolated enum VoiceScript {
     /// the automatic one that language when Orra shows it, English otherwise.
     static func language(direction: TranslationDirection, language: DictationLanguage = .chinese, interface: Locale = .interface) -> TranslationTarget {
         let own = language.translationLanguage
-        switch direction.effective(for: language) {
-        case .english: return own
-        case .chinese, .japanese, .spanish: return .english
-        case .automatic:
-            return interface.language.languageCode == Locale.LanguageCode(own.rawValue) ? own : .english
+        // The source of a fixed direction is the other language of the pair.
+        if let fixed = direction.fixedTarget(for: language) {
+            return fixed == .english ? own : .english
         }
+        return interface.language.languageCode == Locale.LanguageCode(own.rawValue) ? own : .english
     }
 
     static func text(in language: TranslationTarget) -> String {

@@ -908,11 +908,7 @@ final class TextCleanup {
     /// the route of the direction as it acts for that language, see
     /// TranslationDirection.effective(for:), or both of the language for Automatic.
     nonisolated static func preparedRoutes(_ direction: TranslationDirection, _ language: DictationLanguage) -> [TranslationRoute] {
-        switch direction.effective(for: language) {
-        case .automatic: language.translationRoutes
-        case .english: [TranslationRoute(language, into: .english)]
-        case .chinese, .japanese, .spanish: [TranslationRoute(language, into: language.translationLanguage)]
-        }
+        direction.fixedTarget(for: language).map { [TranslationRoute(language, into: $0)] } ?? language.translationRoutes
     }
 
     /// The routes whose prompts are read ahead for the translation key's direction while
