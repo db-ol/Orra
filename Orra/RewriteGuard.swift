@@ -251,20 +251,26 @@ nonisolated enum RewriteGuard {
     /// thousands separator joins a number, and a colon or point splits it, so 7:30 is 7 and
     /// 30.
     static func numbers(_ text: String) -> [String: Int] {
-        var folded = ""
-        for scalar in text.unicodeScalars {
-            if (0xFF10...0xFF19).contains(scalar.value) {
-                folded.unicodeScalars.append(Unicode.Scalar(scalar.value - 0xFF10 + 0x30)!)
-            } else {
-                folded.unicodeScalars.append(scalar)
-            }
-        }
-        let joined = thousandsSeparator.stringByReplacingMatches(in: folded, range: NSRange(folded.startIndex..., in: folded), withTemplate: "") as NSString
+        let joined = folded(text) as NSString
         var result: [String: Int] = [:]
         for match in digitRun.matches(in: joined as String, range: NSRange(location: 0, length: joined.length)) {
             result[joined.substring(with: match.range), default: 0] += 1
         }
         return result
+    }
+
+    /// The text with full width digits as ASCII digits and without thousands separators,
+    /// as `numbers` reads it.
+    static func folded(_ text: String) -> String {
+        var ascii = ""
+        for scalar in text.unicodeScalars {
+            if (0xFF10...0xFF19).contains(scalar.value) {
+                ascii.unicodeScalars.append(Unicode.Scalar(scalar.value - 0xFF10 + 0x30)!)
+            } else {
+                ascii.unicodeScalars.append(scalar)
+            }
+        }
+        return thousandsSeparator.stringByReplacingMatches(in: ascii, range: NSRange(ascii.startIndex..., in: ascii), withTemplate: "")
     }
 
     // MARK: Helpers
