@@ -338,7 +338,7 @@ struct ProjectsEmailArea: View {
         // window at its smallest size. Each button once, so the focus that follows a press
         // of Compare with Original or Exit Comparison has one button to go to.
         RowOrColumn {
-            explainButtons(state: state, isChanging: isChanging, noText: noText, comparing: comparing)
+            explainButtons(state: state, comparing: comparing)
         }
         // A name a little too long for the column, such as Compare with Original beside a
         // scroll bar at the window's smallest size, tightens or shrinks by up to a tenth
@@ -389,7 +389,7 @@ struct ProjectsEmailArea: View {
     /// While comparing, the bar has the way back, and the pane shows the explanation, so
     /// Explain or Explain Again stands alone.
     @ViewBuilder
-    private func explainButtons(state: ProjectsWindowModel.ExplainState?, isChanging: Bool, noText: String?, comparing: Bool) -> some View {
+    private func explainButtons(state: ProjectsWindowModel.ExplainState?, comparing: Bool) -> some View {
         Group {
             if email.isExplained {
                 // Asks first when the new draft would replace one the user changed.
@@ -402,7 +402,7 @@ struct ProjectsEmailArea: View {
                 }
             }
         }
-        .disabled(state == .explaining || isChanging || noText != nil || runtime.phase != .on)
+        .disabled(!model.canExplain(email))
         // Where Exit Comparison sends the focus for an email without an explanation.
         .accessibilityFocused($voiceOverFocus, equals: .explain)
         .focused($keyboardFocus, equals: .explain)

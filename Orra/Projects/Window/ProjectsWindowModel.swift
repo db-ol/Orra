@@ -525,6 +525,15 @@ final class ProjectsWindowModel {
         return project
     }
 
+    /// Whether Explain or Explain Again can run for the email as its list shows it: not
+    /// while it is explained or its draft changes, not for an email without text, see
+    /// ProjectsWindowText.noText, and only while Projects is on. The email's header and the
+    /// sheet that chooses files ask this.
+    func canExplain(_ email: MailStore.Listed) -> Bool {
+        explaining[email.messageID] != .explaining && !emailModel(for: email.messageID).isBusy
+            && ProjectsWindowText.noText(email) == nil && runtime.phase == .on
+    }
+
     /// Explains an email, on the user's click.
     func explain(_ messageID: String) async {
         guard explaining[messageID] != .explaining else { return }

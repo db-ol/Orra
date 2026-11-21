@@ -904,14 +904,6 @@ struct ProjectsChooseFiles: View {
                 Text("Explain")
             }
         }
-        .disabled(choice.isSaving || !canExplain)
-    }
-
-    /// Whether Explain or Explain Again can run, as in the email's header: not while the email
-    /// is explained or its draft changes, not for an email without text, and only while
-    /// Projects is on.
-    private var canExplain: Bool {
-        model.explaining[email.messageID] != .explaining && !model.emailModel(for: email.messageID).isBusy
-            && ProjectsWindowText.noText(current) == nil && runtime.phase == .on
+        .disabled(choice.isSaving || !model.canExplain(current))
     }
 }
