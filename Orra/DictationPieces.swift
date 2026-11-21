@@ -66,10 +66,7 @@ nonisolated struct DictationPieces: Sendable {
     /// The sentence being heard, up to its last voiced frame and a tail, in samples of the
     /// stream. Nil between sentences and while it holds less than `minimumSpeech`.
     var openSentence: Range<Int>? {
-        segmenter.openSentence.map { sentence in
-            let start = index(of: sentence.start)
-            return start..<(start + sentence.samples.count)
-        }
+        segmenter.openSentenceRange
     }
 
     /// The audio a pass for the text on screen reads for `sentence`: from `leadIn` seconds
