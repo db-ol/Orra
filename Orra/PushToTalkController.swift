@@ -1844,7 +1844,7 @@ final class PushToTalkController {
             }
             // Paste only into the app that was in front when the key was released.
             if let target, let current = frontmostApp(), current != target {
-                addNotice(String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation."))
+                addNotice(Self.appChangedNotice)
                 return
             }
             switch await insert(text) {
@@ -1865,9 +1865,9 @@ final class PushToTalkController {
                     onPasted(text, app, originalText, replacements)
                 }
             case .skippedPasswordField:
-                addNotice(String(localized: "Orra does not paste into password fields. Use Copy Last Dictation."))
+                addNotice(Self.passwordFieldNotice)
             case .skippedAppChanged:
-                addNotice(String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation."))
+                addNotice(Self.appChangedNotice)
             case .nothingToInsert:
                 break
             }
@@ -1915,9 +1915,9 @@ final class PushToTalkController {
         case .pasted, .nothingToInsert:
             break
         case .skippedPasswordField:
-            notices = [String(localized: "Orra does not paste into password fields. Use Copy Last Dictation.")]
+            notices = [Self.passwordFieldNotice]
         case .skippedAppChanged:
-            notices = [String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation.")]
+            notices = [Self.appChangedNotice]
         }
     }
 
@@ -1980,6 +1980,18 @@ final class PushToTalkController {
     /// translation.
     private func addNotice(_ note: String) {
         notices.append(note)
+    }
+
+    /// What the menu and the indicator say when another app came to the front before the
+    /// paste, so the text was not pasted.
+    private static var appChangedNotice: String {
+        String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation.")
+    }
+
+    /// What the menu and the indicator say when the text would have gone into a password
+    /// field, so it was not pasted.
+    private static var passwordFieldNotice: String {
+        String(localized: "Orra does not paste into password fields. Use Copy Last Dictation.")
     }
 
     /// Off the main actor, since NLLanguageRecognizer reads the whole text.
