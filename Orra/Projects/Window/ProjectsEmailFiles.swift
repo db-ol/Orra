@@ -273,7 +273,7 @@ extension ProjectsEmailArea {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if runtime.indexReport(project.id)?.isIndexing == true {
+                    if runtime.indexing.contains(project.id) {
                         HStack(spacing: 8) {
                             ProgressView()
                                 .controlSize(.small)

@@ -381,8 +381,10 @@ final class ProjectsRuntime {
     /// it. The window keys Suggested Projects on it, so the progress of a download does not
     /// redraw the window.
     private(set) var modelWasInstalled = false
-    /// Projects whose index is at work, so sorting prepares again when one finishes.
-    @ObservationIgnored private var indexing: Set<UUID> = []
+    /// Projects whose index is at work, as `followIndex(_:)` last read the reports, so
+    /// sorting prepares again when one finishes, and for the window, which then redraws
+    /// only when a sweep starts or ends.
+    private(set) var indexing: Set<UUID> = []
     /// The mailbox choice as last seen, so a change that takes a mailbox away or shortens
     /// the days stops the pass under way.
     @ObservationIgnored private var followedChoice: (mailboxes: Set<MailMailbox>, days: Int)?
