@@ -130,19 +130,27 @@ nonisolated enum CorrectionFinder {
         }
         // Edits one plain character apart are one edit, as 力热吧 and 丽热巴 are. A grammar
         // swap such as 得 to 的 stays on its own, so it never becomes part of a word.
-        var merged: [Hunk] = []
-        for hunk in hunks {
-            if let last = merged.last, !isGrammarSwap(last, paste, edited), !isGrammarSwap(hunk, paste, edited) {
-                let gap = paste[last.old.upperBound..<hunk.old.lowerBound]
-                if gap.count < 2, !gap.contains(where: isSeparator) {
-                    merged[merged.count - 1] = Hunk(old: last.old.lowerBound..<hunk.old.upperBound,
-                                                    new: last.new.lowerBound..<hunk.new.upperBound)
-                    continue
-                }
-            }
-            merged.append(hunk)
+        let merged = joining(hunks) { last, hunk in
+            guard !isGrammarSwap(last, paste, edited), !isGrammarSwap(hunk, paste, edited) else { return false }
+            let gap = paste[last.old.upperBound..<hunk.old.lowerBound]
+            return gap.count < 2 && !gap.contains(where: isSeparator)
         }
         return wholeLatinWords(merged, paste, edited)
+    }
+
+    /// The hunks with each one folded into the one before it where `joins` says so. `joins`
+    /// sees the hunk before as folded so far.
+    private static func joining(_ hunks: [Hunk], where joins: (Hunk, Hunk) -> Bool) -> [Hunk] {
+        var result: [Hunk] = []
+        for hunk in hunks {
+            if let last = result.last, joins(last, hunk) {
+                result[result.count - 1] = Hunk(old: last.old.lowerBound..<hunk.old.upperBound,
+                                                new: last.new.lowerBound..<hunk.new.upperBound)
+            } else {
+                result.append(hunk)
+            }
+        }
+        return result
     }
 
     /// How many characters the two texts share at the start, and then at the end of what
@@ -192,7 +200,6 @@ nonisolated enum CorrectionFinder {
         var hunks = hunks
         var joined = true
         while joined {
-            joined = false
             for index in hunks.indices {
                 let lower = index > 0 ? hunks[index - 1].old.upperBound : 0
                 let upper = index + 1 < hunks.count ? hunks[index + 1].old.lowerBound : paste.count
@@ -211,17 +218,11 @@ nonisolated enum CorrectionFinder {
                 }
                 hunks[index] = Hunk(old: oldStart..<oldEnd, new: newStart..<newEnd)
             }
-            var result: [Hunk] = []
-            for hunk in hunks {
-                if let last = result.last, last.old.upperBound == hunk.old.lowerBound,
-                   endsInNamePart(last, paste, edited), startsWithNamePart(hunk, paste, edited) {
-                    result[result.count - 1] = Hunk(old: last.old.lowerBound..<hunk.old.upperBound,
-                                                    new: last.new.lowerBound..<hunk.new.upperBound)
-                    joined = true
-                } else {
-                    result.append(hunk)
-                }
+            let result = joining(hunks) { last, hunk in
+                last.old.upperBound == hunk.old.lowerBound
+                    && endsInNamePart(last, paste, edited) && startsWithNamePart(hunk, paste, edited)
             }
+            joined = result.count < hunks.count
             hunks = result
         }
         return hunks
@@ -272,20 +273,12 @@ nonisolated enum CorrectionFinder {
         func changesCaseOnly(_ hunk: Hunk) -> Bool {
             differsOnlyInFirstLetterCase(String(paste[hunk.old]), String(edited[hunk.new]))
         }
-        var result: [Hunk] = []
-        for hunk in hunks {
-            if let last = result.last, isLatinWord(last), isLatinWord(hunk), changesCaseOnly(last) || changesCaseOnly(hunk) {
-                let gap = paste[last.old.upperBound..<hunk.old.lowerBound]
-                if !gap.isEmpty, gap.allSatisfy({ $0 == " " }),
-                   edited[last.new.upperBound..<hunk.new.lowerBound].elementsEqual(gap) {
-                    result[result.count - 1] = Hunk(old: last.old.lowerBound..<hunk.old.upperBound,
-                                                    new: last.new.lowerBound..<hunk.new.upperBound)
-                    continue
-                }
-            }
-            result.append(hunk)
+        return joining(hunks) { last, hunk in
+            guard isLatinWord(last), isLatinWord(hunk), changesCaseOnly(last) || changesCaseOnly(hunk) else { return false }
+            let gap = paste[last.old.upperBound..<hunk.old.lowerBound]
+            return !gap.isEmpty && gap.allSatisfy { $0 == " " }
+                && edited[last.new.upperBound..<hunk.new.lowerBound].elementsEqual(gap)
         }
-        return result
     }
 
     /// What one edit calls for. One changed Chinese character is too little to tell a name
