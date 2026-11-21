@@ -459,10 +459,8 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
     /// history that starts after them, as Outlook puts such a line above its header block.
     /// The first `keeping` lines stay.
     private static func moveTrailingRules(from own: inout [Substring], to quoted: inout [Substring], keeping: Int) {
-        var moved: [Substring] = []
-        while own.count > keeping, let last = own.last, last.allSatisfy(\.isWhitespace) || isRule(last) {
-            moved.insert(own.removeLast(), at: 0)
-        }
-        quoted += moved
+        let end = withoutTrailingRules(own[min(keeping, own.count)...]).endIndex
+        quoted += own[end...]
+        own.removeSubrange(end...)
     }
 }
