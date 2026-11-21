@@ -97,7 +97,7 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
 
     /// Splits `text`, the visible text of an email with the subject `subject`.
     init(splitting text: String, subject: String = "") {
-        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let normalized = MIMEMessage.unixLines(text)
         var lines = normalized.split(separator: "\n", omittingEmptySubsequences: false)
         let isForward = Self.isForward(subject: subject)
         var own: [Substring] = []

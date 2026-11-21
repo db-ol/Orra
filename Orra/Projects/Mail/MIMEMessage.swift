@@ -166,6 +166,12 @@ nonisolated extension MIMEMessage {
             && fileExtension.contains(where: \.isLetter)
     }
 
+    /// Line breaks as "\n". "\r\n" is one Character, so the check looks at bytes.
+    static func unixLines(_ text: String) -> String {
+        guard text.utf8.contains(0x0D) else { return text }
+        return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+    }
+
     /// How the bytes of the source were made.
     private enum SourceForm {
         /// The raw bytes.
@@ -679,7 +685,7 @@ nonisolated extension MIMEMessage {
             } else {
                 text = MailHeaders.text(decoded, charset: charset)
             }
-            return Self.unixLines(text)
+            return MIMEMessage.unixLines(text)
         }
 
         /// A raw part of a source that came as characters of one byte each: the text in its
@@ -699,12 +705,6 @@ nonisolated extension MIMEMessage {
         static func isField(_ line: ArraySlice<UInt8>) -> Bool {
             guard let colon = line.firstIndex(of: 0x3A), colon > line.startIndex else { return false }
             return line[line.startIndex..<colon].allSatisfy { (0x21...0x7E).contains($0) }
-        }
-
-        /// Line breaks as "\n". "\r\n" is one Character, so the check looks at bytes.
-        static func unixLines(_ text: String) -> String {
-            guard text.utf8.contains(0x0D) else { return text }
-            return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         }
 
         /// format=flowed text (RFC 3676) with its soft line breaks joined: a line that ends in

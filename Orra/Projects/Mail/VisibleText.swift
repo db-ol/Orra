@@ -82,7 +82,7 @@ nonisolated struct VisibleText: Sendable, Equatable {
             reader.output.breakLines(2)
             switch body.format {
             case .markup: reader.read(body.text)
-            case .plain: reader.output.addPlain(body.text)
+            case .plain: reader.output.addPreformatted(body.text, quoteDepth: 0)
             }
         }
         if message.isCut { reader.isCut = true }
@@ -255,19 +255,10 @@ nonisolated extension VisibleText {
         }
 
         mutating func addPreformatted(_ text: String, quoteDepth: Int) {
-            let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-                .split(separator: "\n", omittingEmptySubsequences: false)
+            let lines = MIMEMessage.unixLines(text).split(separator: "\n", omittingEmptySubsequences: false)
             for (number, line) in lines.enumerated() {
                 if number > 0 { forceBreak() }
                 add(String(line), quoteDepth: quoteDepth)
-            }
-        }
-
-        /// A plain text body, kept as it is.
-        mutating func addPlain(_ text: String) {
-            for (number, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-                if number > 0 { forceBreak() }
-                add(String(line), quoteDepth: 0)
             }
         }
 
