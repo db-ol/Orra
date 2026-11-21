@@ -1156,12 +1156,14 @@ final class ExplainService {
         calendar.timeZone = timeZone
         // An amount a point takes from another project's file has a source too.
         let allSources = [texts.incoming] + texts.other + texts.otherProjects
+        // Read once for every point, since the sources may hold long attachments.
+        let supported = Set(allSources.flatMap { OutputChecks.values(in: $0) })
         let points = answer.points.map { point in
             let text = shown(point.text)
             return Explanation.Point(
                 text: text,
                 sources: point.sources,
-                flags: OutputChecks.findings(in: text, sources: allSources, today: gathered.today, calendar: calendar)
+                flags: OutputChecks.findings(in: text, supported: supported, today: gathered.today, calendar: calendar)
             )
         }
 
