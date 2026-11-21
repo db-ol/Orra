@@ -261,15 +261,16 @@ nonisolated enum SpeechWordCheck {
     /// apostrophes straight.
     static func expandingContractions(_ text: String) -> String {
         var text = text.replacingOccurrences(of: "\u{2019}", with: "'")
-        for (pattern, replacement) in contractions {
-            text = text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+        for (regex, template) in contractions {
+            text = regex.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: template)
         }
         return text
     }
 
-    /// Contractions and their long forms, in order. "'s" only after words where it can
-    /// only mean "is", and "'d" not at all, since it may mean "had" or "would".
-    static let contractions: [(String, String)] = [
+    /// Contractions and their long forms, in order, each pattern built once. "'s" only
+    /// after words where it can only mean "is", and "'d" not at all, since it may mean
+    /// "had" or "would".
+    static let contractions: [(NSRegularExpression, String)] = ([
         ("\\bwon't\\b", "will not"),
         ("\\bcan't\\b", "can not"),
         ("\\bcannot\\b", "can not"),
@@ -281,7 +282,7 @@ nonisolated enum SpeechWordCheck {
         ("'ll\\b", " will"),
         ("\\blet's\\b", "let us"),
         ("\\b(it|that|what|there|here|he|she|who|where|how)'s\\b", "$1 is"),
-    ]
+    ] as [(String, String)]).map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 
     /// Ordinal endings of a number written in digits, such as "1st".
     static let ordinalEndings: Set<String> = ["st", "nd", "rd", "th"]
