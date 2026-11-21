@@ -167,9 +167,7 @@ struct StatusMenu: View {
             // Where Open Projects Window stands while Projects is on. It opens Settings on
             // Projects, as Change Talk Key… opens it on the keys.
             Button {
-                NSApplication.shared.activate()
-                SettingsWindow.show(.projects)
-                openWindow(id: SettingsWindow.id)
+                openSettings(.projects)
             } label: {
                 Label("Set Up Projects…", systemImage: "briefcase")
             }
@@ -185,16 +183,12 @@ struct StatusMenu: View {
             }
             // The keys are at the bottom of General, so the window scrolls to them.
             Button("Change Talk Key…") {
-                NSApplication.shared.activate()
-                SettingsWindow.show(.general, section: .keys)
-                openWindow(id: SettingsWindow.id)
+                openSettings(.general, section: .keys)
             }
             if pushToTalk.translationKeyIsOn {
                 Text("Translation Key: \(pushToTalk.translationKey.fullName())")
                 Button("Change Translation Key…") {
-                    NSApplication.shared.activate()
-                    SettingsWindow.show(.general, section: .keys)
-                    openWindow(id: SettingsWindow.id)
+                    openSettings(.general, section: .keys)
                 }
             }
         }
@@ -248,6 +242,14 @@ struct StatusMenu: View {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+
+    /// Opens Settings on `tab`, scrolled to `section`. Activates first, as Settings… does,
+    /// since an accessory app is not the active app when its menu is used.
+    private func openSettings(_ tab: SettingsTab, section: SettingsSection? = nil) {
+        NSApplication.shared.activate()
+        SettingsWindow.show(tab, section: section)
+        openWindow(id: SettingsWindow.id)
     }
 }
 
