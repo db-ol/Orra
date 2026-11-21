@@ -76,8 +76,7 @@ final class SettingsGuidePanel {
     private static func settingsWindow(pid: pid_t) -> SettingsGuideTracker.Window {
         let options: CGWindowListOption = [.excludeDesktopElements]
         let onScreen = CGWindowListCopyWindowInfo(options.union(.optionOnScreenOnly), kCGNullWindowID) as? [[String: Any]] ?? []
-        let all = CGWindowListCopyWindowInfo(options.union(.optionAll), kCGNullWindowID) as? [[String: Any]] ?? []
-        return SettingsGuideTracker.window(onScreen: onScreen, all: all, pid: pid)
+        return SettingsGuideTracker.window(onScreen: onScreen, all: CGWindowListCopyWindowInfo(options.union(.optionAll), kCGNullWindowID) as? [[String: Any]] ?? [], pid: pid)
     }
 
     private func place(_ panel: NSPanel, beside bounds: CGRect) {
@@ -160,12 +159,13 @@ nonisolated struct SettingsGuideTracker: Sendable {
 
     /// The settings window of the app with `pid` in the lists from
     /// CGWindowListCopyWindowInfo: the largest of its normal windows on screen, or
-    /// `.offScreen` when it has one only in the list of all windows.
-    static func window(onScreen: [[String: Any]], all: [[String: Any]], pid: pid_t) -> Window {
+    /// `.offScreen` when it has one only in the list of all windows. `all` is read only
+    /// when the app has no normal window on screen, since the list of every window is long.
+    static func window(onScreen: [[String: Any]], all: @autoclosure () -> [[String: Any]], pid: pid_t) -> Window {
         if let largest = bounds(in: onScreen, pid: pid).max(by: { $0.width * $0.height < $1.width * $1.height }) {
             return .onScreen(largest)
         }
-        return bounds(in: all, pid: pid).isEmpty ? .none : .offScreen
+        return bounds(in: all(), pid: pid).isEmpty ? .none : .offScreen
     }
 
     private static func bounds(in list: [[String: Any]], pid: pid_t) -> [CGRect] {
