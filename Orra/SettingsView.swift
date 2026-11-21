@@ -979,16 +979,7 @@ struct TalkKeyRecorder: View {
             if isRecording {
                 if let note = pushToTalk.keyChoiceRejection?.message(in: interfaceLocale, for: slot) {
                     // Already in the language of the window, so shown as it is.
-                    // Orange on the icon only: orange text that small is too faint on a
-                    // light background.
-                    Label {
-                        Text(verbatim: note)
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(.orange)
-                    }
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
+                    FieldNote(symbol: "exclamationmark.circle", text: Text(verbatim: note))
                 }
                 // Also under a refused press, so the user sees which keys work.
                 Text("Use fn, Control, Option or Command on its own, or a combination such as ⌃ ⌥ or ⇧ ⌘ D. Escape cancels.")
@@ -1122,6 +1113,24 @@ private struct RecorderFieldBox: ViewModifier {
     }
 }
 
+/// A note under a recorder field with an orange symbol, such as a refused press. Orange on
+/// the icon only: orange text that small is too faint on a light background.
+private struct FieldNote: View {
+    let symbol: String
+    let text: Text
+
+    var body: some View {
+        Label {
+            text
+        } icon: {
+            Image(systemName: symbol)
+                .foregroundStyle(.orange)
+        }
+        .font(.subheadline)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// The note that pressing the Live Captions shortcut may start a dictation for a moment,
 /// since a key is a combination of modifiers only, all of them in the shortcut, such as
 /// ⌃ ⌥ beside ⌃ ⌥ ⌘ C.
@@ -1130,14 +1139,7 @@ private struct ShortcutDictationNote: View {
     @Environment(\.interfaceLocale) private var interfaceLocale
 
     var body: some View {
-        Label {
-            Text("Pressing \(shortcut.title(in: interfaceLocale)) may start a dictation for a moment.")
-        } icon: {
-            Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-        }
-        .font(.subheadline)
-        .fixedSize(horizontal: false, vertical: true)
+        FieldNote(symbol: "exclamationmark.triangle", text: Text("Pressing \(shortcut.title(in: interfaceLocale)) may start a dictation for a moment."))
     }
 }
 
@@ -1221,14 +1223,7 @@ private struct LiveCaptionsShortcutRecorder: View {
             if isRecording {
                 if let note = pushToTalk.shortcutChoiceRejection?.message(in: interfaceLocale) {
                     // Already in the language of the window, so shown as it is.
-                    Label {
-                        Text(verbatim: note)
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(.orange)
-                    }
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
+                    FieldNote(symbol: "exclamationmark.circle", text: Text(verbatim: note))
                 }
                 Text(prompt)
                     .font(.subheadline)
@@ -1237,14 +1232,7 @@ private struct LiveCaptionsShortcutRecorder: View {
             } else if let shortcut = pushToTalk.liveCaptionsShortcut {
                 if pushToTalk.liveCaptionsShortcutRefused {
                     // Another app may hold the combination for itself.
-                    Label {
-                        Text("macOS refused \(shortcut.title(in: interfaceLocale)). Another app may already use it.")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                    }
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
+                    FieldNote(symbol: "exclamationmark.triangle", text: Text("macOS refused \(shortcut.title(in: interfaceLocale)). Another app may already use it."))
                 }
                 if pushToTalk.liveCaptionsShortcutMayStartDictation {
                     ShortcutDictationNote(shortcut: shortcut)
