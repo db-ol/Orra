@@ -377,7 +377,10 @@ final class ProjectsRuntime {
     /// `folderRoots(of:)`, FolderWalk.realPath(of:) in the app. Tests hold it, as a folder on
     /// a share that hangs would hold it.
     @ObservationIgnored var readRealPath: @Sendable (URL) async -> URL? = FolderWalk.realPath(of:)
-    @ObservationIgnored private var modelWasInstalled = false
+    /// Whether the cleanup model is on this Mac, as `follow()` and `followModel()` last read
+    /// it. The window keys Suggested Projects on it, so the progress of a download does not
+    /// redraw the window.
+    private(set) var modelWasInstalled = false
     /// Projects whose index is at work, so sorting prepares again when one finishes.
     @ObservationIgnored private var indexing: Set<UUID> = []
     /// The mailbox choice as last seen, so a change that takes a mailbox away or shortens

@@ -90,7 +90,7 @@ struct ProjectsWindowView: View {
         }
         .task(id: ProjectsSuggestedSection.Reload(
             changes: runtime.mailChanges, holdsModel: runtime.windowHoldsModel,
-            modelIsInstalled: runtime.dependencies.modelIsInstalled(), mailIsRunning: runtime.mailIsRunning
+            modelIsInstalled: runtime.modelWasInstalled, mailIsRunning: runtime.mailIsRunning
         )) {
             try? await Task.sleep(for: ProjectsSuggestedSection.reloadDelay)
             guard !Task.isCancelled else { return }
