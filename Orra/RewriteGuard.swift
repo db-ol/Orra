@@ -158,8 +158,7 @@ nonisolated enum RewriteGuard {
             return .muchShorter(output: outputUnits, source: sourceUnits)
         }
         let newHan = subtract(counts(han(output)), counts(han(source))).values.reduce(0, +)
-        let sourceWords = Set(latinWords(source))
-        let newWords = latinWords(output).filter { !sourceWords.contains($0) }.count
+        let newWords = newLatinWordCount(source: source, output: output)
         let new = Double(newHan) + 1.6 * Double(newWords)
         if new >= 2, new > 0.1 * max(outputUnits, 1) {
             return .newContent(han: newHan, words: newWords)
@@ -239,6 +238,13 @@ nonisolated enum RewriteGuard {
         text.matches(of: latinWord).map { match in
             String(match.output).lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "'’"))
         }
+    }
+
+    /// How many of the output's English words, as `latinWords` reads them, the source does
+    /// not have, each counted as often as it occurs.
+    static func newLatinWordCount(source: String, output: String) -> Int {
+        let sourceWords = Set(latinWords(source))
+        return latinWords(output).filter { !sourceWords.contains($0) }.count
     }
 
     /// Every run of digits and how often it occurs. Full width digits count as digits, a
