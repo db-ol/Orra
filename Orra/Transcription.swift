@@ -62,16 +62,11 @@ extension Transcription {
             return try await takingNumbers(into: text, of: samples, terms: terms)
         }
         let started = ContinuousClock.now
-        let plain: String
-        do {
-            plain = try await transcribe(samples, nil, nil)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
+        guard let plain = try await passOrNil(samples) else {
             Logger.pushToTalk.error("Transcript held only vocabulary terms, the pass without them failed after \(started.duration(to: .now), privacy: .public)")
             return text
         }
-        let heardSpeech = !VocabularyEcho.normalized(TranscriptGuard.clean(plain, audioSeconds: audioSeconds)).isEmpty
+        let heardSpeech = Self.heardSpeech(plain, audioSeconds: audioSeconds)
         Logger.pushToTalk.notice("Transcript held only vocabulary terms, the pass without them took \(started.duration(to: .now), privacy: .public), speech heard: \(heardSpeech, privacy: .public)")
         guard heardSpeech else { return "" }
         if holdsScreenNames, await Self.isListOverSpeech(text, plain: plain, terms: terms) {
@@ -89,16 +84,11 @@ extension Transcription {
     /// Logs a timing and which protection decided, never the text.
     private func checkingList(_ text: String, of samples: [Float], terms: [String], audioSeconds: Double, takingDigits: Bool, language: DictationLanguage) async throws -> String {
         let started = ContinuousClock.now
-        let plain: String
-        do {
-            plain = try await transcribe(samples, nil, nil)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
+        guard let plain = try await passOrNil(samples) else {
             Logger.pushToTalk.error("Transcript may be a list of terms, the pass without them failed after \(started.duration(to: .now), privacy: .public)")
             return text
         }
-        let heardSpeech = !VocabularyEcho.normalized(TranscriptGuard.clean(plain, audioSeconds: audioSeconds)).isEmpty
+        let heardSpeech = Self.heardSpeech(plain, audioSeconds: audioSeconds)
         if let protection = await Self.protection(text, plain: plain, terms: terms, heardSpeech: heardSpeech) {
             Logger.pushToTalk.notice("Transcript was a list of terms (\(protection.rawValue, privacy: .public)), the pass without them took \(started.duration(to: .now), privacy: .public) and stands")
             return try await checkingLanguage(plain, of: samples, context: nil, language: language)
@@ -159,12 +149,7 @@ extension Transcription {
     func takingNumbers(into text: String, of samples: [Float], terms: [String]) async throws -> String {
         guard ContextNumbers.mayHoldSpokenNumber(text) else { return text }
         let started = ContinuousClock.now
-        let plain: String
-        do {
-            plain = try await transcribe(samples, nil, nil)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
+        guard let plain = try await passOrNil(samples) else {
             Logger.pushToTalk.error("Transcript may hold a number in words, the pass without the vocabulary failed after \(started.duration(to: .now), privacy: .public)")
             return text
         }
@@ -191,12 +176,7 @@ extension Transcription {
         for pass in language.passes {
             // A caption cancelled for a dictation starts no pass, see EngineTurns.
             try Task.checkCancellation()
-            let hinted: String
-            do {
-                hinted = try await transcribe(samples, context, pass)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
+            guard let hinted = try await passOrNil(samples, context: context, language: pass) else {
                 Logger.pushToTalk.error("Transcript was in another language, the pass in \(pass.rawValue, privacy: .public) failed after \(started.duration(to: .now), privacy: .public)")
                 return text
             }
@@ -207,6 +187,25 @@ extension Transcription {
         }
         Logger.pushToTalk.notice("Transcript was in another language, no pass in \(language.passes.map(\.rawValue).joined(separator: " or "), privacy: .public) helped, took \(started.duration(to: .now), privacy: .public)")
         return text
+    }
+
+    /// One more pass over the samples, for a check of a transcript. A cancel throws, so a
+    /// caption call that a press cancelled never keeps text that may be foreign, see
+    /// EngineTurns. Any other failure gives nil, and the caller keeps the text it checks.
+    private func passOrNil(_ samples: [Float], context: String? = nil, language: SpeechLanguage? = nil) async throws -> String? {
+        do {
+            return try await transcribe(samples, context, language)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return nil
+        }
+    }
+
+    /// Whether a pass without the vocabulary heard speech: its text keeps a letter or a
+    /// digit once it went through TranscriptGuard, see VocabularyEcho.normalized.
+    private static func heardSpeech(_ plain: String, audioSeconds: Double) -> Bool {
+        !VocabularyEcho.normalized(TranscriptGuard.clean(plain, audioSeconds: audioSeconds)).isEmpty
     }
 
     /// Off the main actor, since the cuts read the whole recording.
