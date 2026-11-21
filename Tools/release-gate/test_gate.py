@@ -547,7 +547,7 @@ class ProjectsTests(unittest.TestCase):
         rules = dict(self.run_compare(before, after).failures)
         self.assertEqual(rules, {"projects items without a result": ["projects/en/a02", "projects/zh/a02"]})
         # Without a baseline, the smaller set holds its own bar, and a folder compared with
-        # itself, as show does, passes.
+        # itself passes.
         self.assertEqual(self.run_compare({}, after).failures, [])
         self.assertEqual(self.run_compare(before, before).failures, [])
 

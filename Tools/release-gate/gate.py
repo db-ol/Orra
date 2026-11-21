@@ -585,7 +585,7 @@ def compare_retrieval(base: dict, cand: dict, result: Result) -> None:
             f"{numbers['recall_after']}% with them, hit at 6 {numbers['hit_after']}%, {numbers['with_others']} with another project's passage"
         )
         old = base.get("subsets", {}).get(subset)
-        if old is not None and base is not cand:
+        if old is not None:
             line += f", baseline recall {old['recall_after']}%"
             if numbers["recall_after"] < old["recall_after"] - RETRIEVAL_RECALL_TOLERANCE:
                 worse = [
@@ -599,7 +599,7 @@ def compare_retrieval(base: dict, cand: dict, result: Result) -> None:
     result.lines.append(f"retrieval terms: valid for {cand['terms_valid']} of {cand['count']} mails")
     if share < RETRIEVAL_TERMS_SHARE:
         result.fail(f"retrieval: search terms for fewer than {round(100 * RETRIEVAL_TERMS_SHARE)}% of the mails")
-    if not base or base is cand:
+    if not base:
         return
     lost = [
         f"retrieval/{mail_id}" for mail_id, mail in cand["mails"].items()
@@ -881,8 +881,7 @@ def compare_projects(base: dict, cand: dict, result: Result) -> None:
             f"the prompt's own instructions in {total['prompt_echo']}"
         )
         old = base.get("languages", {}).get(language)
-        # show compares a folder with itself, which has no baseline to name.
-        if old is not None and base is not cand:
+        if old is not None:
             line += f", baseline: {old['failed']} failed, warnings {old['warnings_found']}"
         result.lines.append(line)
     echoed = sorted(f"projects/{key}" for key, row in cand["results"].items() if row["prompt_echo"])
@@ -1363,11 +1362,12 @@ def show(out: Path) -> int:
     for suite in SUITES:
         path = out / f"{suite}.json"
         if path.exists():
-            # Comparing a folder with itself prints its numbers. Only a suite with a bar of
-            # its own can fail that way.
+            # Comparing a folder with itself prints its numbers. A suite with a bar of its
+            # own gets no baseline, as compare gives it when there is none, so only that bar
+            # can fail.
             data = read_json(path)
             result = Result()
-            COMPARERS[suite](data, data, result)
+            COMPARERS[suite]({} if suite in OWN_BAR_SUITES else data, data, result)
             for line in result.lines:
                 print(line)
             if suite in OWN_BAR_SUITES:
