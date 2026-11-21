@@ -104,7 +104,6 @@ final class CorrectionWatcher {
 
     private let environment: Environment
     private var watches: [(id: Int, pasted: String, task: Task<Void, Never>, control: Control)] = []
-    private var finishing: [(id: Int, pasted: String, task: Task<Void, Never>, control: Control)] = []
     private var nextID = 0
     private let logger = Logger.learning
 
@@ -133,10 +132,11 @@ final class CorrectionWatcher {
             logger.notice("Learning: the paste went into Orra's own window")
             return nil
         }
-        if watches.count >= Self.maximumWatches {
-            let oldest = watches.removeFirst()
+        // A watch told to finish stays in the list until its task ends, so stop() still
+        // cancels it.
+        let running = watches.filter { !$0.control.finish }
+        if running.count >= Self.maximumWatches, let oldest = running.first {
             oldest.control.finish = true
-            finishing.append(oldest)
         }
         nextID += 1
         let id = nextID
@@ -144,10 +144,7 @@ final class CorrectionWatcher {
         let environment = environment
         let logger = logger
         let task = Task { @MainActor [weak self] in
-            defer {
-                self?.watches.removeAll { $0.id == id }
-                self?.finishing.removeAll { $0.id == id }
-            }
+            defer { self?.watches.removeAll { $0.id == id } }
             @MainActor func allowed() -> Bool {
                 environment.frontmost() == pid && environment.secureInputHolder() != pid
             }
@@ -188,7 +185,7 @@ final class CorrectionWatcher {
             let characters = Array(pasted)
             let replaced = replacements.map(\.span)
             @MainActor func translated(_ item: CorrectionFinder.Located) -> CorrectionFinder.Translation {
-                replacements.isEmpty ? .finding(item.finding) : CorrectionFinder.translate(item, pasted: characters, replacements: replacements)
+                CorrectionFinder.translate(item, pasted: characters, replacements: replacements)
             }
             @MainActor func report() {
                 let waiting = found.filter { item in
@@ -256,20 +253,18 @@ final class CorrectionWatcher {
     }
 
     func stop() {
-        for watch in watches + finishing {
+        for watch in watches {
             watch.task.cancel()
         }
         watches = []
-        finishing = []
     }
 
     /// Ends the watches of this pasted text without reporting more.
     func stop(pasted: String) {
-        for watch in watches + finishing where watch.pasted == pasted {
+        for watch in watches where watch.pasted == pasted {
             watch.task.cancel()
         }
         watches.removeAll { $0.pasted == pasted }
-        finishing.removeAll { $0.pasted == pasted }
     }
 }
 
