@@ -56,8 +56,12 @@ final class ProjectsEmailModel {
         /// Runs a request on the draft as one of the user's, see
         /// ProjectsRuntime.userRequest(_:).
         var userRequest: (@escaping @MainActor () async throws -> Void) async throws -> Void
-        /// An email the store holds, for the source chips and the text of this email.
+        /// An email the store holds, for the text of this email.
         var email: (String) async -> ExplainService.Email?
+        /// An email as a list of the window shows it, for the sender and date on the chip of
+        /// an earlier email, see ProjectsRuntime.listed(_:). Nil when the store does not hold
+        /// it.
+        var listed: (String) async -> MailStore.Listed?
         /// Mail's handle of an email in this Mail session, for a reply or with the flag a
         /// reply to all, once Mail confirmed that the message under it is the email, see
         /// ProjectsRuntime.checkedMailReference(for:all:). Nil when there is none. Throws
@@ -100,6 +104,7 @@ final class ProjectsEmailModel {
                     try await runtime.userRequest(work)
                 },
                 email: { [weak runtime] id in await runtime?.email(id) },
+                listed: { [weak runtime] id in await runtime?.listed(id) },
                 mailReference: { [weak runtime] id, all in try await runtime?.checkedMailReference(for: id, all: all) },
                 handoff: runtime.handoff,
                 userLanguage: runtime.userLanguage,
@@ -482,9 +487,9 @@ final class ProjectsEmailModel {
             case .message(let messageID) where messageID == explanation.messageID:
                 sources[id] = .thisEmail
             case .message(let messageID):
-                let email = await actions.email(messageID)
-                let sender = email.map { $0.sender.name.isEmpty ? $0.sender.address : $0.sender.name }
-                sources[id] = .mail(messageID: messageID, sender: sender, date: email?.date)
+                let listed = await actions.listed(messageID)
+                let sender = listed.map { $0.sender.name.isEmpty ? $0.sender.address : $0.sender.name }
+                sources[id] = .mail(messageID: messageID, sender: sender, date: listed?.date)
             case .file(let chunk, let origin):
                 // Every file of another project's folders shows that project, a file the
                 // user chose for the email too.

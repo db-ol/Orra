@@ -218,11 +218,21 @@ struct ProjectsEmailModelTests {
                 if id == Self.id, let original {
                     return original
                 }
-                guard id == Self.id || id == "lamps-1@harbor.example" else { return nil }
+                guard id == Self.id else { return nil }
                 return ExplainService.Email(
                     messageID: id, date: Self.today.addingTimeInterval(-86_400 * 3),
                     sender: ExplainPrompt.Person(name: "Mei Tan", address: "mei@harbor.example"),
-                    text: id == Self.id ? Self.emailText : "The lamps are ordered.", visibleText: "")
+                    text: Self.emailText, visibleText: "")
+            },
+            // The chips of earlier emails read them as a list shows them, so `email` above
+            // holds only this email.
+            listed: { id in
+                guard id == "lamps-1@harbor.example" else { return nil }
+                return MailStore.Listed(
+                    messageID: id, date: Self.today.addingTimeInterval(-86_400 * 3),
+                    sender: MailStore.Person(name: "Mei Tan", address: "mei@harbor.example"),
+                    subject: "", project: nil, level: nil, reasons: [], movedByUser: false, reply: nil,
+                    warnings: [], isExplained: false, hasText: true, summary: "")
             },
             mailReference: { _, all in
                 fakes.update { $0.referenceChecks.append(all) }

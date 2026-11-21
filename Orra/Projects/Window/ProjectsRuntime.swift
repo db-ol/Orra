@@ -1822,8 +1822,8 @@ final class ProjectsRuntime {
         try? await running?.store.explanation(for: messageID)
     }
 
-    /// An email the store holds, for the email view: the text of this email and the sender
-    /// and date of an earlier one that a point cites. Nil when the store does not hold it.
+    /// An email the store holds, for the email view: the text of this email. Nil when the
+    /// store does not hold it.
     func email(_ messageID: String) async -> ExplainService.Email? {
         try? await running?.store.explainEmail(messageID)
     }
