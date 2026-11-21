@@ -396,7 +396,7 @@ final class LiveDictation {
     private func takeInterimTurn(now: ContinuousClock.Instant = .now) -> Bool {
         guard waiting.isEmpty, latest.open != nil, latest.isInSpeech, latest.openSilence < settings.interimPauseLimit else { return false }
         let heard = lastInterim.flatMap { $0.number == cutCount ? $0.seconds : nil } ?? 0
-        let interval = max(settings.interimInterval, Self.seconds(lastInterimTook) * 2)
+        let interval = max(settings.interimInterval, lastInterimTook.inSeconds * 2)
         guard latest.openSeconds >= heard + interval else { return false }
         return busy(over: settings.busyWindow, now: now) <= settings.busyWindow * settings.busyShare
     }
@@ -520,9 +520,5 @@ final class LiveDictation {
         let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
         guard !guarded.isEmpty, !LanguageGuard.isForeign(guarded, for: language) else { return nil }
         return language.simplifiesCharacters ? ChineseText.simplified(guarded) : guarded
-    }
-
-    private static func seconds(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
     }
 }

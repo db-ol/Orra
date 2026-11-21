@@ -93,7 +93,7 @@ extension FileTranscriptionEngines {
                         language: settings.language
                     )
                     let took = started.duration(to: .now)
-                    return FileSegmentRecognition(text: text, modelSeconds: Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18)
+                    return FileSegmentRecognition(text: text, modelSeconds: took.inSeconds)
                 }
             },
             dictationNoteDue: { turns.dictationNoteDue },

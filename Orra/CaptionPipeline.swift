@@ -371,7 +371,7 @@ final class CaptionPipeline {
             original: text,
             translation: .none,
             isInterim: true,
-            recognitionSeconds: Self.seconds(recognitionStarted.duration(to: .now))
+            recognitionSeconds: recognitionStarted.duration(to: .now).inSeconds
         ))
     }
 
@@ -407,7 +407,7 @@ final class CaptionPipeline {
             return
         }
         guard !isStopped, !Task.isCancelled else { return }
-        let recognitionSeconds = Self.seconds(recognitionStarted.duration(to: .now))
+        let recognitionSeconds = recognitionStarted.duration(to: .now).inSeconds
         let text = RecordingPieces.text(of: raw, seconds: segment.duration, simplifying: language.simplifiesCharacters)
         guard !text.isEmpty else {
             emptyCount += 1
@@ -443,7 +443,7 @@ final class CaptionPipeline {
         let translation = await translate(text, into: plan.route, source: plan.source)
         guard !isStopped, !Task.isCancelled else { return }
         sentence.translation = translation.map { .done($0) } ?? .none
-        sentence.translationSeconds = Self.seconds(translationStarted.duration(to: .now))
+        sentence.translationSeconds = translationStarted.duration(to: .now).inSeconds
         report(sentence)
     }
 
@@ -480,9 +480,5 @@ final class CaptionPipeline {
     nonisolated private static func check(_ answer: String, for text: String, on route: TranslationRoute, source: TranslationDirection.Source) async -> (TranslationPrompt.Answer?, TranslationStep.Outcome) {
         let parsed = TranslationPrompt.parse(answer, for: text, on: route)
         return (parsed, TranslationStep.verdict(on: parsed, for: text, into: route, source: source))
-    }
-
-    private static func seconds(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
     }
 }
