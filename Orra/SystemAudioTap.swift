@@ -204,7 +204,7 @@ nonisolated final class SystemAudioTap: @unchecked Sendable {
     /// in the list, reading them all took about 16 ms.
     static func somethingPlays() -> Bool? {
         let system = AudioObjectID(kAudioObjectSystemObject)
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var address = AudioInput.address(kAudioHardwarePropertyProcessObjectList)
         var size: UInt32 = 0
         var status = AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size)
         var processes = [AudioObjectID](repeating: AudioObjectID(kAudioObjectUnknown), count: Int(size) / MemoryLayout<AudioObjectID>.size)
@@ -248,7 +248,7 @@ nonisolated final class SystemAudioTap: @unchecked Sendable {
 
     /// A property of an object, with the status of the read, which `read` would log.
     private static func property<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T) -> (status: OSStatus, value: T) {
-        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var address = AudioInput.address(selector)
         var value = initial
         var size = UInt32(MemoryLayout<T>.size)
         let status = withUnsafeMutablePointer(to: &value) { AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0) }
@@ -258,7 +258,7 @@ nonisolated final class SystemAudioTap: @unchecked Sendable {
     /// Orra's own process as a Core Audio object, to leave out of the tap.
     private static func ownProcess() -> AudioObjectID? {
         var pid = ProcessInfo.processInfo.processIdentifier
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var address = AudioInput.address(kAudioHardwarePropertyTranslatePIDToProcessObject)
         var object = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object)
@@ -274,10 +274,8 @@ nonisolated final class SystemAudioTap: @unchecked Sendable {
     }
 
     private static func read<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T) throws -> T {
-        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var value = initial
-        var size = UInt32(MemoryLayout<T>.size)
-        try check(withUnsafeMutablePointer(to: &value) { AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0) }, "read property \(selector)")
+        let (status, value) = property(object, selector, initial)
+        try check(status, "read property \(selector)")
         return value
     }
 
