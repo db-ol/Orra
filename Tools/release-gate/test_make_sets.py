@@ -91,19 +91,20 @@ class CheckTests(unittest.TestCase):
         return str(raised.exception)
 
     def test_terms_match_as_the_gate_matches_them(self):
+        # The checks take the gate's own term rule.
         cases = [
-            ("자세한 내용은 Slack으로 공유할게요.", "Slack"),
-            ("We wrote it in trust.", "Rust"),
-            ("We wrote it in Rust.", "Rust"),
-            ("Released GPT5 today.", "GPT 5"),
-            ("Move the cursor here.", "Cursor"),
-            ("오후 3시 반에 봐요.", "3시반"),
-            ("这个文件有3.5GB。", "3.5GB"),
-            ("Ｓｌａｃｋで共有します。", "Slack"),
+            ("자세한 내용은 Slack으로 공유할게요.", "Slack", True),
+            ("We wrote it in trust.", "Rust", False),
+            ("We wrote it in Rust.", "Rust", True),
+            ("Released GPT5 today.", "GPT 5", True),
+            ("Move the cursor here.", "Cursor", False),
+            ("오후 3시 반에 봐요.", "3시반", True),
+            ("这个文件有3.5GB。", "3.5GB", True),
+            ("Ｓｌａｃｋで共有します。", "Slack", True),
         ]
-        for text, term in cases:
+        for text, term, found in cases:
             with self.subTest(term=term, text=text):
-                self.assertEqual(make_sets.holds_term(text, term), gate.term_found(term, text))
+                self.assertEqual(gate.term_found(term, text), found)
 
     def test_a_list_of_spellings_starts_with_the_reference_form(self):
         message = self.failure([{"id": "a", "say": "슬랙", "reference": "슬랙으로 보낼게요.", "expect_terms": [["Slack", "슬랙"]]}])
