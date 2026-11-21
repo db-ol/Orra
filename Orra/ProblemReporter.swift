@@ -344,20 +344,11 @@ final class ReportWindow {
         let window = self.window ?? makeWindow()
         self.window = window
         reporter.create()
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        window.bringToFront()
     }
 
     private func makeWindow() -> NSWindow {
-        let controller = NSHostingController(rootView: ReportView(reporter: reporter))
-        controller.sizingOptions = [.preferredContentSize]
-        let window = NSWindow(contentViewController: controller)
-        window.title = String(localized: "Report a Problem")
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
+        NSWindow.fitting(hosting: ReportView(reporter: reporter), title: String(localized: "Report a Problem"))
     }
 }
 
