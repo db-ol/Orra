@@ -372,10 +372,17 @@ final class ProjectsEmailModel {
     /// The flags of the newest draft the model made that still hold for the text in the
     /// editor: a date or amount it still holds, and the flag for a question it may decide.
     var flags: [DraftCheck.Flag] {
-        let digits = NumberRules.writingNumbersAsDigits(in: text)
+        // The draft with its numbers as digits, worked out only for a flag whose text the
+        // draft does not hold as written, and once.
+        var digits: String?
         return (draftCheck?.flags ?? []).filter { flag in
             guard case .output(let finding) = flag else { return true }
-            return text.contains(finding.text) || digits.contains(finding.text)
+            if text.contains(finding.text) {
+                return true
+            }
+            let converted = digits ?? NumberRules.writingNumbersAsDigits(in: text)
+            digits = converted
+            return converted.contains(finding.text)
         }
     }
 
