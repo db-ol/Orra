@@ -233,7 +233,7 @@ extension ProjectsEmailArea {
 
         /// The email's project, while the list holds it.
         private var project: Project? {
-            email.project.flatMap { id in runtime.projectList.first { $0.id == id } }
+            email.project.flatMap { runtime.project($0) }
         }
 
         private func content(_ files: [ProjectsEmailFiles.File]) -> some View {
@@ -389,7 +389,7 @@ extension ProjectsEmailArea {
         /// The project of a file of another project than the email's, nil for the email's own.
         private func projectLine(_ file: ProjectsEmailFiles.File) -> String? {
             guard let id = file.project, id != explanation.project else { return nil }
-            return ProjectsWindowText.otherProject(runtime.projectList.first { $0.id == id }?.name)
+            return ProjectsWindowText.otherProject(runtime.project(id)?.name)
         }
     }
 

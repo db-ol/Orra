@@ -460,7 +460,7 @@ extension ProjectsEmailArea {
                     ProjectsWindowView.MoveMenuItems(runtime: runtime, model: model, email: email)
                 } label: {
                     Label {
-                        Text(verbatim: title)
+                        Text(verbatim: ProjectsWindowView.name(of: MailStore.Place(project: email.project, level: email.level), runtime: runtime))
                     } icon: {
                         Image(systemName: email.level == .setAside ? "archivebox" : email.project == nil ? "tray" : "folder")
                     }
@@ -483,13 +483,6 @@ extension ProjectsEmailArea {
                     .foregroundStyle(.secondary)
                 }
             }
-        }
-
-        private var title: String {
-            if let project = email.project {
-                return runtime.projectList.first { $0.id == project }?.name ?? String(localized: "Projects")
-            }
-            return email.level == .setAside ? String(localized: "Set Aside") : String(localized: "Needs a Project")
         }
     }
 }

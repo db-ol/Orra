@@ -110,7 +110,7 @@ final class ProjectsEmailModel {
                 userLanguage: runtime.userLanguage,
                 now: runtime.dependencies.now,
                 highlight: { await ProjectsDraftDiff.highlight(from: $0, to: $1) },
-                projectName: { [weak runtime] id in runtime?.projectList.first { $0.id == id }?.name },
+                projectName: { [weak runtime] id in runtime?.project(id)?.name },
                 folderRoots: { [weak runtime] id in await runtime?.folderRoots(of: id) },
                 chosenFiles: { [weak runtime] id in await runtime?.chosenFiles(of: id) ?? [] },
                 saveChosenFiles: { [weak runtime] id, files in await runtime?.saveChosenFiles(files, for: id) ?? false }

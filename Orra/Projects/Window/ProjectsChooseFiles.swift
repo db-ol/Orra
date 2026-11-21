@@ -705,7 +705,7 @@ struct ProjectsChooseFiles: View {
     }
 
     private func projectName(_ id: UUID) -> String {
-        runtime.projectList.first { $0.id == id }?.name ?? ""
+        runtime.project(id)?.name ?? ""
     }
 
     /// One file as one checkbox: its name, its folder, and its kind with what Projects reads
@@ -810,7 +810,7 @@ struct ProjectsChooseFiles: View {
     @ViewBuilder
     private func addFolder(for dropped: URL?) -> some View {
         let projects = runtime.projectList
-        if let project = email.project.flatMap({ id in projects.first { $0.id == id } }) {
+        if let project = email.project.flatMap({ runtime.project($0) }) {
             Button {
                 openPanel(Panel(project: project, dropped: dropped))
             } label: {

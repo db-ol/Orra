@@ -451,6 +451,11 @@ final class ProjectsRuntime {
         running?.list.projects ?? []
     }
 
+    /// The project with this ID, nil when the list does not hold it.
+    func project(_ id: UUID) -> Project? {
+        running?.list.project(id)
+    }
+
     /// The report of a project's index, nil while it is not indexed.
     func indexReport(_ project: UUID) -> FolderIndex.Report? {
         running?.index.reports[project]
