@@ -272,6 +272,13 @@ final class RecordingFeedback {
         return min(max((decibels + 50) / 40, 0), 1)
     }
 
+    /// The meter after `previous` for the latest peak. It rises at once and falls slowly,
+    /// so it does not flicker. The recording indicator and the voice sample sheet use it.
+    nonisolated static func meterLevel(peak: Float, after previous: Double) -> Double {
+        let target = meterLevel(peak: peak)
+        return target >= previous ? target : max(target, previous * 0.85)
+    }
+
     private func show(_ newDisplay: Display?) {
         hideTask?.cancel()
         hideTask = nil
@@ -305,8 +312,7 @@ final class RecordingFeedback {
     /// Moves the meter toward the latest peak. It rises at once and falls slowly, so it
     /// does not flicker.
     private func readLevel() -> Bool {
-        let target = Self.meterLevel(peak: inputLevel())
-        level = target >= level ? target : max(target, level * 0.85)
+        level = Self.meterLevel(peak: inputLevel(), after: level)
         return true
     }
 

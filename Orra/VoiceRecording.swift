@@ -262,8 +262,7 @@ final class VoiceRecording: Identifiable {
             while !Task.isCancelled, generation == self.generation, phase == .recording, let started {
                 let now = started.duration(to: .now)
                 elapsed = now / .seconds(1)
-                let target = RecordingFeedback.meterLevel(peak: recorder.level())
-                level = target >= level ? target : max(target, level * 0.85)
+                level = RecordingFeedback.meterLevel(peak: recorder.level(), after: level)
                 if now >= maximum {
                     finish(atLimit: true)
                     return
