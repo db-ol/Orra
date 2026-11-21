@@ -172,41 +172,6 @@ nonisolated enum WordReplacement {
         return ranges
     }
 
-    // MARK: Latin words
-
-    /// A run of Latin letters and digits, with the marks that join a name inside it, as in
-    /// GPT-4o or Node.js.
-    struct LatinWord: Equatable, Sendable {
-        var range: Range<Int>
-        /// Lowercase letters and digits only.
-        var normalized: String
-        /// The parts between the joining marks, lowercased, for the ordinary word check.
-        var parts: [String]
-    }
-
-    static func latinWords(in text: [Character]) -> [LatinWord] {
-        var words: [LatinWord] = []
-        var index = 0
-        while index < text.count {
-            guard text[index].isASCIILetterOrDigit else {
-                index += 1
-                continue
-            }
-            let start = index
-            while index < text.count, text[index].isASCIILetterOrDigit
-                    || (isJoiner(text[index]) && index + 1 < text.count && text[index + 1].isASCIILetterOrDigit) {
-                index += 1
-            }
-            let raw = String(text[start..<index]).lowercased()
-            words.append(LatinWord(
-                range: start..<index,
-                normalized: String(raw.filter(\.isASCIILetterOrDigit)),
-                parts: raw.split(whereSeparator: { !$0.isASCIILetterOrDigit }).map(String.init)
-            ))
-        }
-        return words
-    }
-
     // MARK: Applying
 
     /// The text with the edits made, and where each one went.
@@ -224,12 +189,6 @@ nonisolated enum WordReplacement {
         }
         output += text[position...]
         return (String(output), replacements)
-    }
-
-    // MARK: Characters
-
-    private static func isJoiner(_ character: Character) -> Bool {
-        "-_.+'".contains(character)
     }
 }
 
@@ -286,22 +245,18 @@ nonisolated struct OrdinaryWords: Sendable {
         ("cking", "c"), ("cked", "c"),
     ]
 
-    /// Whether a word, with its joined parts, is ordinary: every part is.
-    func isOrdinary(_ word: WordReplacement.LatinWord) -> Bool {
-        word.parts.allSatisfy(contains)
-    }
-
-    /// Whether the text is ordinary words only: Latin words that are all ordinary, as in
-    /// there or a pie, or Chinese characters that are ordinary words, as in 生根 or 时候在,
-    /// see `ChineseWords.isOrdinary(_:)`.
+    /// Whether the text is ordinary words only: Latin text in which each run of letters and
+    /// digits is an ordinary word, as in there or a pie, so a joined name such as GPT-4o or
+    /// Node.js is checked part by part, or Chinese characters that are ordinary words, as in
+    /// 生根 or 时候在, see `ChineseWords.isOrdinary(_:)`.
     func holdsOnlyOrdinaryWords(_ text: String) -> Bool {
         let characters = Array(text)
         if !characters.isEmpty, characters.allSatisfy(\.isHan) {
             return ChineseWords.isOrdinary(text)
         }
         guard !characters.contains(where: { $0.isLetter && !$0.isASCIILetterOrDigit }) else { return false }
-        let words = WordReplacement.latinWords(in: characters)
-        return !words.isEmpty && words.allSatisfy(isOrdinary)
+        let parts = characters.split(whereSeparator: { !$0.isASCIILetterOrDigit })
+        return !parts.isEmpty && parts.allSatisfy { contains(String($0)) }
     }
 }
 
