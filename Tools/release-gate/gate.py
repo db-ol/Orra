@@ -229,21 +229,20 @@ def score_set_clip(clip: dict, text: str) -> dict:
     """Errors and terms of one clip. A clip with accepted spellings also gets its lenient
     errors and the terms that no form of theirs matches. A term is named by its first form."""
     lists = speech_score.accepted_spellings(clip)
-    lang = speech_score.scoring_lang(clip.get("language"))
-    reference = speech_score.tokens(clip.get("reference", ""), lang)
-    errors = speech_score.edit_distance(reference, speech_score.tokens(text, lang))
+    # A set's manifest line names its language "language", where clip_errors reads "lang".
+    scoring = {**clip, "lang": clip.get("language"), "reference": clip.get("reference", "")}
+    errors, count = speech_score.clip_errors(scoring, text)
     expect = [term_forms(term) for term in clip.get("expect_terms", []) if normalized(term_forms(term)[0])]
     forbid = [term for term in clip.get("forbid_terms", []) if normalized(term)]
     scored = {
         "errors": errors,
-        "tokens": len(reference),
+        "tokens": count,
         "missing_terms": [forms[0] for forms in expect if not term_found(forms[0], text)],
         "expect_terms": len(expect),
         "forbidden_found": [term for term in forbid if term_found(term, text)],
     }
     if lists:
-        lenient = speech_score.lenient_text(text, lists, clip.get("reference", ""))
-        scored["lenient_errors"] = speech_score.edit_distance(reference, speech_score.tokens(lenient, lang))
+        scored["lenient_errors"] = speech_score.clip_errors(scoring, text, lenient=True)[0]
         scored["missing_terms_lenient"] = [forms[0] for forms in expect if not any(term_found(form, text) for form in forms)]
     return scored
 
