@@ -482,24 +482,14 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     /// keeps a press during a hands free dictation from finishing it.
     mutating func cancelForClick() -> PushToTalkStateMachine.Event? {
         switch phase {
-        case .holding(let key) where key.modifiesClicks:
-            phase = .cancelled(key)
-            return .cancelled
-        case .arming(let key):
-            phase = .passingThrough(key)
-            return isCapturingEarly ? .cancelled : nil
-        case .tapped(_, let recording):
-            phase = .up
-            return recording ? .cancelled : nil
-        case .handsFreeKeyDown(let key, true) where key.modifiesClicks:
-            phase = .handsFreeKeyDown(key, finishes: false)
-            return nil
-        case .stoppedAtLimitKeyDown(let key, true) where key.modifiesClicks:
-            phase = .stoppedAtLimitKeyDown(key, dismisses: false)
-            return nil
+        case .holding(let key), .handsFreeKeyDown(let key, _), .stoppedAtLimitKeyDown(let key, _):
+            // A click while holding a key that does not modify clicks, such as fn, is a
+            // plain click. A press that still waits takes it as other input.
+            guard key.modifiesClicks else { return nil }
         default:
-            return nil
+            break
         }
+        return otherInput(isEscape: false).event
     }
 
     /// The owner tells that no hands free dictation runs, because it ended some other way,
