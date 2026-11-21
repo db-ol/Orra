@@ -286,10 +286,9 @@ final class CaptionPipeline {
         guard !isStopped else { return }
         if let last = segmenter.breakStream() {
             enqueue(last)
-        } else if let line = interimLine, line.number == cutCount {
+        } else if let id = takeInterimLine(of: cutCount) {
             // Too little speech for a sentence, so its interim line goes.
-            interimLine = nil
-            withdraw(line.id)
+            withdraw(id)
         }
     }
 
@@ -324,14 +323,29 @@ final class CaptionPipeline {
         case .sentence(_, let number):
             waiting -= 1
             droppedCount += 1
-            if let line = interimLine, line.number == number {
-                interimLine = nil
-                withdraw(line.id)
+            if let id = takeInterimLine(of: number) {
+                withdraw(id)
             }
             Logger.captions.notice("A waiting caption sentence was dropped, more than \(Self.waitingLimit, privacy: .public) were waiting")
         case .interim:
             interimQueued = false
         }
+    }
+
+    /// Takes the interim line of sentence `number` off `interimLine` and returns its id, for
+    /// the final text of the sentence or for the withdrawal of the line. Nil when the line
+    /// on show, if any, belongs to another sentence. Every end of a sentence takes its line
+    /// here, so no stale line stays behind.
+    private func takeInterimLine(of number: Int) -> Int? {
+        guard let line = interimLine, line.number == number else { return nil }
+        interimLine = nil
+        return line.id
+    }
+
+    /// The id of a new line.
+    private func newID() -> Int {
+        nextID += 1
+        return nextID
     }
 
     /// Transcribes the sentence being heard and reports its text as interim, when it is
@@ -360,8 +374,7 @@ final class CaptionPipeline {
         if let line = interimLine, line.number == number {
             id = line.id
         } else {
-            nextID += 1
-            id = nextID
+            id = newID()
             interimLine = (number, id)
         }
         report(CaptionSentence(
@@ -379,11 +392,7 @@ final class CaptionPipeline {
         defer { waiting -= 1 }
         // The interim line of this sentence, which the final text replaces, or which goes
         // when there is none.
-        var interimID: Int?
-        if let line = interimLine, line.number == number {
-            interimID = line.id
-            interimLine = nil
-        }
+        let interimID = takeInterimLine(of: number)
         var reported = false
         defer {
             if !reported, let interimID, !isStopped {
@@ -420,13 +429,7 @@ final class CaptionPipeline {
         let plan = wantsTranslation() ? await CaptionTarget.plan(for: text, into: engines.target(), in: language) : nil
         guard !isStopped, !Task.isCancelled else { return }
         let translates = plan != nil && wantsTranslation() && text.count <= TranslationStep.maximumLength && waiting <= backlogLimit && engines.canTranslate()
-        let id: Int
-        if let interimID {
-            id = interimID
-        } else {
-            nextID += 1
-            id = nextID
-        }
+        let id = interimID ?? newID()
         reported = true
         reportedCount += 1
         var sentence = CaptionSentence(
