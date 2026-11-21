@@ -94,8 +94,9 @@ nonisolated enum ProjectSuggestions {
         /// The emails sorting would file in a project made from it by the rules alone,
         /// oldest first.
         var takes: [String]
-        /// The language most of its emails are in.
-        var language: ProjectsLanguage
+        /// The language most of its emails are in. `groups(in:ownAddresses:projects:dismissed:)`
+        /// sets it for the groups it returns.
+        var language: ProjectsLanguage = .en
 
         var id: String {
             anchor.key
@@ -159,10 +160,13 @@ nonisolated enum ProjectSuggestions {
             .sorted { ($0.messageIDs.count, $1.id) > ($1.messageIDs.count, $0.id) }
             .prefix(maximumGroups)
         let index = MailIndex(mail.filter { !$0.movedByUser }, own: own)
+        // Only the groups returned are shown and named, so only they need a language.
+        let byID = Dictionary(mail.map { ($0.messageID, $0) }, uniquingKeysWith: { first, _ in first })
         var groups: [Group] = []
         for var group in largest {
             group.takes = await takes(of: group, in: index, existing: projects, ownAddresses: own.sorted())
             if group.takes.count >= minimumMails {
+                group.language = language(of: group.messageIDs.compactMap { byID[$0] })
                 groups.append(group)
             }
         }
@@ -270,6 +274,17 @@ nonisolated enum ProjectSuggestions {
     /// Whether many unrelated people share the domain, such as gmail.com or qq.com.
     static func isSharedProvider(_ domain: String) -> Bool {
         SortingService.sharedMailDomains.contains { SortingText.isDomain(domain, under: $0) }
+    }
+
+    /// The language most of the emails are in, by their subject and the start of their
+    /// text. English when as many are in one language as in another.
+    private static func language(of mail: [Mail]) -> ProjectsLanguage {
+        var counts: [ProjectsLanguage: Int] = [:]
+        for email in mail {
+            counts[ProjectsLanguage.reading(email.subject + "\n" + email.text.prefix(300)), default: 0] += 1
+        }
+        // max(by:) keeps the first of equal counts.
+        return [ProjectsLanguage.en, .zh, .other].max { counts[$0, default: 0] < counts[$1, default: 0] } ?? .en
     }
 }
 
@@ -634,19 +649,7 @@ nonisolated extension ProjectSuggestions {
                 domains: anchorDomain.map { [$0] } ?? [],
                 mailbox: mailbox,
                 messageIDs: members.sorted { $0.date > $1.date }.map(\.messageID),
-                takes: [],
-                language: Self.language(of: members))
-        }
-
-        /// The language most of the emails are in, by their subject and the start of their
-        /// text. English when as many are in one language as in another.
-        private static func language(of mail: [Mail]) -> ProjectsLanguage {
-            var counts: [ProjectsLanguage: Int] = [:]
-            for email in mail {
-                counts[ProjectsLanguage.reading(email.subject + "\n" + email.text.prefix(300)), default: 0] += 1
-            }
-            // max(by:) keeps the first of equal counts.
-            return [ProjectsLanguage.en, .zh, .other].max { counts[$0, default: 0] < counts[$1, default: 0] } ?? .en
+                takes: [])
         }
     }
 }
