@@ -413,7 +413,10 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     that nothing was recognized, every piece failing, a cancelled piece ending the whole
     dictation, the notices of a long dictation adding up, each on a menu line of its own,
     and the notice about a long dictation pasted without cleanup only while cleanup is on
-    and has work, with no wait for the model. Through the tap it checks that after a stop
+    and the dictation has a filler or a correction, with no wait for the model. Since
+    2026-11-07 it checks that a long dictation whose only work for the model is a
+    repeat, such as 我我觉得 or 看看, gets no notice, while a short one with a repeat
+    still goes to the model. Through the tap it checks that after a stop
     at the limit the press meant to stop only clears the notice, in Press to start and
     stop, Double press and hands free in Hold mode, that the notice that stays says first
     why the recording stopped, that in Hold mode a hold records and a double press starts
@@ -488,7 +491,29 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     They also cover separate fixes in one sentence judged one by one, a Chinese name
     widened to its unchanged characters, and the cap of 8 Chinese characters. Two words
     without an English key, such as 开会 and 十点 or A and B, are compared by their sound
-    only, and a Chinese numeral is no digit of a name.
+    only, and a Chinese numeral is no digit of a name. NumbersOnlyTests checks that a fix
+    that changes only numbers, digits in any width or Chinese numerals, and gives them
+    other values, such as Qwen2 to Qwen3 or 十四 to 四十, is never learned, and one numeral
+    fixed to another, such as 四点 to 十点, never offered, also in a name such as 十郎 to
+    四郎, while 完克 to 万科, quen 3 to Qwen3, Quen2 to Qwen3 and 通一千问 to 通义千问 still
+    are. A version with a decimal point counts as a number (Qwen2.5 to Qwen3, and Qwen25
+    to Qwen2.5, where only the point changes), and a changed number with a space, a hyphen
+    or a case changed beside it (Qwen 2 to Qwen3, GPT4 to GPT-5, qwen2 to Qwen3) is not
+    learned either. The same number in another writing is judged by its sound as in
+    0.7.0 and learned, with a space or a mark (Qwen 3 to Qwen3, COVID 19 to COVID-19) or
+    in other numerals or another width (Windows十一 to Windows11, Ubuntu二十四 to Ubuntu24,
+    Qwen３ to Qwen3), while the same fixes to another number (Windows12, Ubuntu22, Qwen2)
+    are not. A formal numeral counts as written, so 三百 to 叁佰 is not learned, and a
+    number alone, as in 第3版 to 第三版, is no word. Dates, times and amounts are not
+    learned, and names with numerals keep the known cost. In a replaced word a fix that
+    only gives numbers other values, from the pasted word or from what the model wrote,
+    teaches nothing, and putting back the number the model wrote still forgets the pair,
+    also in another writing or in other numerals (Windows11 where the model wrote
+    Windows十一 and an old pair pasted Windows12). A fix that only writes the number of a
+    replaced word another way is learned with the model's spelling (Windows11 to
+    Windows 11 learns Windows十一 to Windows 11). Learning and the pairs an earlier version
+    kept tell another number (十四 to 四十) from the same number in another writing
+    (Windows十一 to Windows11) by the same rule, with a formal numeral counted as written.
     CorrectionWatcherTests drives the watcher with a scripted field, so no app is read: a
     reported fix, no watch at all after a paste into Orra's own process, and no reading
     after leaving the app, under secure input, in a field without the pasted text, or in a
@@ -496,8 +521,9 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     CorrectionLearningTests checks that nothing is read while learning is off, that the
     first fix adds the word and tells the user, a quiet new mishearing, Undo, that a
     learned word removed from the vocabulary is learned again, that after a cleanup only
-    a fix of a word the speech model wrote is learned, that a change of what was said next
-    to a fixed name is not learned,
+    a fix of a word the speech model wrote is learned, that a change of what was said or
+    of only a number next to a fixed name is not learned, that Windows十一 to Windows11 is
+    learned and replaces next to Qwen2 to Qwen3, which is not,
     and that Paste Original Text ends the watch of the cleaned paste. LearnedNoticeTests checks the notice and its panel.
   - WordReplacementTests covers putting the user's words back into a transcript: a kept
     pair replaces its heard spelling only while its word is in the vocabulary, Latin
@@ -505,14 +531,22 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     spelling of ordinary English words, of one character or of one word of the system's
     Chinese lexicon, never inside a vocabulary word, the word of another pair or a word
     the system's word breaker finds, the longest spelling first, no chained replacements,
-    and pairs that disagree replace nothing. It also covers what a fix of a replaced word
-    teaches: the model's spelling with the new word, the pair forgotten when the user puts
-    the model's spelling back, and nothing for a fix of part of a replaced word.
+    and pairs that disagree replace nothing. A kept pair that changes only numbers, such
+    as Qwen2 to Qwen3 from an earlier version, replaces nothing and makes no other pair
+    for its spelling disagree. So does one that puts a formal numeral in place of a plain
+    one, such as 大六 to 大陆. quen 3 to Qwen3, COVID 19 to COVID-19 and a pair that writes
+    the same number another way, such as Windows十一 to Windows11 or Qwen３ to Qwen3, still
+    replace. It also covers what a fix of a replaced word teaches: the model's spelling
+    with the new word, the pair forgotten when the user puts the model's spelling back,
+    and nothing for a fix of part of a replaced word.
     CorrectionLearningTests checks that only kept pairs replace, and none while learning is
     off, after Undo or after the word left the vocabulary, and the learning side of those
-    fixes, also after a cleanup. PushToTalkControllerTests checks that the replacement
-    runs after the rule steps and before the cleanup model, and that Paste Original Text
-    keeps the replaced words.
+    fixes, also after a cleanup, and that putting back the number of a replaced word
+    forgets a pair an earlier version learned from a change of number.
+    PushToTalkControllerTests checks that the replacement runs after the rule steps and
+    before the cleanup model, that Paste Original Text keeps the replaced words, and that
+    a kept pair that changes only a number replaces nothing while a word typed in Settings
+    still goes to the model.
     OneCharacterFixTests and WordSuggestionLearningTests cover a fix of one Chinese
     character: grammar pairs and a change of number such as 两 to 三 never offered, the
     guessed word from the system tokenizer, and adding, editing and declining the offered
@@ -642,6 +676,27 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     that English is untouched, ranges of times, versions after a Latin name, and a long
     dictation. PushToTalkControllerTests checks that the paste has digits after the fillers
     are gone while the setting is on, not while it is off, and that a change is saved.
+  - SpelledLettersTests, added on 2026-11-06, checks the join of spelled capitals on
+    every text it changes in the release gate run of the 0.6.4 candidate (P R as PR,
+    3.5G B as 3.5GB, 16 G B as 16GB, O.K. as OK and A.I. as AI) and on four more of
+    earlier corpus runs, then on focused cases. It checks that iPhone X S, a lone
+    capital, Latin words, capitals that touch letters, six spelled capitals, five dotted
+    ones, 5G A 股, letters spelled on purpose as in Lee 的拼写是 L E E, and text without
+    Chinese characters (English, kana and Hangul) stay as they are. Versions, money and
+    sizes join (G P T-4o, 100 U S D, 12 G B), and so does Japanese with kanji and
+    letters with a Latin word right after them (P R review), while a version after a
+    Latin word (Mac O S 15) keeps them apart. It runs the rule steps in the app's order
+    with fillers between and around the letters, and writes down the known costs (A B
+    两组, J.K. 罗琳, 5 G A 股). It also checks that applying the join twice changes nothing
+    more, that no text of Tools/rewrite-eval changes, and a long dictation. With
+    TEST_RUNNER_ORRA_SPELLED_LETTERS_RUNS set, an opt in test writes the stored texts of
+    gate runs after the join, so gate.py can score the change without a model.
+    PushToTalkControllerTests checks that the paste joins the letters in Chinese text
+    after the number rules, also with both switches of the rules off, and that English,
+    and Japanese for a user who dictates in it, keep them. FileTranscriptionTests,
+    since 2026-11-07, puts the same texts through Transcribe File and through a dictation
+    with each setting of the two switches and checks that each segment comes out as the
+    paste does.
   - Cleanup with a local model, added on 2026-10-10:
   - RewriteGuardTests runs all 357 distinct cleanup outputs of the hardening benchmark
     (bench/hardening, five prompts on the 70 adversarial cases and three on the 178
@@ -680,8 +735,9 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     stops two tokens before the first token two prompts differ in, that a prompt reads
     only the tokens after it, and that a prompt that does not start with it, or has
     nothing after it, reads the whole prompt instead. With the model's tokenizer, it checks
-    that every prompt of the cleanup evaluation, as written and after the rules, starts
-    with the cached start of 1143 tokens (892 before the prompt of 2026-10-13).
+    that every prompt of the regular, adversarial, meaning and repeat cases of the cleanup
+    evaluation, as written and after the rules, starts with the cached start of 1143
+    tokens (892 before the prompt of 2026-10-13).
   - RewriteTokenizerTests compares CleanupTokenizer, the tokenizer of swift-transformers,
     with the IDs that transformers in Python gave for the model on 20 strings and 4 whole
     prompts, decodes text back and loads it through the loader the engine uses. It needs
@@ -796,7 +852,8 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     the unload is the speech model running slower while the cleanup model loads.
   - CleanupModelEvaluationTests runs the real model on the 182 cleanup cases (178 before
     2026-10-16), the 70 adversarial cases and the 20 meaning cases of Tools/rewrite-eval,
-    only with TEST_RUNNER_ORRA_CLEANUP_EVAL=1.
+    and since 2026-11-06 on its 66 repeat cases and its 672 number cases, which expect
+    their input back, only with TEST_RUNNER_ORRA_CLEANUP_EVAL=1.
     Its timings hold for a Release build, since a Debug build runs MLX without
     optimization:
 
@@ -804,6 +861,40 @@ got worse than the baseline or has no result, see docs/release-gate.md.
 
     With TEST_RUNNER_ORRA_CLEANUP_COMPARE=1 as well, each case also runs without the prefix
     cache right after, and the report lists every case where the two differ.
+
+    On 2026-11-06 the gate before the model, CleanupStep.hasWorkForModel, gained repeats:
+    a Chinese character, an English word or a phrase of up to four of them said twice in a
+    row, also with a comma or a space between. So a dictation with a repeat and no filler
+    or correction cue goes to the model too. Main's gate had sent 8 of the 22 accidental
+    repeats of the repeat cases to the model, which cleaned up 7 of them. A Release build
+    on the same M5 Pro with the installed model, without the comparison, took 276 s for
+    cleanupCases. With the skip gate, main's gate in brackets:
+
+    | Set | Sent to the model | Exact |
+    |---|---|---|
+    | regular, 182 | 136 (133) | 164 (164) |
+    | adversarial, 70 | 19 (18) | 68 (68) |
+    | meaning, 20 | 13 (12) | 18 (18) |
+    | repeats, 46 | 46 (10) | 42 (32) |
+    | numbers, 672 | 56 (28) | 669 (669) |
+
+    The runs without the gate gave main's results case for case, and no case that was exact
+    on main changed. The accidental repeats went from 8 to 18 of 22 exact, and all 24
+    repeats that are meant stayed. The model still keeps a character said twice inside a
+    word (这这个, 客客户 and 中中英, the last one from a beta user) and leaves the comma in
+    所以，所以我们. The pasted adversarial outputs that differ from the expected text are
+    the same four as before. Three wordings of a third kind of change in the prompt, for
+    words said twice by accident, were measured the same day, and none is used, see
+    RewritePrompt.
+
+    20 more repeat cases, rp47 to rp66, were written after that measurement, and both
+    gates were measured again on all 66, each in a Release build on the same Mac. Every
+    case the new runs share with the first two gave the same result. With the skip gate,
+    60 of the 66 repeat cases were exact (43 with main's gate), 18 of the 20 new ones
+    (11), and all 11 new repeats that are meant stayed. Without the gate, the model got 26
+    of the 31 accidental repeats right and kept all 35 that are meant. The gate leaves out
+    rp55, a restart of six characters that the model gets right, since it looks for
+    phrases of up to four, and the model keeps the character said twice in 产产品.
 
     On 2026-10-13 the prompt gained rules and two examples that keep words with meaning:
     pronouns, phrases such as 我再想想 and 我考虑一下, both parts of 不是 X，是 Y that sets
@@ -2275,8 +2366,11 @@ corrections under Recognition in Settings, Dictation first:
   word, see Replacing learned words below.
 - [ ] Changing a word's meaning, such as 明天 to 后天, 开会 to 十点 or Monday to Sunday,
   fixing one Chinese character as grammar such as 的 to 得, changing a number such as 两点
-  to 三点, deleting words, or rewriting the sentence adds nothing. Fixing a word and then
-  typing a period learns the word without the period.
+  to 三点, 四点 to 十点 or Qwen2 to Qwen3, deleting words, or rewriting the sentence adds
+  nothing. Fixing a word and then typing a period learns the word without the period.
+- [ ] Fix a pasted Windows十一系统 to Windows11系统, where the number rules leave Windows十一
+  before Chinese: the notice says Windows11 was added, as in 0.7.0. Fix a pasted Windows十一
+  to Windows12 instead: nothing is added.
 - [ ] Dictate 我用通义千问写代码 so it comes out as 通一千问 and fix the one character: no
   word is added, and a notice asks "Add a word to your vocabulary?" with 通义千问 in its
   field. The app you are in keeps the focus and typing there still works while the notice
@@ -2332,6 +2426,10 @@ corrections on:
 - [ ] Remove Claude from the vocabulary in Settings, or Undo the notice, or turn Learn from
   my corrections off: 克劳德 is pasted as the model wrote it.
 - [ ] A learned pair for an ordinary word, such as there to their, never changes there.
+- [ ] In 0.7.0 or earlier, fix Qwen2 to Qwen3 so it is learned, then update: Qwen2 is
+  pasted as the model wrote it, and Qwen3 stays in the vocabulary.
+- [ ] In 0.7.0 or earlier, fix a pasted Windows十一系统 to Windows11系统 so it is learned,
+  then update: where the model writes Windows十一 before Chinese, Windows11 is pasted.
 - [ ] With cleanup on, the cleaned text and Paste Original Text both have Claude.
 
 Use names on screen, added on 2026-10-17, not verified yet. Turn on Use names on screen
@@ -2416,6 +2514,18 @@ Numbers as digits, added on 2026-10-10, not verified yet:
 - [ ] Dictate "我们一起去，三五成群" and "我买了三本书". Both paste as said.
 - [ ] Turn the setting off in Settings, Dictation, Clean Up Text: the numbers stay in Chinese characters.
   The choice stays after reopening Orra.
+
+Spelled capitals, added on 2026-11-06, not verified yet:
+
+- [ ] With Chinese chosen, dictate "这个 PR 先别 merge" and "内存是十六 GB", saying each
+  letter on its own. The paste reads PR and 16GB, also when the model wrote the letters
+  apart.
+- [ ] Dictate "Lee 的拼写是 L E E". The letters stay apart.
+- [ ] Dictate "The code is A B C" in English. The paste keeps the letters as the model
+  wrote them.
+- [ ] Record "这个 PR 先别 merge" and "内存是十六 GB" in a voice memo, saying each letter on
+  its own, and drop it on the Transcribe File window. The text reads PR and 16GB, as in a
+  dictation.
 
 Updates from inside the app, added on 2026-10-10, not verified yet:
 
@@ -3742,6 +3852,51 @@ the last 15 s. Use a Release build:
 - [ ] The log has one line for a dictation in pieces, with their number and times and no
   text:
   `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "push-to-talk"' | grep pieces`.
+
+Show text while you speak, added on 2026-11-09, not verified yet. Turn on Show text while
+you speak in Settings, Dictation first:
+
+- [ ] In Notes and in TextEdit, dictate a few sentences with pauses, in Hold, in Press to
+  start and stop and hands free: the text shows above the bars about a second after you
+  start, the dim words settle after each pause, the paste goes where the cursor is, and
+  the focus never moves.
+- [ ] Say one short word: no box, and the paste is as before.
+- [ ] `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "push-to-talk"'`
+  shows "Text while speaking:" with counts and times, and "Release to paste took" with
+  liveTextStop, never any text. Compare liveTextStop and the release to paste with the
+  switch off, also when you end the dictation right after a long sentence, and with a
+  vocabulary of 200 words.
+- [ ] A two minute hands free dictation: the box shows the last three lines, and Escape
+  cancels and takes it away.
+- [ ] An app whose input box sits at the bottom of a tall window: whether the box covers
+  it. Click on the box while you speak: the click goes to the window below it, and note
+  where the paste goes then.
+- [ ] Full screen apps, two displays, where the box stays on the display it started on
+  while the pointer moves, and Stage Manager.
+- [ ] The Projects window as the target, the translation key, Polish on, cleanup on and
+  off.
+- [ ] A password field, and Terminal with Secure Keyboard Entry on: no box, and no paste
+  into the password field, as before.
+- [ ] While an app in the background holds secure input, which
+  `ioreg -l -w 0 | grep SecureInput` shows with its process ID, the box still shows in
+  the app in front.
+- [ ] Low Power Mode: no box.
+- [ ] Live Captions on, with the microphone and with what the Mac plays: captions of the
+  microphone leave out the dictation, and captions of what the Mac plays wait until the
+  paste.
+- [ ] Light and dark mode, Increase Contrast, where the dim words turn as bright as the
+  rest, Reduce Transparency, and VoiceOver, which does not read the box.
+- [ ] A learned word notice on screen when you start the next dictation: it steps aside
+  while the box shows and comes back after the paste with the time it had left. While you
+  edit an offered word in it, start a dictation: no box, and the paste goes into the field.
+- [ ] Fix a word right after a paste so that Orra learns it, and start the next dictation
+  at once: the notice that comes while the box shows waits and appears after the paste,
+  with its whole time. Rest the pointer on a notice when you start a dictation: after
+  the paste the notice still goes after a few seconds.
+- [ ] Share the screen in a call or record it: the box shows in the shared picture.
+- [ ] On an older or fanless Mac, such as a MacBook Air, a two minute hands free dictation
+  with the switch on and off: the release to paste in the log, and Activity Monitor's
+  energy column.
 
 Transcribe File, added on 2026-11-05, not verified yet in the running app. The unit tests
 cover the segments and their times, the text and the subtitles, the progress and the time

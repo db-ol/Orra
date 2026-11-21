@@ -474,16 +474,19 @@ final class FileTranscription {
 
     /// A segment's text as a dictation's before the paste: through TranscriptGuard, into
     /// simplified characters for Chinese, without fillers and with numbers as digits when
-    /// the switches say so. The rules that take the text are those of a dictation in the
-    /// same language, see LanguageGuard.rules(for:language:), so Japanese or Spanish text
-    /// loses only its English fillers and skips the number rule. Off the main actor, since
+    /// the switches say so, and with capitals spelled one by one joined, see SpelledLetters.
+    /// The rules that take the text are those of a dictation in the same language, see
+    /// LanguageGuard.rules(for:language:), so Japanese or Spanish text loses only its
+    /// English fillers and skips the number rule and the join. Off the main actor, since
     /// the language check may run NLLanguageRecognizer.
     ///
     /// Unlike a dictation, a segment of nothing but fillers, such as “Um.” or “嗯。” between
     /// two pauses, is left out while fillers are removed, see
     /// FillerRules.isOnlyFillers(_:englishOnly:). Where the English filler rule runs alone,
     /// only English fillers count, so “嗯。” stays with Japanese chosen, where Han
-    /// characters count as Japanese.
+    /// characters count as Japanese. The join reads one segment at a time, where a
+    /// dictation's reads the whole dictation, so the Chinese characters, the talk of
+    /// spelling and the Latin words it looks for count only within the segment.
     @concurrent
     nonisolated static func text(_ raw: String, seconds: Double, settings: FileTranscriptionSettings) async -> String {
         let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
@@ -498,6 +501,11 @@ final class FileTranscription {
         }
         if settings.writesDigits, rules.chineseAndEnglish {
             text = NumberRules.writingNumbersAsDigits(in: text)
+        }
+        // Capitals spelled one by one, such as P R, have no switch of their own, as in a
+        // dictation. Japanese and Spanish skip them, as they skip the number rule.
+        if rules.chineseAndEnglish {
+            text = SpelledLetters.joining(in: text)
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
