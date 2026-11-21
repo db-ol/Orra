@@ -729,7 +729,7 @@ nonisolated struct MailStore: Sendable {
     /// saved before QuotedHistory knew a kind of forward is explained with that forward.
     func explainEmail(_ messageID: String) async throws -> ExplainService.Email? {
         let email = try await database.transaction { database -> ExplainService.Email? in
-            guard var email = try Self.rows(where: "message_id = ?", [.text(messageID)], in: database).first?.explainEmail else { return nil }
+            guard var email = try Self.rows(where: "message_id = ?", [.text(messageID)], visibleText: true, in: database).first?.explainEmail else { return nil }
             // The text of the attachments, until Retention removes it.
             if let value = try database.run("SELECT attachment_text FROM mail_messages WHERE message_id = ?", [.text(messageID)]).first?.first,
                let texts = Self.decoded([String?].self, value), texts.count == email.attachments.count {
@@ -1274,6 +1274,7 @@ nonisolated struct MailStore: Sendable {
         var movedByUser: Bool
         var reply: ReplyRule.Decision?
         var text: String?
+        /// Nil unless the row was read with `visibleText` true, which only an explanation does.
         var visibleText: String?
         var isExplained: Bool
         /// The text of the explanation's first point, nil without one.
@@ -1323,28 +1324,31 @@ nonisolated struct MailStore: Sendable {
         }
     }
 
-    /// The columns of a Row, with the text and the visible text read `textLength` far.
-    private static func rowColumns(textLength: Int) -> String {
+    /// The columns of a Row, with the text read `textLength` far, and the visible text too
+    /// when `visibleText` is true. Without it the column is NULL, in the same place.
+    private static func rowColumns(textLength: Int, visibleText: Bool) -> String {
         """
         id, message_id, mailbox, date, sender_name, sender, subject, in_reply_to, refs, list_id, list_unsubscribe, \
         precedence, attachments, hidden_text, warnings, project, level, reasons, moved_by_user, reply, \
-        substr(text, 1, \(textLength)), substr(visible_text, 1, \(textLength)), explanation IS NOT NULL, \
+        substr(text, 1, \(textLength)), \(visibleText ? "substr(visible_text, 1, \(textLength))" : "NULL"), explanation IS NOT NULL, \
         CASE WHEN json_valid(CAST(explanation AS TEXT)) THEN json_extract(CAST(explanation AS TEXT), '$.points[0].text') END, \
         too_large, explanation_draft, waits
         """
     }
 
     /// The rows that meet `condition`, which may end in ORDER BY and LIMIT, with their
-    /// people unless `people` is false, and their text and visible text read `textLength`
-    /// far.
+    /// people unless `people` is false, and their text read `textLength` far. The visible
+    /// text, which only an explanation reads, is read the same far only when `visibleText`
+    /// is true.
     private static func rows(
         where condition: String,
         _ parameters: [ProjectsDatabase.Value] = [],
         people: Bool = true,
         textLength: Int = readLength,
+        visibleText: Bool = false,
         in database: isolated ProjectsDatabase
     ) throws -> [Row] {
-        var rows = try database.run("SELECT \(rowColumns(textLength: textLength)) FROM mail_messages WHERE \(condition)", parameters).compactMap(row)
+        var rows = try database.run("SELECT \(rowColumns(textLength: textLength, visibleText: visibleText)) FROM mail_messages WHERE \(condition)", parameters).compactMap(row)
         guard people, !rows.isEmpty else { return rows }
         var byMessage: [Int64: [String: [Person]]] = [:]
         for person in try database.run(
