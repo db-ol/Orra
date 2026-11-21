@@ -109,11 +109,7 @@ nonisolated enum CorrectionFinder {
     /// than half of the pasted text is kept, the text was rewritten, and the whole changed
     /// span is one edit.
     static func hunks(_ paste: [Character], _ edited: [Character]) -> [Hunk] {
-        var prefix = 0
-        while prefix < paste.count, prefix < edited.count, paste[prefix] == edited[prefix] { prefix += 1 }
-        var suffix = 0
-        while suffix < paste.count - prefix, suffix < edited.count - prefix,
-              paste[paste.count - 1 - suffix] == edited[edited.count - 1 - suffix] { suffix += 1 }
+        let (prefix, suffix) = commonEnds(paste, edited)
         let whole = Hunk(old: prefix..<(paste.count - suffix), new: prefix..<(edited.count - suffix))
         var hunks = [whole]
         let old = Array(paste[whole.old])
@@ -147,6 +143,17 @@ nonisolated enum CorrectionFinder {
             merged.append(hunk)
         }
         return wholeLatinWords(merged, paste, edited)
+    }
+
+    /// How many characters the two texts share at the start, and then at the end of what
+    /// is left. PasteTracker uses it too.
+    fileprivate static func commonEnds(_ a: [Character], _ b: [Character]) -> (prefix: Int, suffix: Int) {
+        var prefix = 0
+        while prefix < a.count, prefix < b.count, a[prefix] == b[prefix] { prefix += 1 }
+        var suffix = 0
+        while suffix < a.count - prefix, suffix < b.count - prefix,
+              a[a.count - 1 - suffix] == b[b.count - 1 - suffix] { suffix += 1 }
+        return (prefix, suffix)
     }
 
     /// The positions of the characters both texts keep, as pairs of offsets, earliest
@@ -578,11 +585,7 @@ nonisolated struct PasteTracker: Equatable, Sendable {
     mutating func update(to text: String) {
         let new = Array(text)
         guard new != field else { return }
-        var prefix = 0
-        while prefix < field.count, prefix < new.count, field[prefix] == new[prefix] { prefix += 1 }
-        var suffix = 0
-        while suffix < field.count - prefix, suffix < new.count - prefix,
-              field[field.count - 1 - suffix] == new[new.count - 1 - suffix] { suffix += 1 }
+        let (prefix, suffix) = CorrectionFinder.commonEnds(field, new)
         let oldEnd = field.count - suffix
         let newEnd = new.count - suffix
         let shift = newEnd - oldEnd
