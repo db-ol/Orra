@@ -1371,15 +1371,19 @@ nonisolated struct ExplainPrompt: Sendable {
     /// a tag after a few rounds was made to hide one, and it loses all its angle brackets.
     static func block(_ value: String) -> String {
         var text = value
-        for _ in 0..<blockRounds {
-            let next = text.replacing(promptTag, with: "").replacing(templateToken, with: "")
-            if next == text {
-                break
+        // promptTag and templateToken both start with "<", so a value without one holds
+        // neither and skips the rounds.
+        if value.utf8.contains(UInt8(ascii: "<")) {
+            for _ in 0..<blockRounds {
+                let next = text.replacing(promptTag, with: "").replacing(templateToken, with: "")
+                if next == text {
+                    break
+                }
+                text = next
             }
-            text = next
-        }
-        if text.firstMatch(of: promptTag) != nil || text.firstMatch(of: templateToken) != nil {
-            text.removeAll { $0 == "<" || $0 == ">" }
+            if text.firstMatch(of: promptTag) != nil || text.firstMatch(of: templateToken) != nil {
+                text.removeAll { $0 == "<" || $0 == ">" }
+            }
         }
         return text
             .replacingOccurrences(of: "<|", with: "< |")

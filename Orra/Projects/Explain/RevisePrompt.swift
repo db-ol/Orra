@@ -734,6 +734,9 @@ nonisolated enum RevisePrompt {
     /// again so a tag hidden inside another goes too. Text that still holds one after a few
     /// rounds was made to hide one, and it loses all its angle brackets.
     static func block(_ value: String) -> String {
+        // ownTag starts with "<" too, so a value without one holds no tag of either kind,
+        // and ExplainPrompt.block alone gives what the rounds would.
+        guard value.utf8.contains(UInt8(ascii: "<")) else { return ExplainPrompt.block(value) }
         var text = value
         for _ in 0..<blockRounds {
             let next = ExplainPrompt.block(text.replacing(ownTag, with: ""))
