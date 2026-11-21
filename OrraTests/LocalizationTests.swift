@@ -182,8 +182,9 @@ struct LocalizationTests {
         let text = try String(contentsOf: url, encoding: .utf8)
         // The keys of "strings" are the only lines indented by four spaces that open an
         // object. Each is decoded as a JSON string to undo its escapes.
+        let keyLine = /\ {4}("(?:[^"\\]|\\.)*") : \{/
         let keys = try text.split(separator: "\n").compactMap { line -> String? in
-            guard let match = line.wholeMatch(of: /\ {4}("(?:[^"\\]|\\.)*") : \{/) else { return nil }
+            guard let match = line.wholeMatch(of: keyLine) else { return nil }
             return try JSONDecoder().decode(String.self, from: Data(match.output.1.utf8))
         }
         #expect(!keys.isEmpty)
