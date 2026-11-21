@@ -3213,7 +3213,6 @@ nonisolated extension VisibleText {
         init?(_ text: ArraySlice<UInt8>) {
             guard let colon = text.firstIndex(of: 0x3A) else { return nil }
             let name = CSS.unescaped(CSS.trimmed(text[..<colon]))
-            var value = CSS.unescaped(CSS.trimmed(text[(colon + 1)...]))
             if name.hasPrefix("--") {
                 property = nil
                 self.name = name
@@ -3221,8 +3220,10 @@ nonisolated extension VisibleText {
                 guard let known = Property(rawValue: name.lowercased()) else { return nil }
                 property = known
                 self.name = known.rawValue
-                value = value.lowercased()
             }
+            // Decoded only for a property that is kept, in lowercase when it is a known one.
+            var value = CSS.unescaped(CSS.trimmed(text[(colon + 1)...]))
+            if property != nil { value = value.lowercased() }
             important = false
             if let bang = value.lastIndex(of: "!"),
                value[value.index(after: bang)...].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "important" {
@@ -3230,7 +3231,7 @@ nonisolated extension VisibleText {
                 value = value[..<bang].trimmingCharacters(in: .whitespacesAndNewlines)
             }
             self.value = value
-            hasVariable = value.lowercased().contains("var(")
+            hasVariable = (property == nil ? value.lowercased() : value).contains("var(")
             words = property == nil ? [] : CSS.words(value).map(String.init)
         }
     }
@@ -3310,11 +3311,12 @@ nonisolated extension VisibleText {
         }
 
         /// The rules that may style the element, in the order they apply: by specificity,
-        /// then by their order in the sheets.
-        func candidates(id: String?, classes: [String], tag: String) -> [Int] {
+        /// then by their order in the sheets. The id comes as written, the class names in
+        /// lowercase.
+        func candidates(id: String?, lowercaseClasses: [String], tag: String) -> [Int] {
             var found: [Int] = []
             if let id { found += byID[id.lowercased()] ?? [] }
-            for name in classes { found += byClass[name.lowercased()] ?? [] }
+            for name in lowercaseClasses { found += byClass[name] ?? [] }
             found += byTag[tag] ?? []
             found += universal
             return found
@@ -4679,11 +4681,12 @@ nonisolated extension VisibleText {
             }
 
             var ordered: [Declaration] = []
+            var important: [Declaration] = []
             var onlyHiding: [(declarations: [Declaration], checksColors: Bool)] = []
             let conditional = element.unknownReferences.contains("style")
                 || (!sheet.isEmpty && (element.unknownReferences.contains("class") || element.unknownReferences.contains("id")))
             if !sheet.isEmpty {
-                let candidates = sheet.candidates(id: element.attributes["id"], classes: element.lowercaseClasses, tag: name)
+                let candidates = sheet.candidates(id: element.attributes["id"], lowercaseClasses: element.lowercaseClasses, tag: name)
                 if !budget.spend(candidates.count * Self.candidateSteps) { isCut = true }
                 var matched: [Rule] = []
                 for index in candidates where !budget.isSpent {
@@ -4691,7 +4694,6 @@ nonisolated extension VisibleText {
                     if matches(rule.selector, part: 0, node) { matched.append(rule) }
                 }
                 matched.sort { ($0.selector.specificity, $0.order) < ($1.selector.specificity, $1.order) }
-                var important: [Declaration] = []
                 for rule in matched {
                     if rule.onlyHides {
                         onlyHiding.append((rule.declarations, rule.checksColors))
@@ -4700,14 +4702,11 @@ nonisolated extension VisibleText {
                         important += rule.declarations.filter(\.important)
                     }
                 }
-                let inline = element.attributes["style"].map { Declaration.list(CSS.withoutComments(Array($0.utf8))[...]) } ?? []
-                ordered += inline.filter { !$0.important }
-                ordered += important
-                ordered += inline.filter(\.important)
-            } else if let style = element.attributes["style"] {
-                let inline = Declaration.list(CSS.withoutComments(Array(style.utf8))[...])
-                ordered = inline.filter { !$0.important } + inline.filter(\.important)
             }
+            let inline = element.attributes["style"].map { Declaration.list(CSS.withoutComments(Array($0.utf8))[...]) } ?? []
+            ordered += inline.filter { !$0.important }
+            ordered += important
+            ordered += inline.filter(\.important)
 
             var custom = parent.custom
             var conditionalCustom = parent.conditionalCustom
