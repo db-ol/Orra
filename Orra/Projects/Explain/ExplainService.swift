@@ -460,7 +460,7 @@ final class ExplainService {
             Logger.projects.notice("Explained an email in \(Self.seconds(started.duration(to: .now)), privacy: .public), the model took \(Self.seconds(modelTime), privacy: .public): \(Self.summary(prepared.prompt, explanation, prepared.gathered, draft: draft), privacy: .public)")
             return explanation
         } catch {
-            Logger.projects.notice("Explaining an email ended by \(Self.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public)")
+            Logger.projects.notice("Explaining an email ended by \(ProjectsModelQueue.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public)")
             throw error
         }
     }
@@ -479,7 +479,7 @@ final class ExplainService {
             } catch let error where !(error is CancellationError) {
                 // The first answer, without its repeats, is better than none.
                 try Task.checkCancellation()
-                Logger.projects.notice("The model repeated an item of its \(rest.section.rawValue, privacy: .public) and wrote no draft in \(Self.seconds(looped), privacy: .public), and a second request for the rest ended by \(Self.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now) - looped), privacy: .public)")
+                Logger.projects.notice("The model repeated an item of its \(rest.section.rawValue, privacy: .public) and wrote no draft in \(Self.seconds(looped), privacy: .public), and a second request for the rest ended by \(ProjectsModelQueue.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now) - looped), privacy: .public)")
             }
         }
         return written
@@ -510,7 +510,7 @@ final class ExplainService {
         } catch let error where !(error is CancellationError) {
             // The explanation is better than none, as when the model writes no draft.
             try Task.checkCancellation()
-            Logger.projects.notice("The request for the draft without other projects' passages ended by \(Self.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public), so the explanation has no draft")
+            Logger.projects.notice("The request for the draft without other projects' passages ended by \(ProjectsModelQueue.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public), so the explanation has no draft")
             return DraftApart(prepared: prepared, written: nil)
         }
     }
@@ -1402,7 +1402,7 @@ final class ExplainService {
         return "\(terms), \(otherProjects), \(choice)\(prompt.tokens) prompt tokens with \(files) excerpts (\(found) found by search, \(newest) of the newest files), \(otherFiles) excerpts of other projects, \(thread) thread messages, \(projectMail) project mails and \(attachments) attachments, \(explanation.points.count) points of which \(flagged) flagged, \(explanation.questions.count) questions, \(explanation.warnings.count) warnings in code and \(explanation.modelWarnings.count) from the model, draft \(draft), \(explanation.problems.count) problems of form"
     }
 
-    private nonisolated static func seconds(_ duration: Duration) -> String {
+    nonisolated static func seconds(_ duration: Duration) -> String {
         String(format: "%.2f s", duration / .seconds(1))
     }
 
@@ -1410,16 +1410,5 @@ final class ExplainService {
     private nonisolated static func isName(_ source: ExplainPrompt.Source) -> Bool {
         guard case .file(let chunk, let origin?) = source else { return false }
         return origin.reason == .chosen && chunk.text.isEmpty
-    }
-
-    /// The kind of error, never its description, which could hold text.
-    private nonisolated static func logName(_ error: any Error) -> String {
-        if let error = error as? RewriteError {
-            return "RewriteError.\(error)"
-        }
-        if error is CancellationError {
-            return "cancellation"
-        }
-        return String(reflecting: type(of: error))
     }
 }
