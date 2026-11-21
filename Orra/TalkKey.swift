@@ -280,15 +280,14 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
         /// Caps Lock is a lock, not a key that is held, and switches input methods too.
         case capsLock
         /// Keys together that cannot be a combination, such as fn with an arrow key, or
-        /// right and left Control. The symbols of the modifiers held, such as "fn", and the
-        /// key code of the other key when it is not a modifier, so the note can show
-        /// "fn Up Arrow".
-        case combination(modifiers: String, keyCode: Int64?)
+        /// right and left Control. The modifiers held, such as fn, and the key code of the
+        /// other key when it is not a modifier, so the note can show "fn Up Arrow".
+        case combination(modifiers: ModifierSet, keyCode: Int64?)
         /// A key that types or acts on its own, such as a letter, Return or an arrow key.
         case key(keyCode: Int64)
         /// A shortcut of macOS or of nearly every app, such as ⌘ C, see
-        /// `KeyCombination.isSystemShortcut`. The symbols of the modifiers and the key code.
-        case shortcut(modifiers: String, keyCode: Int64)
+        /// `KeyCombination.isSystemShortcut`. The modifiers and the key code.
+        case shortcut(modifiers: ModifierSet, keyCode: Int64)
         /// The Live Captions shortcut, which never swaps with a key. The controller refuses
         /// it, since the recorder does not know the shortcut.
         case liveCaptionsShortcut(KeyCombination)
@@ -386,14 +385,14 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
             if candidate != .fn, combination.isSystemShortcut {
                 candidate = nil
                 spoiled = true
-                return .rejected(.shortcut(modifiers: symbols(flags: flags, fnPressed: false), keyCode: keyCode))
+                return .rejected(.shortcut(modifiers: modifiers, keyCode: keyCode))
             }
             if candidate != .fn, combination.isValid {
                 candidate = nil
                 spoiled = true
                 return .chosen(.combination(combination))
             }
-            let combined = candidate != nil || !flags.isDisjoint(with: [.maskControl, .maskAlternate, .maskCommand])
+            let combined = candidate != nil || !modifiers.isDisjoint(with: .commandLike)
             let rejection: Rejection = combined ? self.combination(flags: flags, fnPressed: false, keyCode: keyCode) : .key(keyCode: keyCode)
             candidate = nil
             spoiled = true
@@ -403,20 +402,15 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
         }
     }
 
-    /// The combination the user pressed, with the modifiers in the order Mac menus show
-    /// them. fn counts only when it was pressed for the recording, because arrow and
-    /// function keys carry the Fn flag on their own. Call it before clearing `candidate`.
+    /// The combination the user pressed. fn counts only when it was pressed for the
+    /// recording, because arrow and function keys carry the Fn flag on their own. Call it
+    /// before clearing `candidate`.
     private func combination(flags: CGEventFlags, fnPressed: Bool, keyCode: Int64?) -> Rejection {
-        .combination(modifiers: symbols(flags: flags, fnPressed: fnPressed), keyCode: keyCode)
-    }
-
-    /// The symbols of the modifiers held, such as "⇧ ⌘", in the order Mac menus show them.
-    private func symbols(flags: CGEventFlags, fnPressed: Bool) -> String {
         var modifiers = ModifierSet(flags: flags, includingFn: false)
         if fnPressed || candidate == .fn {
             modifiers.insert(.fn)
         }
-        return modifiers.symbols.joined(separator: " ")
+        return .combination(modifiers: modifiers, keyCode: keyCode)
     }
 }
 
@@ -494,8 +488,8 @@ extension KeyRecorder.Rejection {
 extension KeyRecorder.Rejection {
     /// The keys of a combination as the note shows them, such as "⌘ C" or "⌥ ⌘", or nil
     /// when fewer than two keys are known, for example right and left Option together.
-    @MainActor static func keys(modifiers: String, keyCode: Int64?, locale: Locale = .interface) -> String? {
-        var parts = modifiers.isEmpty ? [] : modifiers.split(separator: " ").map(String.init)
+    @MainActor static func keys(modifiers: ModifierSet, keyCode: Int64?, locale: Locale = .interface) -> String? {
+        var parts = modifiers.symbols
         if let keyCode {
             guard let name = KeyName.name(forKeyCode: keyCode, locale: locale) else { return nil }
             parts.append(name)

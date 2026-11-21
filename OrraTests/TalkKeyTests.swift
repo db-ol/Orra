@@ -172,7 +172,7 @@ struct KeyRecorderTests {
         #expect(recorder.handle(type: .flagsChanged, keyCode: TalkKey.leftCommand.keyCode, flags: []) == nil)
         // Right Control, then left Control, is one modifier twice and no combination.
         _ = recorder.handle(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: Self.down(.rightControl))
-        #expect(recorder.handle(type: .flagsChanged, keyCode: TalkKey.leftControl.keyCode, flags: Self.down(.rightControl).union(TalkKey.leftControl.downFlag)) == .rejected(.combination(modifiers: "⌃", keyCode: nil)))
+        #expect(recorder.handle(type: .flagsChanged, keyCode: TalkKey.leftControl.keyCode, flags: Self.down(.rightControl).union(TalkKey.leftControl.downFlag)) == .rejected(.combination(modifiers: .control, keyCode: nil)))
         #expect(recorder.handle(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: Self.down(.leftControl)) == nil)
         #expect(recorder.handle(type: .flagsChanged, keyCode: TalkKey.leftControl.keyCode, flags: []) == nil)
         // fn, then Shift.
@@ -188,13 +188,13 @@ struct KeyRecorderTests {
         var recorder = KeyRecorder()
         // Command and C would stop copy in every app.
         _ = recorder.handle(type: .flagsChanged, keyCode: TalkKey.leftCommand.keyCode, flags: Self.down(.leftCommand))
-        #expect(recorder.handle(type: .keyDown, keyCode: Int64(kVK_ANSI_C), flags: Self.down(.leftCommand)) == .rejected(.shortcut(modifiers: "⌘", keyCode: Int64(kVK_ANSI_C))))
+        #expect(recorder.handle(type: .keyDown, keyCode: Int64(kVK_ANSI_C), flags: Self.down(.leftCommand)) == .rejected(.shortcut(modifiers: .command, keyCode: Int64(kVK_ANSI_C))))
         #expect(recorder.handle(type: .flagsChanged, keyCode: TalkKey.leftCommand.keyCode, flags: []) == nil)
         for keyCode in [kVK_ANSI_V, kVK_ANSI_1, kVK_Tab, kVK_Space, kVK_LeftArrow, kVK_Return] {
-            #expect(recorder.handle(type: .keyDown, keyCode: Int64(keyCode), flags: .maskCommand) == .rejected(.shortcut(modifiers: "⌘", keyCode: Int64(keyCode))))
+            #expect(recorder.handle(type: .keyDown, keyCode: Int64(keyCode), flags: .maskCommand) == .rejected(.shortcut(modifiers: .command, keyCode: Int64(keyCode))))
         }
         // Control and Space switches input sources.
-        #expect(recorder.handle(type: .keyDown, keyCode: Int64(kVK_Space), flags: .maskControl) == .rejected(.shortcut(modifiers: "⌃", keyCode: Int64(kVK_Space))))
+        #expect(recorder.handle(type: .keyDown, keyCode: Int64(kVK_Space), flags: .maskControl) == .rejected(.shortcut(modifiers: .control, keyCode: Int64(kVK_Space))))
         // Command with a function key, and Command with another modifier, can be keys.
         #expect(recorder.handle(type: .keyDown, keyCode: Int64(kVK_F5), flags: .maskCommand) == .chosen(.combination(KeyCombination(modifiers: .command, keyCode: Int64(kVK_F5)))))
         #expect(recorder.handle(type: .keyDown, keyCode: Int64(kVK_Space), flags: [.maskControl, .maskAlternate]) == .chosen(.combination(KeyCombination(modifiers: [.control, .option], keyCode: Int64(kVK_Space)))))
@@ -253,7 +253,7 @@ struct KeyRecorderTests {
     @Test func aTurnedDownKeyStopsAPendingChoice() {
         var recorder = KeyRecorder()
         _ = recorder.handle(type: .flagsChanged, keyCode: TalkKey.fn.keyCode, flags: .maskSecondaryFn)
-        #expect(recorder.handle(type: .keyDown, keyCode: 0x7E, flags: .maskSecondaryFn) == .rejected(.combination(modifiers: "fn", keyCode: 0x7E)))
+        #expect(recorder.handle(type: .keyDown, keyCode: 0x7E, flags: .maskSecondaryFn) == .rejected(.combination(modifiers: .fn, keyCode: 0x7E)))
         #expect(recorder.handle(type: .flagsChanged, keyCode: TalkKey.fn.keyCode, flags: []) == nil)
         #expect(recorder.candidate == nil)
     }
@@ -261,22 +261,22 @@ struct KeyRecorderTests {
     @Test @MainActor func rejectionsSayWhy() {
         #expect(KeyRecorder.Rejection.shift.message() == "Shift can't be the talk key. On its own, it switches input methods between Chinese and English.")
         #expect(KeyRecorder.Rejection.capsLock.message() == "Caps Lock can't be the talk key. It turns capitals or the input method on and off.")
-        #expect(KeyRecorder.Rejection.combination(modifiers: "⌘", keyCode: Int64(kVK_Return)).message() == "⌘ Return is a key combination and can't be the talk key.")
-        #expect(KeyRecorder.Rejection.combination(modifiers: "⌥ ⌘", keyCode: nil).message() == "⌥ ⌘ is a key combination and can't be the talk key.")
-        #expect(KeyRecorder.Rejection.combination(modifiers: "fn", keyCode: Int64(kVK_UpArrow)).message() == "fn Up Arrow is a key combination and can't be the talk key.")
+        #expect(KeyRecorder.Rejection.combination(modifiers: .command, keyCode: Int64(kVK_Return)).message() == "⌘ Return is a key combination and can't be the talk key.")
+        #expect(KeyRecorder.Rejection.combination(modifiers: [.option, .command], keyCode: nil).message() == "⌥ ⌘ is a key combination and can't be the talk key.")
+        #expect(KeyRecorder.Rejection.combination(modifiers: .fn, keyCode: Int64(kVK_UpArrow)).message() == "fn Up Arrow is a key combination and can't be the talk key.")
         // Right and left Control together show one symbol, so the note names no keys.
-        #expect(KeyRecorder.Rejection.combination(modifiers: "⌃", keyCode: nil).message() == "A key combination can't be the talk key.")
+        #expect(KeyRecorder.Rejection.combination(modifiers: .control, keyCode: nil).message() == "A key combination can't be the talk key.")
         #expect(KeyRecorder.Rejection.key(keyCode: Int64(kVK_Space)).message() == "The Space key can't be the talk key. Holding it would type or do something in the app in front.")
         #expect(KeyRecorder.Rejection.key(keyCode: Int64(kVK_F5)).message() == "The F5 key can't be the talk key. Holding it would type or do something in the app in front.")
-        #expect(KeyRecorder.Rejection.shortcut(modifiers: "⌘", keyCode: Int64(kVK_Tab)).message() == "⌘ Tab is a shortcut of macOS or most apps and can't be the talk key. It would stop working everywhere while Orra runs.")
-        #expect(KeyRecorder.Rejection.shortcut(modifiers: "⌃", keyCode: Int64(kVK_Space)).message(for: .translation) == "⌃ Space is a shortcut of macOS or most apps and can't be the translation key. It would stop working everywhere while Orra runs.")
+        #expect(KeyRecorder.Rejection.shortcut(modifiers: .command, keyCode: Int64(kVK_Tab)).message() == "⌘ Tab is a shortcut of macOS or most apps and can't be the talk key. It would stop working everywhere while Orra runs.")
+        #expect(KeyRecorder.Rejection.shortcut(modifiers: .control, keyCode: Int64(kVK_Space)).message(for: .translation) == "⌃ Space is a shortcut of macOS or most apps and can't be the translation key. It would stop working everywhere while Orra runs.")
     }
 
     @Test @MainActor func rejectionsNameTheTranslationKeyWhileItIsRecorded() {
         #expect(KeyRecorder.Rejection.shift.message(for: .translation) == "Shift can't be the translation key. On its own, it switches input methods between Chinese and English.")
         #expect(KeyRecorder.Rejection.capsLock.message(for: .translation) == "Caps Lock can't be the translation key. It turns capitals or the input method on and off.")
-        #expect(KeyRecorder.Rejection.combination(modifiers: "⌘", keyCode: Int64(kVK_Return)).message(for: .translation) == "⌘ Return is a key combination and can't be the translation key.")
-        #expect(KeyRecorder.Rejection.combination(modifiers: "⌃", keyCode: nil).message(for: .translation) == "A key combination can't be the translation key.")
+        #expect(KeyRecorder.Rejection.combination(modifiers: .command, keyCode: Int64(kVK_Return)).message(for: .translation) == "⌘ Return is a key combination and can't be the translation key.")
+        #expect(KeyRecorder.Rejection.combination(modifiers: .control, keyCode: nil).message(for: .translation) == "A key combination can't be the translation key.")
         #expect(KeyRecorder.Rejection.key(keyCode: Int64(kVK_Space)).message(for: .translation) == "The Space key can't be the translation key. Holding it would type or do something in the app in front.")
     }
 
