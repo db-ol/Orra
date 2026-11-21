@@ -530,10 +530,19 @@ final class CorrectionLearning {
     /// The user took a word out of the vocabulary: forgets its accepted pairs, so the next
     /// fix learns it again and shows the notice. A word the user undid stays undone.
     func removedFromVocabulary(_ word: String) {
-        let lowered = word.lowercased()
-        added.removeAll { $0.correction.corrected.lowercased() == lowered }
-        guard store.acceptedWords.contains(where: { $0.lowercased() == lowered }) else { return }
-        store.forgetAccepted(of: word)
+        removedFromVocabulary([word])
+    }
+
+    /// The user took words out of the vocabulary: forgets their accepted pairs, as for one
+    /// word, and saves the store once for all of them.
+    func removedFromVocabulary(_ words: some Sequence<String>) {
+        let removed = Set(words.map { $0.lowercased() })
+        added.removeAll { removed.contains($0.correction.corrected.lowercased()) }
+        let forgotten = store.acceptedWords.filter { removed.contains($0.lowercased()) }
+        guard !forgotten.isEmpty else { return }
+        for word in forgotten {
+            store.forgetAccepted(of: word)
+        }
         saveStore(store)
     }
 

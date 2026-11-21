@@ -71,9 +71,7 @@ enum VocabularyList {
         let words = pushToTalk.vocabulary.filter { ids.contains($0.id) }.map(\.text)
         guard !words.isEmpty else { return }
         pushToTalk.removeFromVocabulary(words)
-        for word in words {
-            learning.removedFromVocabulary(word)
-        }
+        learning.removedFromVocabulary(words)
     }
 
     /// The line above the table: the count, and how many words the model gets once there
