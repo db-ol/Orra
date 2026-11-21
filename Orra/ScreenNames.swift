@@ -626,9 +626,10 @@ nonisolated enum ScreenNames {
     /// Words that stand before a name: who is asked, given or told something.
     static let beforeNames: Set<String> = ["是", "由", "和", "跟", "与", "给", "让", "找", "叫", "请", "问", "@"]
 
-    /// Words that stand next to a name: who does what, and how people are addressed.
-    static let nameNeighbours: Set<String> = ["是", "由", "和", "跟", "与", "给", "让", "找", "叫", "请", "问", "@", "负责", "说", "建议", "提出",
-                                              "认为", "表示", "老师", "同学", "经理", "总", "你好", "您好", "那边", "这边", "也", "已经", "在"]
+    /// Words that stand next to a name: the words of beforeNames, who does what, and how
+    /// people are addressed.
+    static let nameNeighbours: Set<String> = beforeNames.union(["负责", "说", "建议", "提出",
+                                                                "认为", "表示", "老师", "同学", "经理", "总", "你好", "您好", "那边", "这边", "也", "已经", "在"])
 
     /// Single characters the word breaker leaves alone in ordinary text, beyond Orra's grammar
     /// list: 好 in 你好, 下 in 一下, numbers and measure words, and common verbs.
