@@ -103,6 +103,19 @@ nonisolated struct ChunkSearch: Sendable {
 
     /// The constant of reciprocal rank fusion: a chunk at rank r of a list adds 1 / (60 + r).
     static let fusionOffset = 60.0
+
+    /// The scores of reciprocal rank fusion over ranked lists, best first in each: an id at
+    /// rank r of a list adds 1 / (fusionOffset + r), list by list in their order.
+    static func fused(_ lists: [[Int64]]) -> [Int64: Double] {
+        var scores: [Int64: Double] = [:]
+        for list in lists {
+            for (rank, id) in list.enumerated() {
+                scores[id, default: 0] += 1 / (fusionOffset + Double(rank))
+            }
+        }
+        return scores
+    }
+
     /// The chunks each table gives to the fusion.
     static let listLength = 50
     /// The rows of each table that count for the scores of the projects.
@@ -144,12 +157,7 @@ nonisolated struct ChunkSearch: Sendable {
             matched.formUnion(list)
             lists.append(list)
         }
-        var scores: [Int64: Double] = [:]
-        for list in lists {
-            for (rank, chunk) in list.enumerated() {
-                scores[chunk, default: 0] += 1 / (Self.fusionOffset + Double(rank))
-            }
-        }
+        var scores = Self.fused(lists)
         if query.termsOnly {
             scores = scores.filter { matched.contains($0.key) }
         }
@@ -197,13 +205,11 @@ nonisolated struct ChunkSearch: Sendable {
         guard !rows.isEmpty else { return found }
         let ids = try MailStore.json(rows.values.map { $0.id }.sorted())
         let terms = Array(query.terms.prefix(Self.maximumTerms))
-        var scores: [Int64: Double] = [:]
+        var lists: [[Int64]] = []
         for (table, match) in Self.queries(for: query.text) + Self.termQueries(for: terms) {
-            let list = try await database.run(Self.fileMatchSQL(table), [.text(match), .text(ids)]).compactMap { $0.first?.integer }
-            for (rank, chunk) in list.enumerated() {
-                scores[chunk, default: 0] += 1 / (Self.fusionOffset + Double(rank))
-            }
+            lists.append(try await database.run(Self.fileMatchSQL(table), [.text(match), .text(ids)]).compactMap { $0.first?.integer })
         }
+        let scores = Self.fused(lists)
         var hits: [Int: [Hit]] = [:]
         if !scores.isEmpty {
             let matched = try await database.run(Self.hitSQL + " WHERE c.id IN (SELECT value FROM json_each(?))", [.text(try MailStore.json(scores.keys.sorted()))])

@@ -57,14 +57,11 @@ nonisolated struct FileNameSearch: Sendable {
             sql += " ORDER BY bm25(\(table), \(Self.nameWeight), \(Self.folderWeight)) LIMIT \(ChunkSearch.listLength)"
             lists.append((table, try await database.run(sql, parameters).compactMap { $0.first?.integer }))
         }
-        var scores: [Int64: Double] = [:]
+        let scores = ChunkSearch.fused(lists.map { $0.files })
         var wordRanks: [Int64: Int] = [:]
-        for list in lists {
+        for list in lists where list.table == "index_file_names" {
             for (rank, file) in list.files.enumerated() {
-                scores[file, default: 0] += 1 / (ChunkSearch.fusionOffset + Double(rank))
-                if list.table == "index_file_names" {
-                    wordRanks[file] = rank
-                }
+                wordRanks[file] = rank
             }
         }
         let ranked = scores.sorted { first, second in
