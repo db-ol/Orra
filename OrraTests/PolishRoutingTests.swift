@@ -65,14 +65,6 @@ struct PolishRoutingTests {
         return controller
     }
 
-    private func dictate(_ controller: PushToTalkController, with key: TalkKey? = nil, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        let starts = mic.calls.filter { $0 == "start" }.count
-        controller.handle(.pressed(isRepeat: false), key: key.map { .key($0) })
-        try await waitUntil({ mic.calls.filter { $0 == "start" }.count > starts }, sourceLocation: sourceLocation)
-        controller.handle(.released, key: key.map { .key($0) })
-        try await waitUntil({ controller.state == .idle }, sourceLocation: sourceLocation)
-    }
-
     private static let spoken = "呃，我觉得我觉得这个方案还是可以的，就是成本，成本稍微高了一点。"
     private static let ruled = "我觉得我觉得这个方案还是可以的，就是成本，成本稍微高了一点。"
     private static let polish = "我觉得这个方案还是可以的，就是成本稍微高了一点。"
@@ -88,7 +80,7 @@ struct PolishRoutingTests {
         controller.onPasted = { text, _, _, _ in reported.append(text) }
         controller.onPasteOriginal = { stopped.append($0) }
         speech.reply = Self.spoken
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 } == ["concise \(Self.ruled)"])
         #expect(model.cleaned.withLock { $0 }.isEmpty)
         #expect(inserter.inserted == [Self.polish])
@@ -107,7 +99,7 @@ struct PolishRoutingTests {
         let model = Model(polish: #"{"polished": "\#(Self.polish)"}"#)
         let controller = await controller(cleanup: model.closures(cleanupOn: false, style: .clear))
         speech.reply = Self.spoken
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 } == ["clear \(Self.ruled)"])
         #expect(inserter.inserted == [Self.polish])
         #expect(controller.originalText == Self.ruled)
@@ -124,7 +116,7 @@ struct PolishRoutingTests {
         var reported: [(String, String?)] = []
         controller.onPasted = { text, _, before, _ in reported.append((text, before)) }
         speech.reply = "呃，我觉得我觉得这个方案还是可以的，就是成本，那个，成本稍微高了一点。"
-        try await dictate(controller)
+        try await mic.dictate(controller)
         let ruled = "我觉得我觉得这个方案还是可以的，就是成本，那个，成本稍微高了一点。"
         #expect(model.polished.withLock { $0 } == ["clear \(ruled)"])
         #expect(model.cleaned.withLock { $0 } == [ruled])
@@ -142,7 +134,7 @@ struct PolishRoutingTests {
             let model = Model(polish: answer)
             let controller = await controller(cleanup: model.closures(cleanupOn: false, style: .concise))
             speech.reply = Self.spoken
-            try await dictate(controller)
+            try await mic.dictate(controller)
             #expect(inserter.inserted.last == Self.ruled)
             #expect(controller.originalText == nil)
             #expect(model.cleaned.withLock { $0 }.isEmpty)
@@ -155,7 +147,7 @@ struct PolishRoutingTests {
         let model = Model(polish: #"{"polished": "x"}"#)
         let controller = await controller(cleanup: model.closures(cleanupOn: true, style: .clear, ready: false))
         speech.reply = Self.spoken
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(model.cleaned.withLock { $0 }.isEmpty)
         #expect(inserter.inserted == [Self.ruled])
@@ -166,7 +158,7 @@ struct PolishRoutingTests {
         let model = Model(polish: #"{"polished": "x"}"#)
         let controller = await controller(cleanup: model.closures(cleanupOn: false, style: .clear))
         speech.reply = "好的。"
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(inserter.inserted == ["好的。"])
     }
@@ -180,7 +172,7 @@ struct PolishRoutingTests {
         // recording could hold.
         mic.recording = AudioRecording(samples: FakeMicrophone.tone(count: 100 * 16_000), sampleRate: 16_000)
         speech.reply = String(repeating: "呃我们明天下午开会讨论一下。", count: PolishStep.maximumLength / 10)
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(model.cleaned.withLock { $0 }.isEmpty)
         #expect((inserter.inserted.first?.count ?? 0) > PolishStep.maximumLength)
@@ -195,11 +187,11 @@ struct PolishRoutingTests {
         let translation = PushToTalkControllerTests.FakeTranslation()
         let controller = await controller(cleanup: model.closures(cleanupOn: false, style: .concise), translation: translation)
         speech.reply = "呃，我们下周一，哦不是，下周二开会。"
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(inserter.inserted == ["We have a meeting next Tuesday."])
         // The talk key still polishes.
-        try await dictate(controller, with: .rightControl)
+        try await mic.dictate(controller, with: .rightControl)
         #expect(model.polished.withLock { $0 }.count == 1)
     }
 
@@ -217,7 +209,7 @@ struct PolishRoutingTests {
         // recording could hold, and short enough for one piece.
         mic.recording = AudioRecording(samples: FakeMicrophone.tone(count: 15 * 16_000), sampleRate: 16_000)
         speech.reply = spoken
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(translation.received.isEmpty)
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(inserter.inserted == [spoken])
@@ -226,7 +218,7 @@ struct PolishRoutingTests {
         translation.ready = false
         mic.recording = AudioRecording(samples: FakeMicrophone.tone(count: 16_000), sampleRate: 16_000)
         speech.reply = sentence
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(inserter.inserted.last == sentence)
         #expect(controller.notice == String(localized: "The local model is not ready, so the text was pasted without translation."))
@@ -249,10 +241,10 @@ struct PolishRoutingTests {
         )
         await controller.loadModel()
         speech.reply = LanguageGuardTests.spanish
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 }.isEmpty)
         speech.reply = "So I I think we should ship it on Monday."
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 }.count == 1)
         #expect(inserter.inserted.last == "I think we should ship on Monday.")
     }
@@ -277,7 +269,7 @@ struct PolishRoutingTests {
         )
         await controller.loadModel()
         speech.reply = "这个版本中秋节之前要发出去，大家抓紧。"
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(inserter.inserted == ["版本中秋前发出去，大家抓紧。"])
         #expect(controller.vocabulary.map(\.lastUsed) == [pasteTime, nil])
     }
@@ -290,7 +282,7 @@ struct PolishRoutingTests {
         var reported: [String] = []
         controller.onPasted = { text, _, _, _ in reported.append(text) }
         speech.reply = "明天下午三点开会。"
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(inserter.inserted == ["明天下午3点开会。"])
         #expect(reported == ["明天下午3点开会。"])
         #expect(controller.originalText == nil)
@@ -310,7 +302,7 @@ struct PolishRoutingTests {
             let model = Model(polish: #"{"polished": "\#(Self.once)"}"#, cleanup: #"{"cleaned": "\#(Self.once)"}"#)
             let controller = await controller(cleanup: model.closures(cleanupOn: cleanupOn, style: .clear))
             speech.reply = Self.repeated
-            try await dictate(controller)
+            try await mic.dictate(controller)
             #expect(model.polished.withLock { $0 } == ["clear \(Self.repeated)"])
             #expect(model.cleaned.withLock { $0 }.isEmpty)
             #expect(inserter.inserted.last == Self.once)
@@ -326,13 +318,13 @@ struct PolishRoutingTests {
         let on = Model(polish: heldBack, cleanup: #"{"cleaned": "\#(Self.once)"}"#)
         let cleaning = await controller(cleanup: on.closures(cleanupOn: true, style: .clear))
         speech.reply = Self.repeated
-        try await dictate(cleaning)
+        try await mic.dictate(cleaning)
         #expect(on.polished.withLock { $0 } == ["clear \(Self.repeated)"])
         #expect(on.cleaned.withLock { $0 } == [Self.repeated])
         #expect(inserter.inserted.last == Self.once)
         let off = Model(polish: heldBack, cleanup: #"{"cleaned": "\#(Self.once)"}"#)
         let ruling = await controller(cleanup: off.closures(cleanupOn: false, style: .clear))
-        try await dictate(ruling)
+        try await mic.dictate(ruling)
         #expect(off.polished.withLock { $0 } == ["clear \(Self.repeated)"])
         #expect(off.cleaned.withLock { $0 }.isEmpty)
         #expect(inserter.inserted.last == Self.repeated)
@@ -343,7 +335,7 @@ struct PolishRoutingTests {
         let model = Model(polish: #"{"polished": "x"}"#, cleanup: #"{"cleaned": "\#(Self.once)"}"#)
         let controller = await controller(cleanup: model.closures(cleanupOn: true, style: nil))
         speech.reply = Self.repeated
-        try await dictate(controller)
+        try await mic.dictate(controller)
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(model.cleaned.withLock { $0 } == [Self.repeated])
         #expect(inserter.inserted == [Self.once])
@@ -357,7 +349,7 @@ struct PolishRoutingTests {
         let translation = PushToTalkControllerTests.FakeTranslation(answer: #"{"cleaned": "\#(Self.once)", "translation": "I think the plan is fine, but the cost is a little high."}"#)
         let controller = await controller(cleanup: model.closures(cleanupOn: true, style: .clear), translation: translation)
         speech.reply = Self.repeated
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(translation.received == ["en \(Self.repeated)"])
         #expect(model.polished.withLock { $0 }.isEmpty)
         #expect(model.cleaned.withLock { $0 }.isEmpty)
