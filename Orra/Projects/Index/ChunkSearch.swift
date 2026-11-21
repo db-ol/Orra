@@ -505,7 +505,7 @@ nonisolated struct ChunkSearch: Sendable {
         guard row.count == 10, let chunk = row[0].integer, let project = row[1].text.flatMap(UUID.init(uuidString:)),
               let path = row[2].text, let modified = row[5].real, let text = row[6].text else { return nil }
         return Hit(
-            chunk: chunk, project: project, file: URL(fileURLWithPath: path), page: row[3].integer.map(Int.init),
+            chunk: chunk, project: project, file: URL(filePath: path, directoryHint: .notDirectory), page: row[3].integer.map(Int.init),
             heading: row[4].text, modified: Date(timeIntervalSince1970: modified), text: text,
             fileHiddenRuns: Int(row[7].integer ?? 0), score: score, sheet: row[8].text, recognized: row[9].integer == 1)
     }

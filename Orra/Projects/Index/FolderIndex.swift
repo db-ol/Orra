@@ -402,7 +402,7 @@ final class FolderIndex {
         try await database.run(
             "SELECT path FROM index_files WHERE project = ? AND skip IS NULL AND hidden_runs > 0 ORDER BY path",
             [.text(id.uuidString)]
-        ).compactMap { $0.first?.text.map { URL(fileURLWithPath: $0) } }
+        ).compactMap { $0.first?.text.map { URL(filePath: $0, directoryHint: .notDirectory) } }
     }
 
     /// The names of a project's documents with text in the index, for the attachment names
@@ -414,7 +414,7 @@ final class FolderIndex {
             "SELECT path FROM index_files WHERE project = ? AND skip IS NULL ORDER BY path",
             [.text(id.uuidString)]
         ).compactMap { row in
-            guard let url = row.first?.text.map({ URL(fileURLWithPath: $0) }),
+            guard let url = row.first?.text.map({ URL(filePath: $0, directoryHint: .notDirectory) }),
                   case .text = FileTextExtractor.kind(ofExtension: url.pathExtension) else { return nil }
             return url.lastPathComponent
         }
@@ -486,7 +486,7 @@ final class FolderIndex {
             """, [.text(id.uuidString)]
         ).compactMap { row in
             guard row.count == 3, let path = row[0].text, let modified = row[1].real else { return nil }
-            return FileVersions.File(url: URL(fileURLWithPath: path), modified: Date(timeIntervalSince1970: modified), head: row[2].text ?? "")
+            return FileVersions.File(url: URL(filePath: path, directoryHint: .notDirectory), modified: Date(timeIntervalSince1970: modified), head: row[2].text ?? "")
         }
     }
 
@@ -1261,7 +1261,7 @@ final class FolderIndex {
         }
         let kind: RecognitionJob.Kind = FileTextExtractor.kind(ofExtension: (next.path as NSString).pathExtension) == .text(.pdf) ? .pdf : .image
         let job = RecognitionJob(
-            file: URL(fileURLWithPath: next.path), kind: kind, size: next.size, modified: next.modified, done: next.done,
+            file: URL(filePath: next.path, directoryHint: .notDirectory), kind: kind, size: next.size, modified: next.modified, done: next.done,
             pages: Self.recognitionPages)
         if next.mark == .underWayAgain {
             Logger.projectsIndex.notice("Index gives up the text recognition of a file whose last two jobs did not end")
@@ -1654,7 +1654,7 @@ final class FolderIndex {
         private var folders: [String: (words: String, trigrams: String?)] = [:]
 
         mutating func entry(path: String, folder: String) -> NameEntry {
-            let file = URL(fileURLWithPath: path)
+            let file = URL(filePath: path, directoryHint: .notDirectory)
             let name = FolderIndex.searchableName(file)
             let folderWords: (words: String, trigrams: String?)
             if let known = folders[folder] {
@@ -1857,7 +1857,7 @@ final class FolderIndex {
         // What the new place held goes. The moved rows lose their name entries, so text goes
         // either way.
         _ = try removeRows(project: project, under: rename.to, in: database)
-        let name = searchableName(URL(fileURLWithPath: rename.to))
+        let name = searchableName(URL(filePath: rename.to, directoryHint: .notDirectory))
         let chunks = "SELECT id FROM index_chunks WHERE file IN (SELECT id FROM index_files WHERE project = ?1 AND path = ?2)"
         try database.run("UPDATE index_chunk_words SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(ChunkSearch.indexedWords(name))])
         try database.run("UPDATE index_chunk_trigrams SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(ChunkSearch.indexedTrigramText(name))])
