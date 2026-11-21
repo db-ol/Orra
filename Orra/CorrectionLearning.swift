@@ -174,6 +174,10 @@ final class CorrectionWatcher {
                 return
             }
             var latest = before
+            // The paste as the last comparison saw it, at first the paste as it landed, which
+            // has no findings. The findings depend only on the paste as it is now, so a
+            // change elsewhere in the field needs no new comparison.
+            var compared = tracker.pasteNow
             // The findings so far. A later finding over the same text of the paste replaces
             // the earlier one, so a word the user typed past, such as a half typed word, is
             // dropped. A finding stays when the paste is gone, as after sending a message.
@@ -227,9 +231,13 @@ final class CorrectionWatcher {
                     latest = text
                     quiet = 0
                     tracker.update(to: text)
-                    let latest = await Self.find(pasted: pasted, edited: tracker.pasteNow, replaced: replaced)
-                    found.removeAll { earlier in latest.contains { $0.span.overlaps(earlier.span) } }
-                    found += latest
+                    let edited = tracker.pasteNow
+                    if edited != compared {
+                        compared = edited
+                        let latest = await Self.find(pasted: pasted, edited: edited, replaced: replaced)
+                        found.removeAll { earlier in latest.contains { $0.span.overlaps(earlier.span) } }
+                        found += latest
+                    }
                 } else {
                     quiet += 1
                 }
