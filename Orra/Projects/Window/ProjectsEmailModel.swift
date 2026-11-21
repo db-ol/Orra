@@ -878,25 +878,14 @@ final class ProjectsEmailModel {
             // Mail was not asked to reply, so the note must not say that the reply may still
             // open.
             if error == .timedOut { error = .failed(code: -1712) }
-            let copied = actions.handoff.copyOnly(text)
-            guard copied == .copied else {
-                handoffNote = .outcome(copied)
-                return
-            }
-            handoffNote = .outcome(error == .mailNotRunning ? .copiedMailNotRunning : .copiedReplyFailed(error))
+            copyDraft(saying: .outcome(error == .mailNotRunning ? .copiedMailNotRunning : .copiedReplyFailed(error)))
             return
         }
         guard !Task.isCancelled else { return }
         guard let reference else {
             // Mail's handles go when it quits, so say that Mail is not open rather than that
             // the email was not found.
-            guard actions.handoff.mail.isRunning() else {
-                let copied = actions.handoff.copyOnly(text)
-                handoffNote = .outcome(copied == .copied ? .copiedMailNotRunning : copied)
-                return
-            }
-            let copied = actions.handoff.copyOnly(text)
-            handoffNote = copied == .copied ? .messageNotFound : .outcome(copied)
+            copyDraft(saying: actions.handoff.mail.isRunning() ? .messageNotFound : .outcome(.copiedMailNotRunning))
             return
         }
         handoffNote = .outcome(await actions.handoff.openReply(text, to: reference, all: all))
@@ -906,7 +895,14 @@ final class ProjectsEmailModel {
     /// runs or an undo puts text back.
     func copy() {
         guard canCopy else { return }
-        handoffNote = .outcome(actions.handoff.copyOnly(text))
+        copyDraft(saying: .outcome(.copied))
+    }
+
+    /// Puts the draft in the editor on the clipboard and says `note`, or what the copy
+    /// found when it did not copy.
+    private func copyDraft(saying note: HandoffNote) {
+        let copied = actions.handoff.copyOnly(text)
+        handoffNote = copied == .copied ? note : .outcome(copied)
     }
 
     // MARK: Helpers
