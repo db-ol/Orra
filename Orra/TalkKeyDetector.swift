@@ -226,9 +226,8 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     /// Escape, from HIToolbox Events.h.
     static let escapeKeyCode: Int64 = 0x35
 
-    private(set) var keys: Set<Hotkey>
     /// Keys whose press counts only after `leftKeyDelay`, like the left hand keys, even on
-    /// the right hand side. Only keys in `keys` count.
+    /// the right hand side. Only talk keys count.
     private(set) var delayedKeys: Set<Hotkey>
     /// How each key starts a dictation, see TriggerMode. A key missing here holds.
     private(set) var modes: [Hotkey: TriggerMode]
@@ -262,7 +261,6 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     private(set) var limitKey: Hotkey?
 
     init(keys: Set<Hotkey>, delayedKeys: Set<Hotkey> = [], modes: [Hotkey: TriggerMode] = [:], handsFreeEnabled: Bool = true) {
-        self.keys = keys
         orderedKeys = Self.ordered(keys)
         self.delayedKeys = delayedKeys
         self.modes = modes
@@ -308,8 +306,8 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     }
 
     /// The keys in a fixed order: combinations first, so a combination wins over one of its
-    /// own modifiers, then the single keys. Kept with `keys`, because the tap asks for every
-    /// event.
+    /// own modifiers, then the single keys. Computed once per change of keys, because the
+    /// tap asks for every event.
     private var orderedKeys: [Hotkey] = []
 
     private static func ordered(_ keys: Set<Hotkey>) -> [Hotkey] {
@@ -323,7 +321,6 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     /// is no longer a talk key was in progress. A press under way keeps the wait it started
     /// with.
     mutating func setKeys(_ newKeys: Set<Hotkey>, delayedKeys newDelayedKeys: Set<Hotkey> = [], modes newModes: [Hotkey: TriggerMode] = [:]) -> PushToTalkStateMachine.Event? {
-        keys = newKeys
         orderedKeys = Self.ordered(newKeys)
         delayedKeys = newDelayedKeys
         modes = newModes
