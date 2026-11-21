@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 /// Waits until `condition` holds, for a minute not counting stalls, and ends the test at
@@ -72,4 +73,21 @@ func withTestDefaults(_ name: String, _ body: (UserDefaults) throws -> Void) thr
     let suite = try TestDefaults(name)
     defer { suite.remove() }
     try body(suite.defaults)
+}
+
+/// A clock that moves on by `step` each time it is read.
+final class SteppingClock: Sendable {
+    private let next = Mutex(ContinuousClock.now)
+    private let step: Duration
+
+    init(step: Duration) {
+        self.step = step
+    }
+
+    func now() -> ContinuousClock.Instant {
+        next.withLock { next in
+            defer { next += step }
+            return next
+        }
+    }
 }
