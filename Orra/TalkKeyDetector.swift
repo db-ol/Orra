@@ -366,7 +366,13 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     }
 
     private func matchesCombinationWithKey(keyCode: Int64, flags: CGEventFlags) -> Bool {
-        orderedKeys.contains { $0.hasRegularKey && $0.signal(type: .keyDown, keyCode: keyCode, flags: flags, isDown: false) == .down }
+        pressedKey(type: .keyDown, keyCode: keyCode, flags: flags, where: { $0.hasRegularKey }) != nil
+    }
+
+    /// The first key in `orderedKeys` that `include` takes and that this event presses, as
+    /// it would while the key is up.
+    private func pressedKey(type: CGEventType, keyCode: Int64, flags: CGEventFlags, where include: (Hotkey) -> Bool = { _ in true }) -> Hotkey? {
+        orderedKeys.first { include($0) && $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }
     }
 
     private mutating func decide(type: CGEventType, keyCode: Int64, flags: CGEventFlags, at now: ContinuousClock.Instant) -> Decision {
@@ -379,7 +385,7 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
             return .passThrough
         }
         if case .tapped(let tapped, let recording) = phase,
-           let other = orderedKeys.first(where: { $0 != tapped && $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }) {
+           let other = pressedKey(type: type, keyCode: keyCode, flags: flags, where: { $0 != tapped }) {
             // Another talk key ends the tap's window and starts a press of its own. Its
             // hold keeps the tap's recording. When it starts no recording at its press,
             // the tap's recording is discarded.
@@ -402,7 +408,7 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
         guard let active = phase.key else {
             // Only a press counts while no key is down. A release without a press, for
             // example of a key held since before launch, passes through.
-            if let key = orderedKeys.first(where: { $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }) {
+            if let key = pressedKey(type: type, keyCode: keyCode, flags: flags) {
                 return handleChange(of: key, isDown: true, type: type, flags: flags, at: now)
             }
             return .passThrough
@@ -423,7 +429,7 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
             switch phase {
             case .passingThrough, .cancelled:
                 guard decision.event == nil || droppedEarlyCapture,
-                      let combination = orderedKeys.first(where: { $0.combination != nil && $0 != active && $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }) else {
+                      let combination = pressedKey(type: type, keyCode: keyCode, flags: flags, where: { $0.combination != nil && $0 != active }) else {
                     return decision
                 }
                 phase = .up
