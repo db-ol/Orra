@@ -46,7 +46,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from gate import term_found  # noqa: E402  Tools/release-gate/gate.py, the gate's own term rule
+from gate import read_jsonl, term_found  # noqa: E402  Tools/release-gate/gate.py, the gate's own reader and term rule
 
 DEFAULT_OUT = Path(os.environ.get("ORRA_BENCH", Path.home() / "projects/orra-project/bench")) / "gate-sets"
 ONE_VARIANT = [{"suffix": ""}]
@@ -93,7 +93,7 @@ def parts(row: dict, where: str) -> list[tuple[str, str]]:
 def load_set(folder: Path) -> tuple[list[dict], list[dict], dict]:
     """The sentences, the variants and the settings of a set, checked."""
     name = label(folder)
-    sentences = [json.loads(line) for line in (folder / "sentences.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    sentences = read_jsonl(folder / "sentences.jsonl")
     settings_file = folder / "set.json"
     settings = json.loads(settings_file.read_text(encoding="utf-8")) if settings_file.exists() else {}
     variants = settings.get("variants", ONE_VARIANT)

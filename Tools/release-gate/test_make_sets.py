@@ -22,10 +22,6 @@ import make_sets  # noqa: E402
 GATE_SETS = ["gate-core", "homophone-distractors", "latency-say", "zh-numbers-negation"]
 
 
-def lines(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
 class RepositorySetTests(unittest.TestCase):
     def test_every_set_passes_its_checks(self):
         names = make_sets.set_names([])
@@ -53,7 +49,7 @@ class RepositorySetTests(unittest.TestCase):
                 self.assertTrue((make_sets.HERE / name / "README.md").exists())
 
     def test_the_mirror_sets_hold_the_situations_of_the_template(self):
-        template = lines(make_sets.HERE / "pairs/mirror-template.jsonl")
+        template = gate.read_jsonl(make_sets.HERE / "pairs/mirror-template.jsonl")
         kinds = [row["kind"] for row in template]
         self.assertEqual([kinds.count(kind) for kind in ("terms", "names", "numbers", "replies", "corrections")], [20, 10, 10, 10, 10])
         for pair in make_sets.PAIRS:
@@ -64,10 +60,10 @@ class RepositorySetTests(unittest.TestCase):
 
     def test_pair_sets_hold_the_english_lines_unchanged(self):
         for source, kind in (("gate-core", "core"), ("latency-say", "latency")):
-            english = {row["id"]: row for row in lines(make_sets.HERE / source / "sentences.jsonl") if row["language"] == "en"}
+            english = {row["id"]: row for row in gate.read_jsonl(make_sets.HERE / source / "sentences.jsonl") if row["language"] == "en"}
             for pair in ("ja", "es", "ko"):
                 with self.subTest(set=f"{pair}-{kind}"):
-                    copied = [row for row in lines(make_sets.HERE / f"pairs/{pair}-{kind}/sentences.jsonl") if row["language"] == "en"]
+                    copied = [row for row in gate.read_jsonl(make_sets.HERE / f"pairs/{pair}-{kind}/sentences.jsonl") if row["language"] == "en"]
                     self.assertEqual(copied, list(english.values()))
 
 

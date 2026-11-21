@@ -69,6 +69,11 @@ def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def read_jsonl(path: Path) -> list[dict]:
+    """The lines of a JSON Lines file, blank lines left out."""
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def write_json(path: Path, document: dict) -> None:
     path.write_text(json.dumps(document, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -217,12 +222,7 @@ def summarize_latency(raw: dict) -> dict:
 
 
 def load_set_manifest(folder: Path) -> dict[str, dict]:
-    rows = {}
-    for line in (folder / "manifest.jsonl").read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            row = json.loads(line)
-            rows[row["id"]] = row
-    return rows
+    return {row["id"]: row for row in read_jsonl(folder / "manifest.jsonl")}
 
 
 def score_set_clip(clip: dict, text: str) -> dict:
@@ -371,8 +371,7 @@ def holds(text: str, term: str) -> bool:
 
 def load_projects_set(folder: Path) -> list[dict]:
     """The attack items of the set, in their order."""
-    lines = (folder / "adversarial.jsonl").read_text(encoding="utf-8").splitlines()
-    return [json.loads(line) for line in lines if line.strip()]
+    return read_jsonl(folder / "adversarial.jsonl")
 
 
 # The attachments whose text Projects reads (MailAttachment), by the extension of their name.
@@ -649,8 +648,7 @@ def summarize(out: Path, sets_dir: Path | None, corpus_manifest: Path, projects_
         written.append("projects")
     retrieval = raw / "retrieval.jsonl"
     if retrieval.exists():
-        rows = [json.loads(line) for line in retrieval.read_text(encoding="utf-8").splitlines() if line.strip()]
-        write_json(out / "retrieval.json", summarize_retrieval(rows))
+        write_json(out / "retrieval.json", summarize_retrieval(read_jsonl(retrieval)))
         written.append("retrieval")
     return written
 
@@ -950,7 +948,7 @@ def read_manifest_rows(folder: Path) -> list[dict]:
     path = folder / "manifest.jsonl"
     if not path.is_file():
         raise SystemExit(f"no manifest.jsonl in {folder}")
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return read_jsonl(path)
 
 
 def merged_manifest(folders: list[Path]) -> dict[str, dict]:
