@@ -176,7 +176,7 @@ nonisolated enum NumberRules {
         if touchesSetPhrase(run, in: characters) { return nil }
         if start > 0 {
             let before = characters[start - 1]
-            if wordBefore.contains(before) || isASCIIDigit(before) || before == "." { return nil }
+            if wordBefore.contains(before) || before.isASCIIDigit || before == "." { return nil }
             // 唯一十八岁 ends a word with 一, and 张三十八岁 a word with a digit, so the digit
             // does not start a number with 十.
             if run.count > 1, characters[start + 1] == "十" {
@@ -186,7 +186,7 @@ nonisolated enum NumberRules {
             // 几个十年 is a stage of life, not a count.
             if starts("几个", at: start - 2, in: characters) { return nil }
             // The rest of a decimal or a time that stayed in words, such as 五 in 三点五分.
-            if before == "点", start > 1, numerals.contains(characters[start - 2]) || isASCIIDigit(characters[start - 2]) {
+            if before == "点", start > 1, numerals.contains(characters[start - 2]) || characters[start - 2].isASCIIDigit {
                 return nil
             }
         }
@@ -365,7 +365,7 @@ nonisolated enum NumberRules {
         }
         guard index > 1, characters[index - 1] == " " else { return false }
         let groupEnd = index - 1
-        var first = runStart(endingAt: groupEnd, in: characters) { isASCIIDigit($0) }
+        var first = runStart(endingAt: groupEnd, in: characters) { $0.isASCIIDigit }
         if groupEnd - first >= 3 { return true }
         while first > 0, readingDigits.contains(characters[first - 1]) {
             first -= 1
@@ -546,11 +546,11 @@ nonisolated enum NumberRules {
     /// Whether the year before 年 at `index` is in digits or becomes four digits, as 二零二六
     /// and 两千零二十六 do and 一九 and 三十 do not.
     private static func yearConverts(endingAt index: Int, in characters: [Character]) -> Bool {
-        let digitsStart = runStart(endingAt: index, in: characters) { isASCIIDigit($0) }
+        let digitsStart = runStart(endingAt: index, in: characters) { $0.isASCIIDigit }
         if digitsStart < index { return index - digitsStart == 4 }
         let first = runStart(endingAt: index, in: characters) { numerals.contains($0) }
         guard first < index, let year = conversion(of: first..<index, in: characters) else { return false }
-        return year.end == index && year.text.count == 4 && year.text.allSatisfy(isASCIIDigit)
+        return year.end == index && year.text.count == 4 && year.text.allSatisfy(\.isASCIIDigit)
     }
 
     /// 百分之 and a number, written as a percentage. Whatever is not converted is kept along
@@ -741,7 +741,7 @@ nonisolated enum NumberRules {
     /// 下午三点半到四点.
     private static func endsRangeOfTimes(_ index: Int, in characters: [Character]) -> Bool {
         guard index >= 2, characters[index - 1] == "到" || characters[index - 1] == "至" else { return false }
-        let first = runStart(endingAt: index - 1, in: characters) { numerals.contains($0) || isASCIIDigit($0) || "点半分钟".contains($0) }
+        let first = runStart(endingAt: index - 1, in: characters) { numerals.contains($0) || $0.isASCIIDigit || "点半分钟".contains($0) }
         return first < index - 2 && characters[first..<(index - 1)].contains("点") && followsTimeOfDay(first, in: characters)
     }
 
@@ -805,11 +805,7 @@ nonisolated enum NumberRules {
     private static func looksLikeModel(endingAt index: Int, in characters: [Character]) -> Bool {
         let first = runStart(endingAt: index, in: characters) { $0.isASCIILetterOrDigit }
         let word = characters[first...index]
-        return word.count == 1 || word.contains(where: isASCIIDigit) || word.dropFirst().contains(where: { $0.isUppercase })
-    }
-
-    private static func isASCIIDigit(_ character: Character) -> Bool {
-        character.isASCII && character.isNumber
+        return word.count == 1 || word.contains(where: \.isASCIIDigit) || word.dropFirst().contains(where: { $0.isUppercase })
     }
 
     private static func isHan(_ character: Character) -> Bool {

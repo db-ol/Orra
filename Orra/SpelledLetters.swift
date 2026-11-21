@@ -112,11 +112,11 @@ nonisolated enum SpelledLetters {
             let before: Character? = index > 0 ? characters[index - 1] : nil
             // A Latin word one space before the run.
             let wordBefore = before == " " && index > 1 && characters[index - 2].isASCIILetter
-            let gluedToDigit = before.map(isDigit) ?? false
+            let gluedToDigit = before?.isASCIIDigit ?? false
             let spellsAWord = words.contains(String(letters).lowercased())
             if (2...5).contains(count), !wordBefore, !gluedToDigit || isUnit, !spellsAWord {
                 // The space between a number and its unit goes too.
-                if isUnit, before == " ", index > 1, isDigit(characters[index - 2]) {
+                if isUnit, before == " ", index > 1, characters[index - 2].isASCIIDigit {
                     output.removeLast()
                 }
                 output.append(contentsOf: letters)
@@ -138,9 +138,5 @@ nonisolated enum SpelledLetters {
     /// A to Z, not a capital with an accent.
     private static func isCapital(_ character: Character) -> Bool {
         character.isASCII && character.isUppercase
-    }
-
-    private static func isDigit(_ character: Character) -> Bool {
-        character.isASCII && character.isNumber
     }
 }
