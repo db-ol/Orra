@@ -934,8 +934,6 @@ struct TalkKeyRecorder: View {
     /// Whether the note about swapped keys shows under the field. Settings shows it under
     /// one of its two fields only.
     var showsSwap = true
-    /// Whether the line with the recommended keys is shown under the field.
-    var showsRecommendation = false
     /// Whether the note that pressing the Live Captions shortcut may start a dictation of
     /// this key shows under the field. Settings shows it under the shortcut instead.
     var showsShortcutNote = true
@@ -1013,12 +1011,6 @@ struct TalkKeyRecorder: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            if showsRecommendation {
-                Text("Recommended: fn on a Mac's built in keyboard, right Control on an external keyboard.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .onDisappear {
