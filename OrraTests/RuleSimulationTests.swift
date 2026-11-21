@@ -2,11 +2,12 @@ import Foundation
 import Testing
 @testable import Orra
 
-/// Runs the filler and number rules as a dictation runs them with both switches on, see
-/// DictationRules, on texts that earlier runs stored, and writes what they give with each
-/// dictation language, so a change of the rules can be checked on recorded speech model
-/// output without the model. Only when asked for, with TEST_RUNNER_ORRA_RULES_INPUTS naming
-/// the files, separated by colons, and TEST_RUNNER_ORRA_RULES_OUT a folder for the results:
+/// Runs the filler and number rules and the join of spelled capitals as a dictation runs
+/// them with both switches on, see DictationRules, on texts that earlier runs stored, and
+/// writes what they give with each dictation language, so a change of the rules can be
+/// checked on recorded speech model output without the model. Only when asked for, with
+/// TEST_RUNNER_ORRA_RULES_INPUTS naming the files, separated by colons, and
+/// TEST_RUNNER_ORRA_RULES_OUT a folder for the results:
 ///
 ///     TEST_RUNNER_ORRA_RULES_INPUTS=<file>:<file> TEST_RUNNER_ORRA_RULES_OUT=<folder> xcodebuild ... test -only-testing:OrraTests/RuleSimulationTests
 ///
