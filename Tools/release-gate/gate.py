@@ -65,6 +65,11 @@ def percentile(values: list[float], fraction: float) -> float:
     return ordered[min(max(math.ceil(fraction * len(ordered)) - 1, 0), len(ordered) - 1)]
 
 
+def grew(old: float, new: float, floor: float) -> bool:
+    """The latency rule: new is more than LATENCY_GROWTH and more than floor above old."""
+    return new > old * (1 + LATENCY_GROWTH) and new - old > floor
+
+
 def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -733,7 +738,7 @@ def compare_context(base: dict, cand: dict, result: Result) -> None:
         if new_way["error_rate"] - old_way["error_rate"] > CONTEXT_RATE_TOLERANCE:
             result.fail(f"context {name} error rate rose by {new_way['error_rate'] - old_way['error_rate']:.2f} points")
         for way in ("plain", "context"):
-            if total[way]["p90_s"] > old[way]["p90_s"] * (1 + LATENCY_GROWTH) and total[way]["p90_s"] - old[way]["p90_s"] > CONTEXT_LATENCY_FLOOR_S:
+            if grew(old[way]["p90_s"], total[way]["p90_s"], CONTEXT_LATENCY_FLOOR_S):
                 result.fail(f"context {name} {way} p90 rose from {old[way]['p90_s']:.2f} s to {total[way]['p90_s']:.2f} s")
     missed, inserted = [], []
     for clip_id, row in cand["clips"].items():
@@ -800,10 +805,10 @@ def compare_latency(base: dict, cand: dict, result: Result) -> None:
                 continue
             if step == "total" or values["p90"] >= 1 or old["p90"] >= 1:
                 result.lines.append(f"latency {mode} {step}: median {old['median']:.1f} -> {values['median']:.1f} ms, p90 {old['p90']:.1f} -> {values['p90']:.1f} ms")
-            if values["p90"] > old["p90"] * (1 + LATENCY_GROWTH) and values["p90"] - old["p90"] > LATENCY_FLOOR_MS:
+            if grew(old["p90"], values["p90"], LATENCY_FLOOR_MS):
                 result.fail(f"latency {mode} {step} p90 rose from {old['p90']:.1f} to {values['p90']:.1f} ms, more than {LATENCY_GROWTH:.0%}")
         slower = [f"latency/{mode}/{clip}" for clip, row in data.get("clips", {}).items()
-                  if clip in old_mode.get("clips", {}) and row["median"] > old_mode["clips"][clip]["median"] * (1 + LATENCY_GROWTH) and row["median"] - old_mode["clips"][clip]["median"] > LATENCY_FLOOR_MS]
+                  if clip in old_mode.get("clips", {}) and grew(old_mode["clips"][clip]["median"], row["median"], LATENCY_FLOOR_MS)]
         result.worse += [f"{clip} median more than {LATENCY_GROWTH:.0%} slower" for clip in slower]
 
 
