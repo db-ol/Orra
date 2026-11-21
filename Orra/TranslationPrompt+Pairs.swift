@@ -77,8 +77,7 @@ nonisolated extension TranslationPrompt {
     /// "Let me think about it.". The text before translation keeps them. The Chinese routes
     /// get the transcript as it is.
     static func transcript(_ text: String, on route: TranslationRoute) -> String {
-        guard route.language != .chinese, route.target == .english else { return text }
-        let filler = openingFiller(of: route.language)
+        guard let filler = openingFiller(on: route) else { return text }
         var rest = text
         while let match = filler.firstMatch(in: rest, range: NSRange(location: 0, length: (rest as NSString).length)),
               match.range.length < (rest as NSString).length {
@@ -95,9 +94,9 @@ nonisolated extension TranslationPrompt {
     /// routes get `parse`.
     static func parse(_ answer: String, for text: String, on route: TranslationRoute) -> Answer? {
         guard let parsed = parse(answer) else { return nil }
-        guard route.language != .chinese, route.target == .english else { return parsed }
+        guard let filler = openingFiller(on: route) else { return parsed }
         var translation = parsed.translation
-        if TranslationGuard.matches(openingFiller(of: route.language), text) {
+        if TranslationGuard.matches(filler, text) {
             while let match = englishOpeningFiller.firstMatch(in: translation, range: NSRange(location: 0, length: (translation as NSString).length)),
                   match.range.length < (translation as NSString).length {
                 let rest = (translation as NSString).substring(from: match.range.length)
@@ -110,8 +109,15 @@ nonisolated extension TranslationPrompt {
         return Answer(cleaned: parsed.cleaned, translation: translation)
     }
 
-    private static func openingFiller(of language: DictationLanguage) -> NSRegularExpression {
-        language == .japanese ? japaneseOpeningFiller : spanishOpeningFiller
+    /// The filler that opens a text on a route of Japanese or Spanish into English, nil on
+    /// the other routes, whose text and translation keep their fillers.
+    private static func openingFiller(on route: TranslationRoute) -> NSRegularExpression? {
+        guard route.target == .english else { return nil }
+        switch route.language {
+        case .chinese: return nil
+        case .japanese: return japaneseOpeningFiller
+        case .spanish: return spanishOpeningFiller
+        }
     }
 
     /// A filler that opens a text, before a comma. その and あの only before a comma, since
