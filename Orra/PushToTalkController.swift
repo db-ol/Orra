@@ -1766,7 +1766,7 @@ final class PushToTalkController {
                 text = NumberRules.writingNumbersAsDigits(in: text)
             }
             // Capitals spelled one by one, such as P R, have no switch of their own.
-            // Japanese and Spanish skip them, as they skip the rules above.
+            // Japanese and Spanish skip them, as they skip the number rule.
             if takesSteps {
                 text = SpelledLetters.joining(in: text)
             }

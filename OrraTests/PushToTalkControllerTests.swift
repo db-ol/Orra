@@ -1862,8 +1862,8 @@ struct PushToTalkControllerTests {
         #expect(inserter.inserted == ["这个 PR 先别 merge。"])
     }
 
-    /// Japanese for a user who dictates in it skips the rule steps, so spelled capitals stay
-    /// as written there.
+    /// Japanese for a user who dictates in it skips the steps made for Chinese and English,
+    /// so spelled capitals stay as written there.
     @Test func japaneseKeepsSpelledCapitals() async throws {
         let controller = await controller(cleanup: .off, language: .japanese)
         speech.reply = "この P R は明日見ます。"
