@@ -155,7 +155,7 @@ nonisolated struct ChunkSearch: Sendable {
         }
         let best = scores.sorted { ($0.value, -$0.key) > ($1.value, -$1.key) }.prefix(query.limit)
         guard !best.isEmpty else { return [] }
-        let rows = try await database.run(Self.hitSQL + " WHERE c.id IN (SELECT value FROM json_each(?))", [.text(Self.json(best.map { String($0.key) }, quoted: false))])
+        let rows = try await database.run(Self.hitSQL + " WHERE c.id IN (SELECT value FROM json_each(?))", [.text(try MailStore.json(best.map { $0.key }))])
         let hits = Dictionary(rows.compactMap { Self.hit($0, score: 0) }.map { ($0.chunk, $0) }, uniquingKeysWith: { first, _ in first })
         let termMatches = try await termsMatching(terms, among: best.map(\.key))
         return best.compactMap { chunk, score in
@@ -195,7 +195,7 @@ nonisolated struct ChunkSearch: Sendable {
             found[place].name = FilePassages.Name(project: project, file: URL(fileURLWithPath: path), modified: Date(timeIntervalSince1970: modified))
         }
         guard !rows.isEmpty else { return found }
-        let ids = Self.json(rows.values.map(\.id).sorted().map(String.init), quoted: false)
+        let ids = try MailStore.json(rows.values.map { $0.id }.sorted())
         let terms = Array(query.terms.prefix(Self.maximumTerms))
         var scores: [Int64: Double] = [:]
         for (table, match) in Self.queries(for: query.text) + Self.termQueries(for: terms) {
@@ -206,7 +206,7 @@ nonisolated struct ChunkSearch: Sendable {
         }
         var hits: [Int: [Hit]] = [:]
         if !scores.isEmpty {
-            let matched = try await database.run(Self.hitSQL + " WHERE c.id IN (SELECT value FROM json_each(?))", [.text(Self.json(scores.keys.sorted().map(String.init), quoted: false))])
+            let matched = try await database.run(Self.hitSQL + " WHERE c.id IN (SELECT value FROM json_each(?))", [.text(try MailStore.json(scores.keys.sorted()))])
             for row in matched {
                 guard var hit = Self.hit(row, score: 0), let place = rows[hit.project.uuidString + "\u{0}" + hit.file.path]?.place else { continue }
                 hit.score = scores[hit.chunk] ?? 0
@@ -242,7 +242,7 @@ nonisolated struct ChunkSearch: Sendable {
         var found: [Int64: Set<Int>] = [:]
         let tables: [(table: String, query: ([String]) -> String?)] = [("index_chunk_words", Self.termWordQuery), ("index_chunk_trigrams", Self.termTrigramQuery)]
         for (table, query) in tables {
-            var parameters: [ProjectsDatabase.Value] = [.text(Self.json(chunks.map(String.init), quoted: false))]
+            var parameters: [ProjectsDatabase.Value] = [.text(try MailStore.json(chunks))]
             var selects: [String] = []
             for (index, term) in terms.enumerated() {
                 guard let match = query([term]) else { continue }
@@ -261,7 +261,7 @@ nonisolated struct ChunkSearch: Sendable {
     /// The chunks one table gives for a MATCH query, best first, in `projects` or in all.
     private func rows(_ table: String, _ match: String, in projects: [UUID]?) async throws -> [Int64] {
         var parameters: [ProjectsDatabase.Value] = [.text(match)]
-        if let projects { parameters.append(.text(Self.json(projects.map(\.uuidString)))) }
+        if let projects { parameters.append(.text(try MailStore.json(projects.map { $0.uuidString }))) }
         return try await database.run(Self.matchSQL(table, filtered: projects != nil), parameters).compactMap { $0.first?.integer }
     }
 
@@ -286,7 +286,7 @@ nonisolated struct ChunkSearch: Sendable {
         var scores: [UUID: Double] = [:]
         for (table, query) in Self.queries(for: text) {
             var parameters: [ProjectsDatabase.Value] = [.text(query)]
-            if let projects { parameters.append(.text(Self.json(projects.map(\.uuidString)))) }
+            if let projects { parameters.append(.text(try MailStore.json(projects.map { $0.uuidString }))) }
             let sql = """
                 SELECT project, min(score) FROM (SELECT c.project AS project, bm25(\(table)) AS score
                 FROM \(table) JOIN index_chunks c ON c.id = \(table).rowid WHERE \(table) MATCH ?1\(projects == nil ? "" : Self.projectFilter)
@@ -508,10 +508,5 @@ nonisolated struct ChunkSearch: Sendable {
             chunk: chunk, project: project, file: URL(filePath: path, directoryHint: .notDirectory), page: row[3].integer.map(Int.init),
             heading: row[4].text, modified: Date(timeIntervalSince1970: modified), text: text,
             fileHiddenRuns: Int(row[7].integer ?? 0), score: score, sheet: row[8].text, recognized: row[9].integer == 1)
-    }
-
-    /// A JSON array of the values, for json_each. UUIDs and numbers need no escaping.
-    private static func json(_ values: [String], quoted: Bool = true) -> String {
-        "[" + values.map { quoted ? "\"\($0)\"" : $0 }.joined(separator: ",") + "]"
     }
 }

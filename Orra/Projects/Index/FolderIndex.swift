@@ -385,7 +385,7 @@ final class FolderIndex {
     /// the last walk skipped for a reason worth telling, at most `limit`. Reasons the page
     /// only counts, see `countedSkips`, are left out.
     func skippedFiles(project id: UUID, limit: Int = FolderWalk.maximumListedSkips) async throws -> [SkippedFile] {
-        let counted = "[" + Self.countedSkips.map { "\"\($0.rawValue)\"" }.sorted().joined(separator: ",") + "]"
+        let counted = try MailStore.json(Self.countedSkips.map { $0.rawValue }.sorted())
         let rows = try await database.run(
             "SELECT path, skip, modified FROM index_files WHERE project = ? AND skip IS NOT NULL AND skip NOT IN (SELECT value FROM json_each(?)) ORDER BY path LIMIT ?",
             [.text(id.uuidString), .text(counted), .integer(Int64(limit))])
@@ -462,7 +462,7 @@ final class FolderIndex {
                 EXISTS (SELECT 1 FROM index_chunks c WHERE c.file = f.id)
                     AND NOT EXISTS (SELECT 1 FROM index_chunks c WHERE c.file = f.id AND c.recognized = 0)
             FROM index_files f WHERE f.project IN (SELECT value FROM json_each(?)) ORDER BY f.modified DESC, f.path
-            """, [.text("[" + projects.map { "\"\($0.uuidString)\"" }.joined(separator: ",") + "]")])
+            """, [.text(try MailStore.json(projects.map { $0.uuidString }))])
         return rows.compactMap { row in
             guard row.count == 6, let project = row[0].text.flatMap(UUID.init(uuidString:)), let path = row[1].text,
                   let size = row[2].integer, let modified = row[3].real else { return nil }
@@ -1212,7 +1212,7 @@ final class FolderIndex {
             SELECT id, path, size, modified, skip IS NULL FROM index_files
             WHERE project = ?1 AND recognize = 1 AND id NOT IN (SELECT value FROM json_each(?2))
             ORDER BY path LIKE '%.pdf' DESC, modified DESC, id LIMIT 1
-            """, [project, .text(Self.jsonArray(watched.recognitionSkips))]).first,
+            """, [project, .text(try MailStore.json(watched.recognitionSkips.sorted()))]).first,
               row.count == 5, let file = row[0].integer, let path = row[1].text, let size = row[2].integer, let modified = row[3].real
         else { return nil }
         let textBytes = try await database.run("SELECT coalesce(sum(text_bytes), 0) FROM index_files WHERE project = ?", [project]).first?.first?.integer ?? 0
@@ -1502,7 +1502,7 @@ final class FolderIndex {
                 sum(chunks), sum(text_bytes), sum(CASE WHEN skip IS NOT NULL AND skip != ?2 THEN 1 ELSE 0 END),
                 sum(CASE WHEN recognize = 1 AND id NOT IN (SELECT value FROM json_each(?3)) THEN 1 ELSE 0 END)
                 FROM index_files WHERE project = ?1
-                """, [.text(id.uuidString), .text(FileSkipReason.waitsForRecognition.rawValue), .text(Self.jsonArray(skips))]).first,
+                """, [.text(id.uuidString), .text(FileSkipReason.waitsForRecognition.rawValue), .text(try MailStore.json(skips.sorted()))]).first,
               let watched = projects[id], watched.generation == generation, totals.count == 6 else { return }
         let textBytes = totals[3].integer ?? 0
         let waiting = Int(totals[5].integer ?? 0)
@@ -1514,11 +1514,6 @@ final class FolderIndex {
             reachedFileLimit: watched.facts.reachedFileLimit, reachedTextLimit: watched.facts.reachedTextLimit || (isFull && waiting > 0),
             isIndexing: isIndexing, nameOnly: Int(totals[4].integer ?? 0), reachedNameLimit: watched.facts.reachedNameLimit,
             recognitionLeft: left, recognitionPause: left > 0 ? lastingPause : nil)
-    }
-
-    /// A JSON array of row IDs, for json_each.
-    private nonisolated static func jsonArray(_ rows: Set<Int64>) -> String {
-        "[" + rows.sorted().map(String.init).joined(separator: ",") + "]"
     }
 
     /// Writes the name entries that rows lack, those of an index from before names and
