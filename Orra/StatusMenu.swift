@@ -212,9 +212,7 @@ struct StatusMenu: View {
 
         // Also after setup, so Orra is ready and Try next stay in reach of a user who closed
         // the window during the download, or who set up Orra before 0.4.0 added Try next.
-        Button(SetupChecklist(pushToTalk, models).menuTitle()) {
-            showWelcome()
-        }
+        SetupGuideButton(pushToTalk: pushToTalk, models: models, action: showWelcome)
         if let version = updater.waitingUpdate {
             Button("Install Orra \(version)…") {
                 updater.checkForUpdates()
@@ -271,6 +269,20 @@ extension StatusMenu {
         item.target = target
         menu.addItem(item)
         return menu
+    }
+}
+
+/// The item that opens the welcome window, Setup Guide… until setup is complete and
+/// Getting Started… after. A view of its own, so only it follows the speech model's state,
+/// which changes up to four times a second while the model downloads, and the rest of the
+/// menu does not.
+private struct SetupGuideButton: View {
+    let pushToTalk: PushToTalkController
+    let models: ModelInstaller
+    let action: () -> Void
+
+    var body: some View {
+        Button(SetupChecklist(pushToTalk, models).menuTitle(), action: action)
     }
 }
 
