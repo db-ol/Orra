@@ -305,11 +305,16 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
     /// True once a regular key was turned down during this press, so its modifiers are no
     /// combination when they come up.
     private var spoiled = false
+    /// Whether two or more modifiers are down together with no key turned down since, so
+    /// their first release chooses them as a combination.
+    private var isCombinationPending: Bool {
+        peak.count >= 2 && !spoiled
+    }
 
     /// Whether a key or a combination that can be chosen is down, so a note about an
     /// earlier press no longer applies.
     var isPending: Bool {
-        candidate != nil || (peak.count >= 2 && !spoiled)
+        candidate != nil || isCombinationPending
     }
 
     /// What one key down or flags changed event means, or nil for one that decides nothing
@@ -331,7 +336,7 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
                 }
             }
             // The first release of a combination of modifiers chooses it.
-            if !previous.isSubset(of: now), peak.count >= 2, !spoiled {
+            if !previous.isSubset(of: now), isCombinationPending {
                 let combination = KeyCombination(modifiers: peak)
                 candidate = nil
                 spoiled = true
@@ -342,7 +347,7 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
                     peak.formUnion(now)
                     // A second modifier, or one pressed while another is held.
                     guard candidate == nil, flags.isDisjoint(with: key.otherModifiers) else {
-                        if peak.count >= 2, !spoiled {
+                        if isCombinationPending {
                             // A combination, chosen at its first release.
                             candidate = nil
                             return nil
@@ -362,7 +367,7 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
             if Self.shiftKeyCodes.contains(keyCode) {
                 guard flags.contains(.maskShift) else { return nil }
                 peak.formUnion(now)
-                if peak.count >= 2, !spoiled {
+                if isCombinationPending {
                     candidate = nil
                     return nil
                 }
