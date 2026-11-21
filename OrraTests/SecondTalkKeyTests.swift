@@ -133,9 +133,7 @@ struct SecondTalkKeyTests {
         #expect(tap.activeKey == .rightControl)
         #expect(controller.state == .listening)
         _ = tap.handle(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: [])
-        for _ in 0..<1_000 where controller.state != .idle {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { controller.state == .idle }
         #expect(controller.state == .idle)
         // fn still works, and its events are swallowed as before.
         #expect(tap.handle(type: .flagsChanged, keyCode: TalkKey.fn.keyCode, flags: .maskSecondaryFn))

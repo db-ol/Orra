@@ -264,9 +264,7 @@ struct VoiceSampleFileTests {
         #expect(speech.voiceSeconds == 3)
 
         let second = Task { await speech.useVoice(Self.fourSeconds, remember: true) }
-        for _ in 0..<400 where !speech.isListeningToVoice {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { speech.isListeningToVoice }
         // The sample before it is never written.
         await speech.waitForVoiceFile()
         #expect(!speech.remembersVoice)
@@ -278,9 +276,7 @@ struct VoiceSampleFileTests {
         #expect(try await saved() == Self.fourSeconds)
 
         let third = Task { await speech.useVoice(Self.threeSeconds, remember: false) }
-        for _ in 0..<400 where !speech.isListeningToVoice {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { speech.isListeningToVoice }
         await speech.waitForVoiceFile()
         #expect(!speech.remembersVoice)
         #expect(!file.exists)
@@ -309,9 +305,7 @@ struct VoiceSampleFileTests {
             return "We met at noon."
         })
         let use = Task { await speech.useVoice(Self.fourSeconds, remember: true) }
-        for _ in 0..<400 where !speech.isListeningToVoice {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { speech.isListeningToVoice }
         #expect(speech.isListeningToVoice)
         speech.setRemembersVoice(true)
         speech.setRemembersVoice(false)
