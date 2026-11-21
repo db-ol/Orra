@@ -451,9 +451,7 @@ final class ProjectsEmailModel {
         let versions = explanation == nil ? [] : await actions.versions(messageID)
         let edited = explanation == nil ? nil : await actions.editedDraft(messageID)
         let changed = !isLoaded || explanation != self.explanation || versions != self.versions
-        if explanation != self.explanation {
-            self.explanation = explanation
-        }
+        self.explanation = explanation
         await take(versions)
         isLoaded = true
         if changed {
@@ -474,9 +472,7 @@ final class ProjectsEmailModel {
         if let email {
             original = await ProjectsEmailOriginal.Content.reading(email)
         }
-        if original != self.original {
-            self.original = original
-        }
+        self.original = original
         await readSources(email)
         await loadChoice()
     }
@@ -1033,10 +1029,7 @@ extension ProjectsEmailModel {
     /// Reads the user's choice of files for the email again, as the sheet that chooses files
     /// opens, also for an email whose view never showed.
     func loadChoice() async {
-        let chosen = await actions.chosenFiles(messageID)
-        if chosen != chosenFiles {
-            chosenFiles = chosen
-        }
+        chosenFiles = await actions.chosenFiles(messageID)
     }
 
     /// Saves the user's choice of files for the email, an empty one for Return to Automatic

@@ -697,7 +697,7 @@ final class ProjectsRuntime {
         scanCheck = nil
         running.scan.stop()
         scanStarted = false
-        show(nil)
+        scanState = nil
         passSaveFailed = false
         sortTask?.cancel()
         sortTask = nil
@@ -834,7 +834,7 @@ final class ProjectsRuntime {
                     scanStarted = false
                 }
                 // The window says that Mail is not open.
-                show(nil)
+                scanState = nil
             }
         }
         updateScan()
@@ -860,7 +860,7 @@ final class ProjectsRuntime {
         guard let running, scanStarted else { return }
         running.scan.stop()
         scanStarted = false
-        show(nil)
+        scanState = nil
         updateScan()
     }
 
@@ -876,7 +876,7 @@ final class ProjectsRuntime {
                 scanStarted = false
             }
             // The window says that Projects reads no mail yet.
-            show(nil)
+            scanState = nil
             return
         }
         guard !scanStarted, scanCheck == nil, dependencies.bridge.isRunning() else { return }
@@ -893,11 +893,11 @@ final class ProjectsRuntime {
             guard permission == .allowed || permission == .unknown else {
                 Logger.projectsMail.notice("Mail scan: not started, permission \(String(describing: permission), privacy: .public)")
                 if permission == .denied || permission == .notAsked {
-                    self.show(.notAllowed)
+                    self.scanState = .notAllowed
                 }
                 return
             }
-            self.show(nil)
+            self.scanState = nil
             current.scan.start()
             self.scanStarted = true
         }
@@ -919,10 +919,10 @@ final class ProjectsRuntime {
         case .began(let readsBack):
             passSaveFailed = false
             if readsBack, scanState != .failed {
-                show(.reading(saved: 0))
+                scanState = .reading(saved: 0)
             }
         case .ended(let pass):
-            show(Self.scanState(after: pass, saveFailed: passSaveFailed))
+            scanState = Self.scanState(after: pass, saveFailed: passSaveFailed)
         }
     }
 
@@ -946,14 +946,6 @@ final class ProjectsRuntime {
         case .notFound?, .changedWhileReading?, .unexpectedReply?, .failed?: return .failed
         case .mailNotRunning?: return nil
         case nil: return pass.unreadable > 0 ? .failed : nil
-        }
-    }
-
-    /// Changes what the window says about the scan, only when it differs, since each change
-    /// makes the window draw again.
-    private func show(_ state: ScanState?) {
-        if scanState != state {
-            scanState = state
         }
     }
 
@@ -996,7 +988,7 @@ final class ProjectsRuntime {
             Logger.projects.notice("Projects saved \(saved.count, privacy: .public) of \(messages.count, privacy: .public) emails the scan read")
             if self.running?.database === running.database, !saved.isEmpty {
                 if case .reading(let before)? = scanState {
-                    show(.reading(saved: before + saved.count))
+                    scanState = .reading(saved: before + saved.count)
                 }
                 mailChanged()
             }
@@ -1004,7 +996,7 @@ final class ProjectsRuntime {
             Logger.projects.error("Projects could not save the emails the scan read: \(Self.logName(error), privacy: .public)")
             if self.running?.database === running.database {
                 passSaveFailed = true
-                show(.failed)
+                scanState = .failed
             }
             throw error
         }
@@ -1509,10 +1501,7 @@ final class ProjectsRuntime {
     /// Notes the linked mailboxes that Mail did not list, for the project page. Nothing is
     /// missing before Mail listed its mailboxes.
     private func updateMissingMailboxes() {
-        let missing: Set<String> = mailboxesListed ? linkedNames.filter { knownMailboxes[$0] == nil } : []
-        if missing != missingMailboxes {
-            missingMailboxes = missing
-        }
+        missingMailboxes = mailboxesListed ? linkedNames.filter { knownMailboxes[$0] == nil } : []
     }
 
     /// The mailboxes linked to a project, for the scan and Explain Message Selected in Mail.

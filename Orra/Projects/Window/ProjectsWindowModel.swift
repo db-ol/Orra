@@ -251,9 +251,7 @@ final class ProjectsWindowModel {
 
     /// Exit Comparison, and every other end of the comparison.
     func endComparing() {
-        if isComparing {
-            isComparing = false
-        }
+        isComparing = false
     }
 
     /// Ends the comparison when the window shows no email, such as when the store no longer
