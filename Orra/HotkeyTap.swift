@@ -127,6 +127,12 @@ final class HotkeyTap {
         updateTimer()
     }
 
+    /// Whether the press that is to finish the hands free dictation in progress is down,
+    /// see `TalkKeyDetector.finishingKeyIsDown`.
+    var finishingKeyIsDown: Bool {
+        detector.finishingKeyIsDown
+    }
+
     /// The talk key the current press or dictation is about, if any.
     var activeKey: Hotkey? {
         detector.phase.key

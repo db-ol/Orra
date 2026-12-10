@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import Orra
@@ -11,6 +12,7 @@ struct LiveTextControllerTests {
     let inserter = FakeInserter()
     let recording = ScriptedRecording()
     let passes = LivePasses()
+    let tapSystem = FakeTapSystem()
 
     /// What the controller told the indicator, nil for a hide.
     final class Shown {
@@ -21,8 +23,10 @@ struct LiveTextControllerTests {
     }
 
     /// A controller whose microphone also gives the recording in progress, and whose
-    /// speech model has a stand in for the passes of the text.
+    /// speech model has a stand in for the passes of the text. With `withTap` it is started
+    /// with a fake keyboard tap, so a test can press keys through it.
     private func makeController(
+        withTap: Bool = false,
         showsLiveText: Bool = true,
         allowed: @escaping () -> Bool = { true },
         transcribe: ((_ samples: [Float], _ context: String?, _ language: SpeechLanguage?) async throws -> String)? = nil
@@ -39,6 +43,8 @@ struct LiveTextControllerTests {
             transcription: transcription,
             insert: inserter.insert,
             frontmostApp: { 100 },
+            isTrusted: tapSystem.isTrusted,
+            installTap: tapSystem.install,
             minimumHold: .zero,
             releaseTail: .zero,
             listeningCueDelay: .zero,
@@ -48,6 +54,9 @@ struct LiveTextControllerTests {
         )
         let shown = Shown()
         controller.onLiveText = { shown.texts.append($0) }
+        if withTap {
+            controller.start()
+        }
         await controller.loadModel()
         return (controller, shown)
     }
@@ -187,6 +196,75 @@ struct LiveTextControllerTests {
         #expect(controller.state == .listening)
         try await waitUntil { shown.last?.interim == "你好" }
         controller.handle(.cancelled)
+    }
+
+    /// A press of right Control through the tap: its key down, then its key up after 80 ms.
+    private func keyDown(_ tap: HotkeyTap, at now: inout ContinuousClock.Instant) {
+        _ = tap.handle(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: HotkeyTapTests.rightControlDown, at: now)
+        now = now.advanced(by: .milliseconds(80))
+    }
+
+    private func keyUp(_ tap: HotkeyTap, at now: inout ContinuousClock.Instant) {
+        _ = tap.handle(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: [], at: now)
+        now = now.advanced(by: .milliseconds(100))
+    }
+
+    /// Starts a dictation through the tap that records until the next press of its key:
+    /// one press in Press to start and stop, a double press in hold mode. Waits until the
+    /// text has read the recording at least once.
+    private func startHandsFree(_ mode: TriggerMode) async throws -> (PushToTalkController, HotkeyTap, ContinuousClock.Instant) {
+        let (controller, _) = await makeController(withTap: true)
+        controller.setTriggerMode(mode, for: .talk)
+        let tap = try #require(tapSystem.installed)
+        var now = ContinuousClock.now
+        keyDown(tap, at: &now)
+        keyUp(tap, at: &now)
+        if mode != .toggle {
+            keyDown(tap, at: &now)
+            keyUp(tap, at: &now)
+        }
+        #expect(controller.state == .handsFree)
+        try await waitUntil { recording.reads > 0 }
+        return (controller, tap, now.advanced(by: .seconds(2)))
+    }
+
+    /// The press that finishes a dictation in Press to start and stop or hands free starts
+    /// no pass from its key down on. Its release would cancel a pass that started in
+    /// between, but not before the work at the start of that pass that a cancel cannot cut
+    /// short, which the paste would wait for.
+    @Test(arguments: [TriggerMode.toggle, .hold])
+    func noPassStartsOnceTheKeyThatFinishesIsDown(_ mode: TriggerMode) async throws {
+        let (controller, tap, start) = try await startHandsFree(mode)
+        var now = start
+        keyDown(tap, at: &now)
+        // A sentence ends while the key is down, so its piece would get a pass at the next
+        // read. Several reads later the dictation chose its next step after it at least
+        // once, however long the test process stalls.
+        recording.samples = CaptionAudio.tone(1.5) + CaptionAudio.silence(1)
+        let reads = recording.reads
+        try await waitUntil { recording.reads > reads + 3 }
+        #expect(passes.sampleCounts.isEmpty)
+        keyUp(tap, at: &now)
+        try await waitUntil { controller.state == .idle && !inserter.inserted.isEmpty }
+        #expect(passes.sampleCounts.isEmpty)
+        #expect(inserter.inserted == ["你好"])
+        #expect(speech.receivedSampleCounts == [16_000])
+    }
+
+    /// A press of the key that turns out to be a shortcut does not finish the dictation, so
+    /// the passes go on once it does.
+    @Test func passesGoOnWhenThePressOfTheKeyIsAShortcut() async throws {
+        let (controller, tap, start) = try await startHandsFree(.toggle)
+        var now = start
+        keyDown(tap, at: &now)
+        recording.samples = CaptionAudio.tone(1.5) + CaptionAudio.silence(1)
+        // A key while it is down, such as right Control and C.
+        _ = tap.handle(type: .keyDown, keyCode: 8, flags: HotkeyTapTests.rightControlDown, at: now)
+        try await waitUntil { passes.sampleCounts.count == 1 }
+        keyUp(tap, at: &now)
+        #expect(controller.state == .handsFree)
+        controller.handle(.cancelled)
+        #expect(controller.state == .idle)
     }
 
     /// For measurements only: the paste joins the pieces the hold transcribed with the rest

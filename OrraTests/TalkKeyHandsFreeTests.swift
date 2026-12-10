@@ -315,20 +315,26 @@ struct TalkKeyHandsFreeTests {
         var detector = TalkKeyDetector(keys: [.leftCommand])
         _ = startHandsFree(.leftCommand, &detector)
         #expect(detector.phase == .handsFree(.leftCommand))
-        // Command+Tab to another app.
+        #expect(!detector.finishingKeyIsDown)
+        // Command+Tab to another app. Until the Tab the press may finish.
         #expect(down(.leftCommand, &detector) == .passThrough)
+        #expect(detector.finishingKeyIsDown)
         #expect(keyDown(Self.tab, &detector, flags: Self.leftCommandFlags) == .passThrough)
+        #expect(!detector.finishingKeyIsDown)
         #expect(up(.leftCommand, &detector) == .passThrough)
         #expect(detector.phase == .handsFree(.leftCommand))
         // A press of its own then finishes.
         _ = down(.leftCommand, &detector)
+        #expect(detector.finishingKeyIsDown)
         #expect(up(.leftCommand, &detector).event == .released)
+        #expect(!detector.finishingKeyIsDown)
     }
 
     @Test mutating func theKeyWithAnotherModifierDoesNotFinish() {
         var detector = TalkKeyDetector(keys: [.rightControl])
         _ = startHandsFree(.rightControl, &detector)
         _ = down(.rightControl, &detector, with: .maskShift)
+        #expect(!detector.finishingKeyIsDown)
         #expect(up(.rightControl, &detector, with: .maskShift) == .passThrough)
         #expect(detector.phase == .handsFree(.rightControl))
     }
@@ -337,7 +343,9 @@ struct TalkKeyHandsFreeTests {
         var control = TalkKeyDetector(keys: [.rightControl])
         _ = startHandsFree(.rightControl, &control)
         _ = down(.rightControl, &control)
+        #expect(control.finishingKeyIsDown)
         #expect(control.cancelForClick() == nil)
+        #expect(!control.finishingKeyIsDown)
         #expect(up(.rightControl, &control).event == nil)
         #expect(control.phase == .handsFree(.rightControl))
 
@@ -345,6 +353,7 @@ struct TalkKeyHandsFreeTests {
         _ = startHandsFree(.fn, &fn)
         _ = down(.fn, &fn)
         #expect(fn.cancelForClick() == nil)
+        #expect(fn.finishingKeyIsDown)
         #expect(up(.fn, &fn).event == .released)
     }
 

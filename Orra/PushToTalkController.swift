@@ -1276,7 +1276,12 @@ final class PushToTalkController {
                 guard let self else { return false }
                 return showsLiveText && liveTextAllowed()
             },
-            mayStartPass: { [cleanup] in !cleanup.isPreparing() },
+            // No pass starts from the key down of the press that finishes a hands free
+            // dictation, since its release could not cut short the start of a pass that
+            // began in between, and the paste would wait for it.
+            mayStartPass: { [weak self, cleanup] in
+                !cleanup.isPreparing() && self?.tap?.finishingKeyIsDown != true
+            },
             piecePass: joinsLivePieces ? livePiecePass() : nil,
             publish: { [weak self] text in
                 // Never the text of an earlier hold.
