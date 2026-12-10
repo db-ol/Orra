@@ -6,7 +6,7 @@ import os
 /// file starts.
 nonisolated struct FileTranscriptionSettings: Equatable, Sendable {
     /// The language the user dictates in besides English, see DictationLanguage.
-    var language: DictationLanguage = .chinese
+    var language: DictationLanguage
     /// The vocabulary terms the speech model gets, the same up to 200 a dictation gets,
     /// see Vocabulary.forModel(_:).
     var terms: [String] = []
@@ -474,32 +474,37 @@ final class FileTranscription {
 
     /// A segment's text as a dictation's before the paste: through TranscriptGuard, into
     /// simplified characters for Chinese, without fillers and with numbers as digits when
-    /// the switches say so, and with capitals spelled one by one joined, see SpelledLetters,
-    /// which Japanese and Spanish skip, as in a dictation. Off the main actor, since the
-    /// language check may run NLLanguageRecognizer.
+    /// the switches say so, and with capitals spelled one by one joined, see SpelledLetters.
+    /// The rules that take the text are those of a dictation in the same language, see
+    /// LanguageGuard.rules(for:language:), so Japanese or Spanish text loses only its
+    /// English fillers and skips the number rule and the join. Off the main actor, since
+    /// the language check may run NLLanguageRecognizer.
     ///
     /// Unlike a dictation, a segment of nothing but fillers, such as “Um.” or “嗯。” between
-    /// two pauses, is left out while fillers are removed, see FillerRules.isOnlyFillers(_:).
-    /// The join reads one segment at a time, where a dictation's reads the whole dictation,
-    /// so the Chinese characters, the talk of spelling and the Latin words it looks for
-    /// count only within the segment.
+    /// two pauses, is left out while fillers are removed, see
+    /// FillerRules.isOnlyFillers(_:englishOnly:). Where the English filler rule runs alone,
+    /// only English fillers count, so “嗯。” stays with Japanese chosen, where Han
+    /// characters count as Japanese. The join reads one segment at a time, where a
+    /// dictation's reads the whole dictation, so the Chinese characters, the talk of
+    /// spelling and the Latin words it looks for count only within the segment.
     @concurrent
     nonisolated static func text(_ raw: String, seconds: Double, settings: FileTranscriptionSettings) async -> String {
         let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
         var text = settings.language.simplifiesCharacters ? ChineseText.simplified(guarded) : guarded
-        let takesSteps = settings.language == .chinese || LanguageGuard.takesChineseAndEnglishSteps(text, for: settings.language)
-        if settings.removesFillers, takesSteps {
-            if FillerRules.isOnlyFillers(text) {
+        let rules = LanguageGuard.rules(for: text, language: settings.language)
+        if settings.removesFillers, rules.englishFillers {
+            let englishOnly = !rules.chineseAndEnglish
+            if FillerRules.isOnlyFillers(text, englishOnly: englishOnly) {
                 return ""
             }
-            text = FillerRules.removingFillers(from: text)
+            text = FillerRules.removingFillers(from: text, englishOnly: englishOnly)
         }
-        if settings.writesDigits, takesSteps {
+        if settings.writesDigits, rules.chineseAndEnglish {
             text = NumberRules.writingNumbersAsDigits(in: text)
         }
         // Capitals spelled one by one, such as P R, have no switch of their own, as in a
-        // dictation. Japanese and Spanish skip them, as they skip the rules above.
-        if takesSteps {
+        // dictation. Japanese and Spanish skip them, as they skip the number rule.
+        if rules.chineseAndEnglish {
             text = SpelledLetters.joining(in: text)
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
