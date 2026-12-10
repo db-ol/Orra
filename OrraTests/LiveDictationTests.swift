@@ -222,6 +222,25 @@ struct LiveDictationTests {
         #expect(published.texts.isEmpty)
     }
 
+    /// The question whether a pass may start is asked again once its samples are read, so
+    /// a press of the key that finishes the dictation during the read starts no pass.
+    @Test func aPassThatMayNoLongerStartAfterTheReadStartsNone() async throws {
+        let published = Published()
+        var asked = 0
+        let live = makeLive(published, mayStartPass: {
+            asked += 1
+            return asked == 1
+        })
+        // The piece ends at the first read, so the first question is for its pass.
+        recording.samples = CaptionAudio.tone(1.5) + CaptionAudio.silence(1)
+        try await waitUntil { asked > 3 }
+        #expect(passes.sampleCounts.isEmpty)
+        live.cancel()
+        _ = await live.ended()
+        #expect(passes.sampleCounts.isEmpty)
+        #expect(published.texts.isEmpty)
+    }
+
     /// A pass that throws CancellationError while nothing cancelled it counts as failed, and
     /// its piece is not run again and again.
     @Test func aCancellationErrorWithoutACancelCountsAsAFailedPass() async throws {

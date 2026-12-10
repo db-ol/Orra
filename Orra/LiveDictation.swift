@@ -147,7 +147,8 @@ actor LiveAudio {
 /// while the passes of this hold used more than `busyShare` of the last `busyWindow`, so a
 /// slow Mac shows the text later instead of keeping the model busy. No pass starts while
 /// the cleanup model loads or reads its prompts, see `CleanupModel.isPreparing`, so the
-/// load the press started is not slowed.
+/// load the press started is not slowed, and none from the key down of the press that
+/// finishes a hands free dictation, so its release finds no pass that just started.
 ///
 /// Its passes are the dictation's own calls on the speech model. They take the model gate
 /// shared, as the pass after the release does, inside the reservation of the press, and
@@ -272,7 +273,9 @@ final class LiveDictation {
     ///   - allowed: Whether the text may still show, read before the first read of the
     ///     recording and then every `Settings.rulesInterval`. Once false, the text goes for
     ///     the rest of the hold.
-    ///   - mayStartPass: Whether a pass may start now, false while the cleanup model loads.
+    ///   - mayStartPass: Whether a pass may start now, false while the cleanup model loads
+    ///     and while the key that finishes a hands free dictation is down. Asked before a
+    ///     pass is chosen and again once its samples are read.
     ///   - piecePass: Option B, nil for the text on screen only.
     ///   - publish: Shows the text, or hides it for nil.
     init(
@@ -439,8 +442,9 @@ final class LiveDictation {
             } else {
                 let samples = await audio.samples(forSentence: piece.sentence, after: piece.range.lowerBound, leadIn: settings.leadIn)
                 // The gate lets a cancelled call in when it can enter at once, so a release
-                // during the read must start no pass here.
-                guard !Task.isCancelled, !isOver else { return }
+                // during the read must start no pass here. Nor may a pass that may no longer
+                // start, which the piece waits for.
+                guard !Task.isCancelled, !isOver, mayStartPass() else { return }
                 let seconds = Double(samples.count) / Double(RecordingLimits.sampleRate)
                 let raw = try await timed { try await transcribe(samples) }
                 counts.piecePasses += 1
@@ -484,8 +488,9 @@ final class LiveDictation {
         let number = cutCount
         let heard = latest.openSeconds
         let samples = await audio.samples(forSentence: open, after: latest.lastCut, leadIn: settings.leadIn)
-        // As for a piece, a release during the read starts no pass.
-        guard !Task.isCancelled, !isOver else { return }
+        // As for a piece, a release during the read starts no pass, nor does a pass that may
+        // no longer start.
+        guard !Task.isCancelled, !isOver, mayStartPass() else { return }
         let seconds = Double(samples.count) / Double(RecordingLimits.sampleRate)
         let started = ContinuousClock.now
         let raw: String
