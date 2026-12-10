@@ -172,41 +172,6 @@ nonisolated enum WordReplacement {
         return ranges
     }
 
-    // MARK: Latin words
-
-    /// A run of Latin letters and digits, with the marks that join a name inside it, as in
-    /// GPT-4o or Node.js.
-    struct LatinWord: Equatable, Sendable {
-        var range: Range<Int>
-        /// Lowercase letters and digits only.
-        var normalized: String
-        /// The parts between the joining marks, lowercased, for the ordinary word check.
-        var parts: [String]
-    }
-
-    static func latinWords(in text: [Character]) -> [LatinWord] {
-        var words: [LatinWord] = []
-        var index = 0
-        while index < text.count {
-            guard text[index].isASCIILetterOrDigit else {
-                index += 1
-                continue
-            }
-            let start = index
-            while index < text.count, text[index].isASCIILetterOrDigit
-                    || (isJoiner(text[index]) && index + 1 < text.count && text[index + 1].isASCIILetterOrDigit) {
-                index += 1
-            }
-            let raw = String(text[start..<index]).lowercased()
-            words.append(LatinWord(
-                range: start..<index,
-                normalized: String(raw.filter(\.isASCIILetterOrDigit)),
-                parts: raw.split(whereSeparator: { !$0.isASCIILetterOrDigit }).map(String.init)
-            ))
-        }
-        return words
-    }
-
     // MARK: Applying
 
     /// The text with the edits made, and where each one went.
@@ -224,12 +189,6 @@ nonisolated enum WordReplacement {
         }
         output += text[position...]
         return (String(output), replacements)
-    }
-
-    // MARK: Characters
-
-    private static func isJoiner(_ character: Character) -> Bool {
-        "-_.+'".contains(character)
     }
 }
 
@@ -286,22 +245,18 @@ nonisolated struct OrdinaryWords: Sendable {
         ("cking", "c"), ("cked", "c"),
     ]
 
-    /// Whether a word, with its joined parts, is ordinary: every part is.
-    func isOrdinary(_ word: WordReplacement.LatinWord) -> Bool {
-        word.parts.allSatisfy(contains)
-    }
-
-    /// Whether the text is ordinary words only: Latin words that are all ordinary, as in
-    /// there or a pie, or Chinese characters that are ordinary words, as in 生根 or 时候在,
-    /// see `ChineseWords.isOrdinary(_:)`.
+    /// Whether the text is ordinary words only: Latin text in which each run of letters and
+    /// digits is an ordinary word, as in there or a pie, so a joined name such as GPT-4o or
+    /// Node.js is checked part by part, or Chinese characters that are ordinary words, as in
+    /// 生根 or 时候在, see `ChineseWords.isOrdinary(_:)`.
     func holdsOnlyOrdinaryWords(_ text: String) -> Bool {
         let characters = Array(text)
         if !characters.isEmpty, characters.allSatisfy(\.isHan) {
             return ChineseWords.isOrdinary(text)
         }
         guard !characters.contains(where: { $0.isLetter && !$0.isASCIILetterOrDigit }) else { return false }
-        let words = WordReplacement.latinWords(in: characters)
-        return !words.isEmpty && words.allSatisfy(isOrdinary)
+        let parts = characters.split(whereSeparator: { !$0.isASCIILetterOrDigit })
+        return !parts.isEmpty && parts.allSatisfy { contains(String($0)) }
     }
 }
 
@@ -312,11 +267,32 @@ nonisolated enum ChineseWords {
     static func boundaries(in text: String) -> Set<Int> {
         let string = text as NSString
         guard string.length > 0 else { return [0] }
+        let characterOffset = characterOffsets(of: text)
+        var result: Set<Int> = [0, text.count]
+        for range in wordRanges(in: text) {
+            if let start = characterOffset[range.location] { result.insert(start) }
+            if let end = characterOffset[range.location + range.length] { result.insert(end) }
+        }
+        return result
+    }
+
+    /// The words the word breaker finds in the text, in order, as UTF-16 ranges.
+    static func wordRanges(in text: String) -> [CFRange] {
+        let length = (text as NSString).length
+        guard length > 0 else { return [] }
         let tokenizer = CFStringTokenizerCreate(
-            nil, text as CFString, CFRangeMake(0, string.length),
+            nil, text as CFString, CFRangeMake(0, length),
             kCFStringTokenizerUnitWord, Locale(identifier: "zh-Hans") as CFLocale
         )
-        // UTF-16 offsets to character offsets.
+        var ranges: [CFRange] = []
+        while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {
+            ranges.append(CFStringTokenizerGetCurrentTokenRange(tokenizer))
+        }
+        return ranges
+    }
+
+    /// UTF-16 offsets to character offsets, with an entry for the end of the text.
+    static func characterOffsets(of text: String) -> [Int: Int] {
         var characterOffset: [Int: Int] = [:]
         var utf16 = 0
         for (index, character) in text.enumerated() {
@@ -324,13 +300,7 @@ nonisolated enum ChineseWords {
             utf16 += character.utf16.count
         }
         characterOffset[utf16] = text.count
-        var result: Set<Int> = [0, text.count]
-        while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {
-            let range = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-            if let start = characterOffset[range.location] { result.insert(start) }
-            if let end = characterOffset[range.location + range.length] { result.insert(end) }
-        }
-        return result
+        return characterOffset
     }
 
     /// Whether the word breaker splits the text into words of its lexicon only: words of

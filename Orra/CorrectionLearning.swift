@@ -104,7 +104,6 @@ final class CorrectionWatcher {
 
     private let environment: Environment
     private var watches: [(id: Int, pasted: String, task: Task<Void, Never>, control: Control)] = []
-    private var finishing: [(id: Int, pasted: String, task: Task<Void, Never>, control: Control)] = []
     private var nextID = 0
     private let logger = Logger.learning
 
@@ -133,10 +132,11 @@ final class CorrectionWatcher {
             logger.notice("Learning: the paste went into Orra's own window")
             return nil
         }
-        if watches.count >= Self.maximumWatches {
-            let oldest = watches.removeFirst()
+        // A watch told to finish stays in the list until its task ends, so stop() still
+        // cancels it.
+        let running = watches.filter { !$0.control.finish }
+        if running.count >= Self.maximumWatches, let oldest = running.first {
             oldest.control.finish = true
-            finishing.append(oldest)
         }
         nextID += 1
         let id = nextID
@@ -144,10 +144,7 @@ final class CorrectionWatcher {
         let environment = environment
         let logger = logger
         let task = Task { @MainActor [weak self] in
-            defer {
-                self?.watches.removeAll { $0.id == id }
-                self?.finishing.removeAll { $0.id == id }
-            }
+            defer { self?.watches.removeAll { $0.id == id } }
             @MainActor func allowed() -> Bool {
                 environment.frontmost() == pid && environment.secureInputHolder() != pid
             }
@@ -177,6 +174,10 @@ final class CorrectionWatcher {
                 return
             }
             var latest = before
+            // The paste as the last comparison saw it, at first the paste as it landed, which
+            // has no findings. The findings depend only on the paste as it is now, so a
+            // change elsewhere in the field needs no new comparison.
+            var compared = tracker.pasteNow
             // The findings so far. A later finding over the same text of the paste replaces
             // the earlier one, so a word the user typed past, such as a half typed word, is
             // dropped. A finding stays when the paste is gone, as after sending a message.
@@ -188,7 +189,7 @@ final class CorrectionWatcher {
             let characters = Array(pasted)
             let replaced = replacements.map(\.span)
             @MainActor func translated(_ item: CorrectionFinder.Located) -> CorrectionFinder.Translation {
-                replacements.isEmpty ? .finding(item.finding) : CorrectionFinder.translate(item, pasted: characters, replacements: replacements)
+                CorrectionFinder.translate(item, pasted: characters, replacements: replacements)
             }
             @MainActor func report() {
                 let waiting = found.filter { item in
@@ -230,9 +231,13 @@ final class CorrectionWatcher {
                     latest = text
                     quiet = 0
                     tracker.update(to: text)
-                    let latest = await Self.find(pasted: pasted, edited: tracker.pasteNow, replaced: replaced)
-                    found.removeAll { earlier in latest.contains { $0.span.overlaps(earlier.span) } }
-                    found += latest
+                    let edited = tracker.pasteNow
+                    if edited != compared {
+                        compared = edited
+                        let latest = await Self.find(pasted: pasted, edited: edited, replaced: replaced)
+                        found.removeAll { earlier in latest.contains { $0.span.overlaps(earlier.span) } }
+                        found += latest
+                    }
                 } else {
                     quiet += 1
                 }
@@ -256,20 +261,18 @@ final class CorrectionWatcher {
     }
 
     func stop() {
-        for watch in watches + finishing {
+        for watch in watches {
             watch.task.cancel()
         }
         watches = []
-        finishing = []
     }
 
     /// Ends the watches of this pasted text without reporting more.
     func stop(pasted: String) {
-        for watch in watches + finishing where watch.pasted == pasted {
+        for watch in watches where watch.pasted == pasted {
             watch.task.cancel()
         }
         watches.removeAll { $0.pasted == pasted }
-        finishing.removeAll { $0.pasted == pasted }
     }
 }
 
@@ -530,10 +533,19 @@ final class CorrectionLearning {
     /// The user took a word out of the vocabulary: forgets its accepted pairs, so the next
     /// fix learns it again and shows the notice. A word the user undid stays undone.
     func removedFromVocabulary(_ word: String) {
-        let lowered = word.lowercased()
-        added.removeAll { $0.correction.corrected.lowercased() == lowered }
-        guard store.acceptedWords.contains(where: { $0.lowercased() == lowered }) else { return }
-        store.forgetAccepted(of: word)
+        removedFromVocabulary([word])
+    }
+
+    /// The user took words out of the vocabulary: forgets their accepted pairs, as for one
+    /// word, and saves the store once for all of them.
+    func removedFromVocabulary(_ words: some Sequence<String>) {
+        let removed = Set(words.map { $0.lowercased() })
+        added.removeAll { removed.contains($0.correction.corrected.lowercased()) }
+        let forgotten = store.acceptedWords.filter { removed.contains($0.lowercased()) }
+        guard !forgotten.isEmpty else { return }
+        for word in forgotten {
+            store.forgetAccepted(of: word)
+        }
         saveStore(store)
     }
 

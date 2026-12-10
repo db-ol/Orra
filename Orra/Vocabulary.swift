@@ -111,11 +111,11 @@ nonisolated enum Vocabulary {
 
     /// The copied text when it can be a vocabulary word: one line, at most
     /// `maximumLength` characters once trimmed, and not in the list yet. Nil otherwise.
-    static func candidate(fromClipboard text: String?, in terms: [String]) -> String? {
+    static func candidate(fromClipboard text: String?, in words: [VocabularyWord]) -> String? {
         guard let text else { return nil }
         let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty, term.count <= maximumLength, !term.contains(where: \.isNewline),
-              !terms.contains(where: { $0.lowercased() == term.lowercased() }) else { return nil }
+              !contains(term, in: words) else { return nil }
         return term
     }
 
@@ -346,13 +346,13 @@ final class ClipboardWord {
 
     @ObservationIgnored private let read: @Sendable () async -> String?
     @ObservationIgnored private let isDictating: () -> Bool
-    @ObservationIgnored private let vocabulary: () -> [String]
+    @ObservationIgnored private let vocabulary: () -> [VocabularyWord]
     /// The read of the latest refresh. Only it may set the word.
     @ObservationIgnored private var reading: Task<Void, Never>?
 
     init(read: @escaping @Sendable () async -> String? = { await ClipboardWord.readGeneral() },
          isDictating: @escaping () -> Bool,
-         vocabulary: @escaping () -> [String]) {
+         vocabulary: @escaping () -> [VocabularyWord]) {
         self.read = read
         self.isDictating = isDictating
         self.vocabulary = vocabulary
@@ -370,8 +370,8 @@ final class ClipboardWord {
     func refresh() -> Task<Void, Never>? {
         reading?.cancel()
         reading = nil
-        let terms = vocabulary()
-        guard !isDictating(), terms.count < Vocabulary.maximumCount else {
+        let words = vocabulary()
+        guard !isDictating(), words.count < Vocabulary.maximumCount else {
             word = nil
             return nil
         }
