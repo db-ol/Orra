@@ -226,9 +226,8 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     /// Escape, from HIToolbox Events.h.
     static let escapeKeyCode: Int64 = 0x35
 
-    private(set) var keys: Set<Hotkey>
     /// Keys whose press counts only after `leftKeyDelay`, like the left hand keys, even on
-    /// the right hand side. Only keys in `keys` count.
+    /// the right hand side. Only talk keys count.
     private(set) var delayedKeys: Set<Hotkey>
     /// How each key starts a dictation, see TriggerMode. A key missing here holds.
     private(set) var modes: [Hotkey: TriggerMode]
@@ -262,7 +261,6 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     private(set) var limitKey: Hotkey?
 
     init(keys: Set<Hotkey>, delayedKeys: Set<Hotkey> = [], modes: [Hotkey: TriggerMode] = [:], handsFreeEnabled: Bool = true) {
-        self.keys = keys
         orderedKeys = Self.ordered(keys)
         self.delayedKeys = delayedKeys
         self.modes = modes
@@ -308,8 +306,8 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     }
 
     /// The keys in a fixed order: combinations first, so a combination wins over one of its
-    /// own modifiers, then the single keys. Kept with `keys`, because the tap asks for every
-    /// event.
+    /// own modifiers, then the single keys. Computed once per change of keys, because the
+    /// tap asks for every event.
     private var orderedKeys: [Hotkey] = []
 
     private static func ordered(_ keys: Set<Hotkey>) -> [Hotkey] {
@@ -323,7 +321,6 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     /// is no longer a talk key was in progress. A press under way keeps the wait it started
     /// with.
     mutating func setKeys(_ newKeys: Set<Hotkey>, delayedKeys newDelayedKeys: Set<Hotkey> = [], modes newModes: [Hotkey: TriggerMode] = [:]) -> PushToTalkStateMachine.Event? {
-        keys = newKeys
         orderedKeys = Self.ordered(newKeys)
         delayedKeys = newDelayedKeys
         modes = newModes
@@ -366,7 +363,13 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     }
 
     private func matchesCombinationWithKey(keyCode: Int64, flags: CGEventFlags) -> Bool {
-        orderedKeys.contains { $0.hasRegularKey && $0.signal(type: .keyDown, keyCode: keyCode, flags: flags, isDown: false) == .down }
+        pressedKey(type: .keyDown, keyCode: keyCode, flags: flags, where: { $0.hasRegularKey }) != nil
+    }
+
+    /// The first key in `orderedKeys` that `include` takes and that this event presses, as
+    /// it would while the key is up.
+    private func pressedKey(type: CGEventType, keyCode: Int64, flags: CGEventFlags, where include: (Hotkey) -> Bool = { _ in true }) -> Hotkey? {
+        orderedKeys.first { include($0) && $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }
     }
 
     private mutating func decide(type: CGEventType, keyCode: Int64, flags: CGEventFlags, at now: ContinuousClock.Instant) -> Decision {
@@ -379,7 +382,7 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
             return .passThrough
         }
         if case .tapped(let tapped, let recording) = phase,
-           let other = orderedKeys.first(where: { $0 != tapped && $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }) {
+           let other = pressedKey(type: type, keyCode: keyCode, flags: flags, where: { $0 != tapped }) {
             // Another talk key ends the tap's window and starts a press of its own. Its
             // hold keeps the tap's recording. When it starts no recording at its press,
             // the tap's recording is discarded.
@@ -402,7 +405,7 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
         guard let active = phase.key else {
             // Only a press counts while no key is down. A release without a press, for
             // example of a key held since before launch, passes through.
-            if let key = orderedKeys.first(where: { $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }) {
+            if let key = pressedKey(type: type, keyCode: keyCode, flags: flags) {
                 return handleChange(of: key, isDown: true, type: type, flags: flags, at: now)
             }
             return .passThrough
@@ -423,7 +426,7 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
             switch phase {
             case .passingThrough, .cancelled:
                 guard decision.event == nil || droppedEarlyCapture,
-                      let combination = orderedKeys.first(where: { $0.combination != nil && $0 != active && $0.signal(type: type, keyCode: keyCode, flags: flags, isDown: false) == .down }) else {
+                      let combination = pressedKey(type: type, keyCode: keyCode, flags: flags, where: { $0.combination != nil && $0 != active }) else {
                     return decision
                 }
                 phase = .up
@@ -477,29 +480,19 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     }
 
     /// A mouse button went down. Ends a hold of a key that modifies clicks, see
-    /// `TalkKey.modifiesClicks`, and returns `.cancelled` then. Turns a key that waits for
+    /// `Hotkey.modifiesClicks`, and returns `.cancelled` then. Turns a key that waits for
     /// its delay into a shortcut, which drops an early capture, ends a tap's window, and
     /// keeps a press during a hands free dictation from finishing it.
     mutating func cancelForClick() -> PushToTalkStateMachine.Event? {
         switch phase {
-        case .holding(let key) where key.modifiesClicks:
-            phase = .cancelled(key)
-            return .cancelled
-        case .arming(let key):
-            phase = .passingThrough(key)
-            return isCapturingEarly ? .cancelled : nil
-        case .tapped(_, let recording):
-            phase = .up
-            return recording ? .cancelled : nil
-        case .handsFreeKeyDown(let key, true) where key.modifiesClicks:
-            phase = .handsFreeKeyDown(key, finishes: false)
-            return nil
-        case .stoppedAtLimitKeyDown(let key, true) where key.modifiesClicks:
-            phase = .stoppedAtLimitKeyDown(key, dismisses: false)
-            return nil
+        case .holding(let key), .handsFreeKeyDown(let key, _), .stoppedAtLimitKeyDown(let key, _):
+            // A click while holding a key that does not modify clicks, such as fn, is a
+            // plain click. A press that still waits takes it as other input.
+            guard key.modifiesClicks else { return nil }
         default:
-            return nil
+            break
         }
+        return otherInput(isEscape: false).event
     }
 
     /// The owner tells that no hands free dictation runs, because it ended some other way,

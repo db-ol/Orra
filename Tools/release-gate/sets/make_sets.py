@@ -37,16 +37,17 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import unicodedata
 import wave
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from gate import read_jsonl, term_found  # noqa: E402  Tools/release-gate/gate.py, the gate's own reader and term rule
+
 DEFAULT_OUT = Path(os.environ.get("ORRA_BENCH", Path.home() / "projects/orra-project/bench")) / "gate-sets"
 ONE_VARIANT = [{"suffix": ""}]
 VOICES = {"en": "Samantha", "zh": "Tingting", "mixed": "Tingting", "ja": "Kyoko", "es": "Paulina", "ko": "Yuna"}
@@ -64,19 +65,6 @@ def label(folder: Path) -> str:
     return folder.relative_to(HERE).as_posix() if HERE in folder.parents else folder.name
 
 
-def holds_term(text: str, term: str) -> bool:
-    """Whether the text holds the term as gate.py's term_found matches it: after NFKC, with
-    any white space between its characters, and a term with Latin letters with its case and
-    not inside a longer word, so trust does not hold Rust."""
-    characters = [character for character in unicodedata.normalize("NFKC", term) if not character.isspace()]
-    if not characters:
-        return False
-    pattern = r"\s*".join(re.escape(character) for character in characters)
-    if any(character.isascii() and character.isalpha() for character in characters):
-        pattern = rf"(?<![A-Za-z]){pattern}(?![A-Za-z])"
-    return re.search(pattern, unicodedata.normalize("NFKC", text)) is not None
-
-
 def check_spellings(where: str, spellings: object, reference: str) -> None:
     """A list of spellings: two or more different ones, the first in the reference."""
     if (
@@ -86,7 +74,7 @@ def check_spellings(where: str, spellings: object, reference: str) -> None:
         or len(set(spellings)) != len(spellings)
     ):
         raise SetError(f"{where}: a list of spellings needs two or more different spellings, not {spellings!r}")
-    if not holds_term(reference, spellings[0]):
+    if not term_found(spellings[0], reference):
         raise SetError(f"{where}: {spellings[0]!r}, the first spelling of its list, is not in the reference")
 
 
@@ -105,7 +93,7 @@ def parts(row: dict, where: str) -> list[tuple[str, str]]:
 def load_set(folder: Path) -> tuple[list[dict], list[dict], dict]:
     """The sentences, the variants and the settings of a set, checked."""
     name = label(folder)
-    sentences = [json.loads(line) for line in (folder / "sentences.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    sentences = read_jsonl(folder / "sentences.jsonl")
     settings_file = folder / "set.json"
     settings = json.loads(settings_file.read_text(encoding="utf-8")) if settings_file.exists() else {}
     variants = settings.get("variants", ONE_VARIANT)
@@ -123,12 +111,12 @@ def load_set(folder: Path) -> tuple[list[dict], list[dict], dict]:
         parts(row, where)
         for term in row["expect_terms"]:
             if isinstance(term, str):
-                if not holds_term(row["reference"], term):
+                if not term_found(term, row["reference"]):
                     raise SetError(f"{where}: expected term {term!r} is not in the reference")
             else:
                 check_spellings(where, term, row["reference"])
         for term in row["forbid_terms"]:
-            if not isinstance(term, str) or holds_term(row["reference"], term):
+            if not isinstance(term, str) or term_found(term, row["reference"]):
                 raise SetError(f"{where}: forbidden term {term!r} is in the reference or not a text")
         for spellings in row.get("accepted", []):
             check_spellings(where, spellings, row["reference"])

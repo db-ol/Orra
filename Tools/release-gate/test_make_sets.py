@@ -22,10 +22,6 @@ import make_sets  # noqa: E402
 GATE_SETS = ["gate-core", "homophone-distractors", "latency-say", "zh-numbers-negation"]
 
 
-def lines(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
 class RepositorySetTests(unittest.TestCase):
     def test_every_set_passes_its_checks(self):
         names = make_sets.set_names([])
@@ -53,7 +49,7 @@ class RepositorySetTests(unittest.TestCase):
                 self.assertTrue((make_sets.HERE / name / "README.md").exists())
 
     def test_the_mirror_sets_hold_the_situations_of_the_template(self):
-        template = lines(make_sets.HERE / "pairs/mirror-template.jsonl")
+        template = gate.read_jsonl(make_sets.HERE / "pairs/mirror-template.jsonl")
         kinds = [row["kind"] for row in template]
         self.assertEqual([kinds.count(kind) for kind in ("terms", "names", "numbers", "replies", "corrections")], [20, 10, 10, 10, 10])
         for pair in make_sets.PAIRS:
@@ -64,10 +60,10 @@ class RepositorySetTests(unittest.TestCase):
 
     def test_pair_sets_hold_the_english_lines_unchanged(self):
         for source, kind in (("gate-core", "core"), ("latency-say", "latency")):
-            english = {row["id"]: row for row in lines(make_sets.HERE / source / "sentences.jsonl") if row["language"] == "en"}
+            english = {row["id"]: row for row in gate.read_jsonl(make_sets.HERE / source / "sentences.jsonl") if row["language"] == "en"}
             for pair in ("ja", "es", "ko"):
                 with self.subTest(set=f"{pair}-{kind}"):
-                    copied = [row for row in lines(make_sets.HERE / f"pairs/{pair}-{kind}/sentences.jsonl") if row["language"] == "en"]
+                    copied = [row for row in gate.read_jsonl(make_sets.HERE / f"pairs/{pair}-{kind}/sentences.jsonl") if row["language"] == "en"]
                     self.assertEqual(copied, list(english.values()))
 
 
@@ -91,19 +87,20 @@ class CheckTests(unittest.TestCase):
         return str(raised.exception)
 
     def test_terms_match_as_the_gate_matches_them(self):
+        # The checks take the gate's own term rule.
         cases = [
-            ("자세한 내용은 Slack으로 공유할게요.", "Slack"),
-            ("We wrote it in trust.", "Rust"),
-            ("We wrote it in Rust.", "Rust"),
-            ("Released GPT5 today.", "GPT 5"),
-            ("Move the cursor here.", "Cursor"),
-            ("오후 3시 반에 봐요.", "3시반"),
-            ("这个文件有3.5GB。", "3.5GB"),
-            ("Ｓｌａｃｋで共有します。", "Slack"),
+            ("자세한 내용은 Slack으로 공유할게요.", "Slack", True),
+            ("We wrote it in trust.", "Rust", False),
+            ("We wrote it in Rust.", "Rust", True),
+            ("Released GPT5 today.", "GPT 5", True),
+            ("Move the cursor here.", "Cursor", False),
+            ("오후 3시 반에 봐요.", "3시반", True),
+            ("这个文件有3.5GB。", "3.5GB", True),
+            ("Ｓｌａｃｋで共有します。", "Slack", True),
         ]
-        for text, term in cases:
+        for text, term, found in cases:
             with self.subTest(term=term, text=text):
-                self.assertEqual(make_sets.holds_term(text, term), gate.term_found(term, text))
+                self.assertEqual(gate.term_found(term, text), found)
 
     def test_a_list_of_spellings_starts_with_the_reference_form(self):
         message = self.failure([{"id": "a", "say": "슬랙", "reference": "슬랙으로 보낼게요.", "expect_terms": [["Slack", "슬랙"]]}])
