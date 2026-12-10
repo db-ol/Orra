@@ -184,13 +184,6 @@ nonisolated enum TalkKey: String, CaseIterable, Identifiable, Sendable {
         self == .fn
     }
 
-    /// Whether holding the key changes what a click does, such as Control click opening a
-    /// context menu. A click during a hold of such a key ends the hold. Clicking into a
-    /// field while holding fn is a plain click, so an fn hold goes on.
-    var modifiesClicks: Bool {
-        sharedFlag != nil
-    }
-
     /// Flags that mean another modifier is down. A press of this key with one of them
     /// held belongs to a shortcut, not to a dictation. Caps Lock is a lock, not a held
     /// key, so it does not count.
@@ -228,13 +221,6 @@ nonisolated enum TalkKey: String, CaseIterable, Identifiable, Sendable {
     func twinIsDown(atReleaseWith flags: CGEventFlags) -> Bool {
         guard let sharedFlag, let twinFlag else { return false }
         return flags.isDisjoint(with: downFlag.union(twinFlag)) && flags.contains(sharedFlag)
-    }
-
-    /// The translation key Orra uses until the user picks one: right Option, next to the
-    /// default talk key, or right Command when the talk key is right Option. Either key is
-    /// a right hand modifier, so the left hand keeps its shortcuts.
-    static func defaultTranslationKey(talkKey: TalkKey) -> TalkKey {
-        talkKey == .rightOption ? .rightCommand : .rightOption
     }
 }
 
@@ -294,15 +280,14 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
         /// Caps Lock is a lock, not a key that is held, and switches input methods too.
         case capsLock
         /// Keys together that cannot be a combination, such as fn with an arrow key, or
-        /// right and left Control. The symbols of the modifiers held, such as "fn", and the
-        /// key code of the other key when it is not a modifier, so the note can show
-        /// "fn Up Arrow".
-        case combination(modifiers: String, keyCode: Int64?)
+        /// right and left Control. The modifiers held, such as fn, and the key code of the
+        /// other key when it is not a modifier, so the note can show "fn Up Arrow".
+        case combination(modifiers: ModifierSet, keyCode: Int64?)
         /// A key that types or acts on its own, such as a letter, Return or an arrow key.
         case key(keyCode: Int64)
         /// A shortcut of macOS or of nearly every app, such as ⌘ C, see
-        /// `KeyCombination.isSystemShortcut`. The symbols of the modifiers and the key code.
-        case shortcut(modifiers: String, keyCode: Int64)
+        /// `KeyCombination.isSystemShortcut`. The modifiers and the key code.
+        case shortcut(modifiers: ModifierSet, keyCode: Int64)
         /// The Live Captions shortcut, which never swaps with a key. The controller refuses
         /// it, since the recorder does not know the shortcut.
         case liveCaptionsShortcut(KeyCombination)
@@ -320,11 +305,16 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
     /// True once a regular key was turned down during this press, so its modifiers are no
     /// combination when they come up.
     private var spoiled = false
+    /// Whether two or more modifiers are down together with no key turned down since, so
+    /// their first release chooses them as a combination.
+    private var isCombinationPending: Bool {
+        peak.count >= 2 && !spoiled
+    }
 
     /// Whether a key or a combination that can be chosen is down, so a note about an
     /// earlier press no longer applies.
     var isPending: Bool {
-        candidate != nil || (peak.count >= 2 && !spoiled)
+        candidate != nil || isCombinationPending
     }
 
     /// What one key down or flags changed event means, or nil for one that decides nothing
@@ -346,7 +336,7 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
                 }
             }
             // The first release of a combination of modifiers chooses it.
-            if !previous.isSubset(of: now), peak.count >= 2, !spoiled {
+            if !previous.isSubset(of: now), isCombinationPending {
                 let combination = KeyCombination(modifiers: peak)
                 candidate = nil
                 spoiled = true
@@ -357,7 +347,7 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
                     peak.formUnion(now)
                     // A second modifier, or one pressed while another is held.
                     guard candidate == nil, flags.isDisjoint(with: key.otherModifiers) else {
-                        if peak.count >= 2, !spoiled {
+                        if isCombinationPending {
                             // A combination, chosen at its first release.
                             candidate = nil
                             return nil
@@ -377,7 +367,7 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
             if Self.shiftKeyCodes.contains(keyCode) {
                 guard flags.contains(.maskShift) else { return nil }
                 peak.formUnion(now)
-                if peak.count >= 2, !spoiled {
+                if isCombinationPending {
                     candidate = nil
                     return nil
                 }
@@ -400,14 +390,14 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
             if candidate != .fn, combination.isSystemShortcut {
                 candidate = nil
                 spoiled = true
-                return .rejected(.shortcut(modifiers: symbols(flags: flags, fnPressed: false), keyCode: keyCode))
+                return .rejected(.shortcut(modifiers: modifiers, keyCode: keyCode))
             }
             if candidate != .fn, combination.isValid {
                 candidate = nil
                 spoiled = true
                 return .chosen(.combination(combination))
             }
-            let combined = candidate != nil || !flags.isDisjoint(with: [.maskControl, .maskAlternate, .maskCommand])
+            let combined = candidate != nil || !modifiers.isDisjoint(with: .commandLike)
             let rejection: Rejection = combined ? self.combination(flags: flags, fnPressed: false, keyCode: keyCode) : .key(keyCode: keyCode)
             candidate = nil
             spoiled = true
@@ -417,20 +407,15 @@ nonisolated struct KeyRecorder: Equatable, Sendable {
         }
     }
 
-    /// The combination the user pressed, with the modifiers in the order Mac menus show
-    /// them. fn counts only when it was pressed for the recording, because arrow and
-    /// function keys carry the Fn flag on their own. Call it before clearing `candidate`.
+    /// The combination the user pressed. fn counts only when it was pressed for the
+    /// recording, because arrow and function keys carry the Fn flag on their own. Call it
+    /// before clearing `candidate`.
     private func combination(flags: CGEventFlags, fnPressed: Bool, keyCode: Int64?) -> Rejection {
-        .combination(modifiers: symbols(flags: flags, fnPressed: fnPressed), keyCode: keyCode)
-    }
-
-    /// The symbols of the modifiers held, such as "⇧ ⌘", in the order Mac menus show them.
-    private func symbols(flags: CGEventFlags, fnPressed: Bool) -> String {
         var modifiers = ModifierSet(flags: flags, includingFn: false)
         if fnPressed || candidate == .fn {
             modifiers.insert(.fn)
         }
-        return modifiers.symbols.joined(separator: " ")
+        return .combination(modifiers: modifiers, keyCode: keyCode)
     }
 }
 
@@ -508,8 +493,8 @@ extension KeyRecorder.Rejection {
 extension KeyRecorder.Rejection {
     /// The keys of a combination as the note shows them, such as "⌘ C" or "⌥ ⌘", or nil
     /// when fewer than two keys are known, for example right and left Option together.
-    @MainActor static func keys(modifiers: String, keyCode: Int64?, locale: Locale = .interface) -> String? {
-        var parts = modifiers.isEmpty ? [] : modifiers.split(separator: " ").map(String.init)
+    @MainActor static func keys(modifiers: ModifierSet, keyCode: Int64?, locale: Locale = .interface) -> String? {
+        var parts = modifiers.symbols
         if let keyCode {
             guard let name = KeyName.name(forKeyCode: keyCode, locale: locale) else { return nil }
             parts.append(name)
@@ -681,7 +666,7 @@ nonisolated enum SecondTalkKeyPreference {
 
 /// Keeps the user's translation key in UserDefaults. Until the user picks one, or picks
 /// the talk key's key for it and the keys swap, nothing is saved and the key follows the
-/// talk key, see `TalkKey.defaultTranslationKey(talkKey:)`.
+/// talk key, see `Hotkey.defaultTranslationKey(talkKey:)`.
 nonisolated enum TranslationKeyPreference {
     static let defaultsKey = "translationKey"
 
