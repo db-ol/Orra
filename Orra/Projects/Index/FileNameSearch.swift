@@ -51,20 +51,17 @@ nonisolated struct FileNameSearch: Sendable {
             var parameters: [ProjectsDatabase.Value] = [.text(query)]
             var sql = "SELECT \(table).rowid FROM \(table) JOIN index_files f ON f.id = \(table).rowid WHERE \(table) MATCH ?1"
             if let projects {
-                parameters.append(.text(Self.json(projects.map { "\"\($0.uuidString)\"" })))
+                parameters.append(.text(try MailStore.json(projects.map { $0.uuidString })))
                 sql += " AND f.project IN (SELECT value FROM json_each(?2))"
             }
             sql += " ORDER BY bm25(\(table), \(Self.nameWeight), \(Self.folderWeight)) LIMIT \(ChunkSearch.listLength)"
             lists.append((table, try await database.run(sql, parameters).compactMap { $0.first?.integer }))
         }
-        var scores: [Int64: Double] = [:]
+        let scores = ChunkSearch.fused(lists.map { $0.files })
         var wordRanks: [Int64: Int] = [:]
-        for list in lists {
+        for list in lists where list.table == "index_file_names" {
             for (rank, file) in list.files.enumerated() {
-                scores[file, default: 0] += 1 / (ChunkSearch.fusionOffset + Double(rank))
-                if list.table == "index_file_names" {
-                    wordRanks[file] = rank
-                }
+                wordRanks[file] = rank
             }
         }
         let ranked = scores.sorted { first, second in
@@ -76,7 +73,7 @@ nonisolated struct FileNameSearch: Sendable {
         let rows = try await database.run(
             "SELECT f.id, f.project, f.path, f.size, f.modified, f.skip, n.name FROM index_files f LEFT JOIN index_file_names n ON n.rowid = f.id"
                 + " WHERE f.id IN (SELECT value FROM json_each(?))",
-            [.text(Self.json(ranked.map { String($0.key) }))])
+            [.text(try MailStore.json(ranked.map { $0.key }))])
         var hits: [Int64: (hit: Hit, name: String?)] = [:]
         for row in rows where row.count == 7 {
             guard let file = row[0].integer, let project = row[1].text.flatMap(UUID.init(uuidString:)), let path = row[2].text,
@@ -109,10 +106,5 @@ nonisolated struct FileNameSearch: Sendable {
         if entry == words { return true }
         guard entry.hasPrefix(words + " ") else { return false }
         return entry.dropFirst(words.count + 1) == ChunkSearch.indexedWords(file.pathExtension)
-    }
-
-    /// A JSON array of values written as JSON already, for json_each.
-    private static func json(_ values: [String]) -> String {
-        "[" + values.joined(separator: ",") + "]"
     }
 }
