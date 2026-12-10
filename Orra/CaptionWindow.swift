@@ -106,6 +106,7 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
     /// gets the final sentences there are when the user clicks Save.
     func saveCaptions() {
         if let saving {
+            NSApplication.shared.activate()
             saving.panel.makeKeyAndOrderFront(nil)
             return
         }
@@ -284,7 +285,8 @@ final class CaptionFill {
     func end(_ window: NSWindow) {
         guard let frame = frameBefore else { return }
         frameBefore = nil
-        window.setFrame(frame, display: true)
+        let current = (window.screen ?? NSScreen.main)?.visibleFrame
+        window.setFrame(Self.frameToRestore(frame, visibleFrames: NSScreen.screens.map(\.visibleFrame), current: current), display: true)
         window.setFrameAutosaveName(frameName)
         isOn = false
     }
@@ -292,6 +294,17 @@ final class CaptionFill {
     /// The room at each side of the sentences beyond the window's own margin: 5% of the
     /// width while the window fills the screen, so a line is not too long to follow to the
     /// next, and none otherwise.
+    /// The frame to go back to: the one from before, unless no screen shows any of it
+    /// anymore, as after its display was disconnected while the window filled another.
+    /// Then that size, within `current`, centered on it, so the window is never put back
+    /// out of sight and kept there under the frame name.
+    nonisolated static func frameToRestore(_ frame: NSRect, visibleFrames: [NSRect], current: NSRect?) -> NSRect {
+        guard let current, !visibleFrames.contains(where: { $0.intersects(frame) }) else { return frame }
+        let width = min(frame.width, current.width)
+        let height = min(frame.height, current.height)
+        return NSRect(x: current.midX - width / 2, y: current.midY - height / 2, width: width, height: height)
+    }
+
     nonisolated static func extraMargin(width: Double, filling: Bool) -> Double {
         filling ? (width * 0.05).rounded() : 0
     }

@@ -309,6 +309,19 @@ struct CaptionLookTests {
         #expect(panel.frameAutosaveName == name)
     }
 
+    /// Going back keeps the frame from before while a screen shows it, and otherwise puts
+    /// that size in the middle of the screen the window is on, never larger than it.
+    @Test func fillScreenGoesBackOnScreenAfterADisplayIsGone() {
+        let laptop = NSRect(x: 0, y: 40, width: 1512, height: 900)
+        let before = NSRect(x: 2000, y: 300, width: 520, height: 260)
+        let external = NSRect(x: 1512, y: 0, width: 2560, height: 1400)
+        #expect(CaptionFill.frameToRestore(before, visibleFrames: [laptop, external], current: external) == before)
+        #expect(CaptionFill.frameToRestore(before, visibleFrames: [laptop], current: laptop) == NSRect(x: 496, y: 360, width: 520, height: 260))
+        let wide = NSRect(x: 2000, y: 300, width: 2000, height: 1200)
+        #expect(CaptionFill.frameToRestore(wide, visibleFrames: [laptop], current: laptop) == laptop)
+        #expect(CaptionFill.frameToRestore(before, visibleFrames: [], current: nil) == before)
+    }
+
     @Test func fillScreenWidensTheSides() {
         #expect(CaptionFill.extraMargin(width: 1500, filling: true) == 75)
         #expect(CaptionFill.extraMargin(width: 1500, filling: false) == 0)
