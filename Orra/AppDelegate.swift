@@ -112,6 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         stopped: { [cleanup] in cleanup.captionsStopped() },
         displayMode: CaptionDisplayMode.load(),
         saveDisplayMode: { $0.save() },
+        look: CaptionLook.load(),
+        saveLook: { $0.save() },
         // Dictation goes first: microphone captions leave out what a dictation, a voice
         // sample or Orra's voice gives the microphone.
         pausesMicrophone: { [pushToTalk, speech] in
@@ -583,6 +585,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         captions.showWindow = { [captionWindow] in captionWindow.show() }
         captions.closeWindow = { [captionWindow] in captionWindow.close() }
+        captions.saveCaptions = { [captionWindow] in captionWindow.saveCaptions() }
         pushToTalk.onLiveCaptionsShortcut = { [weak self] in self?.toggleCaptionsFromShortcut() }
         followMicrophoneChoice()
         followSleepAndWake()

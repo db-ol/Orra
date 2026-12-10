@@ -4,9 +4,10 @@ import Observation
 import os
 
 /// The caption sentences of the meeting, the newest last, and the last meeting's. In
-/// memory only, until Orra quits, so they can still be copied after captions stop. At
+/// memory until Orra quits, so they can still be copied or saved after captions stop. At
 /// most `limit` sentences, so a long meeting does not grow without end, of which the
-/// window draws the last `shownLimit`.
+/// window draws the last `shownLimit`. Each sentence keeps the time it first came in, for
+/// Show Times and a saved file.
 @Observable
 final class CaptionStore {
     /// About 40 hours of a busy call, a few MB with translations.
@@ -33,9 +34,12 @@ final class CaptionStore {
     /// replace the previous meeting.
     private var reportedFinal = false
     let limit: Int
+    /// The time a new sentence comes in. Tests pass a fixed clock.
+    @ObservationIgnored private let now: () -> Date
 
-    init(limit: Int = CaptionStore.limit) {
+    init(limit: Int = CaptionStore.limit, now: @escaping () -> Date = Date.init) {
         self.limit = limit
+        self.now = now
     }
 
     /// The sentences the window draws, the latest `shownLimit`. An array of its own, so
@@ -50,11 +54,15 @@ final class CaptionStore {
         CaptionTranscript(sentences)
     }
 
-    /// A new sentence goes at the end, a known one is replaced where it is.
+    /// A new sentence goes at the end with the time it came in, a known one is replaced
+    /// where it is and keeps the time it first came in.
     func apply(_ sentence: CaptionSentence) {
+        var sentence = sentence
         if let index = sentences.lastIndex(where: { $0.id == sentence.id }) {
+            sentence.heardAt = sentences[index].heardAt ?? sentence.heardAt ?? now()
             sentences[index] = sentence
         } else {
+            sentence.heardAt = sentence.heardAt ?? now()
             sentences.append(sentence)
             if sentences.count > limit {
                 sentences.removeFirst(sentences.count - limit)
@@ -448,6 +456,8 @@ final class MeetingCaptions {
     /// True after a sentence was dropped since the speech model was not loaded.
     private(set) var speechModelMissing = false
     private(set) var displayMode: CaptionDisplayMode
+    /// The text size, the style and the times of the window, see CaptionLook.
+    private(set) var look: CaptionLook
     let store: CaptionStore
     /// The window's scroll state, reset each time captions start.
     var follow = CaptionFollow()
@@ -455,6 +465,9 @@ final class MeetingCaptions {
     /// Shows and closes the caption window. AppDelegate sets them.
     @ObservationIgnored var showWindow: () -> Void = {}
     @ObservationIgnored var closeWindow: () -> Void = {}
+    /// Shows the save panel for the final sentences of the meeting, Save Captions… in the
+    /// window and in the menu. AppDelegate sets it to CaptionWindow's.
+    @ObservationIgnored var saveCaptions: () -> Void = {}
 
     /// What one start of the capture keeps. Reset at each start: when captions turn on,
     /// when the user chooses what they listen to, and when the microphone starts again.
@@ -521,6 +534,7 @@ final class MeetingCaptions {
     @ObservationIgnored private let started: () -> Void
     @ObservationIgnored private let stopped: () -> Void
     @ObservationIgnored private let saveDisplayMode: (CaptionDisplayMode) -> Void
+    @ObservationIgnored private let saveLook: (CaptionLook) -> Void
     @ObservationIgnored private let copyText: (String) -> Void
     @ObservationIgnored private let pausesMicrophone: () -> MicrophonePause
     @ObservationIgnored private let askForMicrophoneAccess: () -> Void
@@ -623,6 +637,8 @@ final class MeetingCaptions {
         stopped: @escaping () -> Void = {},
         displayMode: CaptionDisplayMode = .translationOnly,
         saveDisplayMode: @escaping (CaptionDisplayMode) -> Void = { _ in },
+        look: CaptionLook = CaptionLook(),
+        saveLook: @escaping (CaptionLook) -> Void = { _ in },
         store: CaptionStore = CaptionStore(),
         copyText: @escaping (String) -> Void = { ConcealedClipboard.copy($0, to: .general) },
         pausesMicrophone: @escaping () -> MicrophonePause = { .notPaused },
@@ -647,6 +663,8 @@ final class MeetingCaptions {
         self.stopped = stopped
         self.displayMode = displayMode
         self.saveDisplayMode = saveDisplayMode
+        self.look = look
+        self.saveLook = saveLook
         self.store = store
         self.copyText = copyText
         self.pausesMicrophone = pausesMicrophone
@@ -762,6 +780,32 @@ final class MeetingCaptions {
         if capture == .listening {
             wantModelIfTranslating()
         }
+    }
+
+    func setTextSize(_ size: CaptionTextSize) {
+        var changed = look
+        changed.textSize = size
+        setLook(changed)
+    }
+
+    func setStyle(_ style: CaptionStyle) {
+        var changed = look
+        changed.style = style
+        setLook(changed)
+    }
+
+    func setShowsTimes(_ shows: Bool) {
+        var changed = look
+        changed.showsTimes = shows
+        setLook(changed)
+    }
+
+    /// Saves the new look, so the window and Settings show it at once, and logs it.
+    private func setLook(_ changed: CaptionLook) {
+        guard changed != look else { return }
+        look = changed
+        saveLook(changed)
+        Logger.captions.notice("Meeting captions now look \(changed.logDescription, privacy: .public)")
     }
 
     /// Copies a transcript, such as `store.transcript` or `store.previous`, the way the

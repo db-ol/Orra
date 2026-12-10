@@ -1,19 +1,32 @@
 import AppKit
+import os
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The floating caption window: always on top, on every Space and over full screen apps,
 /// translucent, and moved by dragging anywhere on it. Closing it turns captions off.
 /// macOS remembers where it was and its size. It tells the captions whether it can be
 /// seen, so they keep the display on only then, see MeetingCaptions.keepsDisplayOn.
+///
+/// Fill Screen makes it cover the screen it is on, with the menu bar and the Dock still
+/// there, until the user clicks it again, presses Esc or captions turn off. It is not the
+/// full screen of macOS, which would take the window to a Space of its own, away from the
+/// call. Save Captions… writes the final sentences to the file the user picks, the only
+/// file captions write, see CaptionRecord.
 final class CaptionWindow: NSObject, NSWindowDelegate {
     static let defaultSize = CGSize(width: 520, height: 260)
     static let minimumSize = CGSize(width: 300, height: 140)
+    static let frameName = "MeetingCaptions"
 
     private let captions: MeetingCaptions
     private let pushToTalk: PushToTalkController
     private let cleanup: TextCleanup
     private let turns: EngineTurns
     private var panel: NSPanel?
+    /// Fill Screen, and whether the window fills its screen, for the window's buttons.
+    let fill: CaptionFill
+    /// The save panel while it is open.
+    private var saving: CaptionSavePanel?
     /// True from the note that the displays went to sleep until the note that they woke,
     /// or until the window shows or can be seen again.
     private var displaysAsleep = false
@@ -25,7 +38,11 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
         self.pushToTalk = pushToTalk
         self.cleanup = cleanup
         self.turns = turns
+        fill = CaptionFill(frameName: Self.frameName)
         super.init()
+        fill.toggle = { [weak self] in
+            self?.toggleFill()
+        }
         let workspace = NSWorkspace.shared.notificationCenter
         let app = NotificationCenter.default
         observers = [
@@ -63,8 +80,69 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
     }
 
     func close() {
+        if let panel {
+            fill.end(panel)
+        }
         panel?.orderOut(nil)
         noteVisibility()
+    }
+
+    // MARK: Fill Screen
+
+    /// Fill Screen and Exit Fill Screen, into the screen the window is on.
+    private func toggleFill() {
+        guard let panel else { return }
+        if fill.isOn {
+            fill.end(panel)
+        } else if let visible = (panel.screen ?? NSScreen.main)?.visibleFrame {
+            fill.fill(panel, into: visible)
+        }
+    }
+
+    // MARK: Save Captions
+
+    /// Save Captions…: brings Orra forward, since the caption window never takes the
+    /// focus, and shows the save panel on its own, not on the caption window. The file
+    /// gets the final sentences there are when the user clicks Save.
+    func saveCaptions() {
+        if let saving {
+            saving.panel.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard !captions.store.transcript.isEmpty else { return }
+        let start = captions.store.sentences.first(where: { !$0.isInterim })?.heardAt ?? .now
+        let save = CaptionSavePanel(format: CaptionRecord.loadFormat(), start: start)
+        saving = save
+        NSApplication.shared.activate()
+        save.panel.begin { [weak self] response in
+            guard let self else { return }
+            self.saving = nil
+            guard response == .OK, let url = save.panel.url else { return }
+            CaptionRecord.saveFormat(save.format)
+            let store = self.captions.store
+            self.write(store.transcript, droppedBeyond: store.droppedOldest ? store.limit : nil, as: save.format, to: url)
+        }
+    }
+
+    /// Builds the contents and writes them away from the main actor, since a long meeting
+    /// takes a moment to lay out. Logs the count, the format and whether translations went
+    /// in, never the text or the file's name.
+    private func write(_ transcript: CaptionTranscript, droppedBeyond limit: Int?, as kind: FileTranscript.Kind, to url: URL) {
+        let count = transcript.sentences.count
+        let translated = transcript.sentences.contains { $0.translatedText != nil }
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try CaptionRecord.write(transcript, droppedBeyond: limit, as: kind, to: url)
+                }.value
+                Logger.captions.notice("Captions saved, \(count, privacy: .public) sentences as \(kind.pathExtension, privacy: .public), \(translated ? "with" : "without", privacy: .public) translations")
+                AccessibilityNotification.Announcement(String(localized: "Saved")).post()
+            } catch {
+                Logger.captions.error("Saving the captions failed: \((error as NSError).domain, privacy: .public) \((error as NSError).code, privacy: .public)")
+                NSApplication.shared.activate()
+                NSAlert(error: error).runModal()
+            }
+        }
     }
 
     /// Whether the window can be seen: ordered in and not hidden with Orra, not minimized,
@@ -113,7 +191,7 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
         background.material = .hudWindow
         background.blendingMode = .behindWindow
         background.state = .active
-        let content = NSHostingView(rootView: CaptionView(captions: captions, pushToTalk: pushToTalk, cleanup: cleanup, turns: turns))
+        let content = NSHostingView(rootView: CaptionView(captions: captions, pushToTalk: pushToTalk, cleanup: cleanup, turns: turns, fill: fill))
         content.translatesAutoresizingMaskIntoConstraints = false
         // Only the minimum size. With the default, the scroll view's growing content sets
         // the window's height, and the user could not make it shorter.
@@ -133,8 +211,6 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
         return panel
     }
 
-    private static let frameName = "MeetingCaptions"
-
     /// The first time: bottom center of the main screen, above where the recording
     /// indicator shows.
     private func place(_ panel: NSPanel) {
@@ -143,6 +219,9 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        if let panel {
+            fill.end(panel)
+        }
         captions.setOn(false)
     }
 
@@ -173,15 +252,118 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
     }
 }
 
+/// Fill Screen: whether the caption window fills its screen, the action of its buttons,
+/// which CaptionWindow sets, and the frames. The frame is not kept under the frame name
+/// while the window fills the screen, so it opens at its own size the next time. Nothing
+/// of it is saved.
+@Observable
+final class CaptionFill {
+    private(set) var isOn = false
+    @ObservationIgnored var toggle: () -> Void = {}
+    /// The name macOS keeps the window's frame under.
+    @ObservationIgnored private let frameName: String
+    /// The window's frame before it filled the screen, nil while it does not.
+    @ObservationIgnored private var frameBefore: NSRect?
+
+    init(frameName: String) {
+        self.frameName = frameName
+    }
+
+    /// Makes the window cover `visibleFrame`, the part of its screen without the menu bar
+    /// and the Dock.
+    func fill(_ window: NSWindow, into visibleFrame: NSRect) {
+        guard frameBefore == nil else { return }
+        frameBefore = window.frame
+        window.setFrameAutosaveName("")
+        window.setFrame(visibleFrame, display: true)
+        isOn = true
+    }
+
+    /// Puts the window back where it was before it filled the screen, and keeps its frame
+    /// under the frame name again. Nothing happens while it does not fill the screen.
+    func end(_ window: NSWindow) {
+        guard let frame = frameBefore else { return }
+        frameBefore = nil
+        window.setFrame(frame, display: true)
+        window.setFrameAutosaveName(frameName)
+        isOn = false
+    }
+
+    /// The room at each side of the sentences beyond the window's own margin: 5% of the
+    /// width while the window fills the screen, so a line is not too long to follow to the
+    /// next, and none otherwise.
+    nonisolated static func extraMargin(width: Double, filling: Bool) -> Double {
+        filling ? (width * 0.05).rounded() : 0
+    }
+}
+
+/// The save panel of Save Captions…, with a Format menu under it for plain text or
+/// subtitles, which changes the file's type and the extension of its name, and a line that
+/// asks the user to get the consent of the others. It starts in the folder macOS remembers.
+/// Internal so tests can check it without showing it.
+final class CaptionSavePanel: NSObject {
+    let panel = NSSavePanel()
+    private(set) var format: FileTranscript.Kind
+    private let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private static let formats: [FileTranscript.Kind] = [.text, .subtitles]
+
+    init(format: FileTranscript.Kind, start: Date, timeZone: TimeZone = .current) {
+        self.format = format
+        super.init()
+        panel.nameFieldStringValue = CaptionRecord.suggestedName(start: start, as: format, timeZone: timeZone)
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.message = String(localized: "The file keeps what was said, including other people's words. Ask them before you keep a record.")
+        for kind in Self.formats {
+            let ext = "." + kind.pathExtension
+            popup.addItem(withTitle: kind == .text ? String(localized: "Plain Text (\(ext))") : String(localized: "Subtitles (\(ext))"))
+        }
+        popup.target = self
+        popup.action = #selector(formatChosen(_:))
+        let label = NSTextField(labelWithString: String(localized: "Format:"))
+        let row = NSStackView(views: [label, popup])
+        row.orientation = .horizontal
+        row.spacing = 8
+        row.edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        panel.accessoryView = row
+        choose(format)
+    }
+
+    @objc private func formatChosen(_ sender: NSPopUpButton) {
+        let index = sender.indexOfSelectedItem
+        guard Self.formats.indices.contains(index) else { return }
+        choose(Self.formats[index])
+    }
+
+    /// Chooses a format, as the Format menu does: the file's type, and the extension of
+    /// the name typed so far.
+    func choose(_ kind: FileTranscript.Kind) {
+        format = kind
+        popup.selectItem(at: Self.formats.firstIndex(of: kind) ?? 0)
+        // A subtitle file is text that macOS has no type of its own for.
+        panel.allowedContentTypes = [UTType(filenameExtension: kind.pathExtension, conformingTo: .plainText) ?? .plainText]
+        let name = panel.nameFieldStringValue as NSString
+        let stem = Self.formats.map(\.pathExtension).contains(name.pathExtension.lowercased()) ? name.deletingPathExtension : name as String
+        panel.nameFieldStringValue = stem + "." + kind.pathExtension
+    }
+
+    /// The titles of the Format menu, for tests.
+    var formatTitles: [String] {
+        popup.itemTitles
+    }
+}
+
 /// The captions, newest at the bottom, with what is in the way above them, and what
-/// captions listen to, the display mode, the caption target and Copy at the top. While
-/// captions listen to the microphone, a line under the top row says so.
+/// captions listen to, the display mode, the caption target, Copy, the text size and look
+/// and Fill Screen at the top. While captions listen to the microphone, a line under the
+/// top row says so. High contrast draws it all on black, with controls for a dark window.
 struct CaptionView: View {
     @Bindable var captions: MeetingCaptions
     let pushToTalk: PushToTalkController
     @Bindable var cleanup: TextCleanup
     /// Whether a dictation holds the captions, see EngineTurns.
     let turns: EngineTurns
+    let fill: CaptionFill
 
     /// What onScrollGeometryChange reports to CaptionFollow.
     private struct ScrollGeometry: Equatable {
@@ -194,8 +376,15 @@ struct CaptionView: View {
     @State private var position = ScrollPosition(edge: .bottom)
     /// True while the scroll view reports the user scrolling.
     @State private var userScrolls = false
+    /// The width of the list, for the room at its sides while the window fills the screen.
+    @State private var width = 0.0
+
+    private var highContrast: Bool {
+        captions.look.style == .highContrast
+    }
 
     var body: some View {
+        let look = captions.look
         VStack(alignment: .leading, spacing: 8) {
             // What captions listen to by name and three segments while they fit. In a
             // narrower window the modes become a menu first, since the source is the
@@ -205,13 +394,13 @@ struct CaptionView: View {
                 topRow(sourceTitle: true, segmented: true, targetTitle: true)
                 topRow(sourceTitle: true, segmented: false, targetTitle: true)
                 topRow(sourceTitle: false, segmented: false, targetTitle: true)
-                topRow(sourceTitle: false, segmented: false, targetTitle: false)
+                topRow(sourceTitle: false, segmented: false, targetTitle: false, fillButton: fill.isOn)
             }
             // Also while a dictation pauses the captions, since the microphone stays on.
             if let input = captions.microphoneInUse {
-                MicrophoneSign(input: input)
+                MicrophoneSign(input: input, look: look)
             }
-            CaptionNotes(captions: captions, pushToTalk: pushToTalk, cleanup: cleanup, turns: turns)
+            CaptionNotes(captions: captions, pushToTalk: pushToTalk, cleanup: cleanup, turns: turns, look: look)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     // Says where captions come from, since a test with one's own voice
@@ -225,15 +414,22 @@ struct CaptionView: View {
                                 Text("Captions of what the Mac plays, such as a call or a video, appear here. To caption what you say, choose Microphone in the menu at the top left of the window.")
                             }
                         }
-                        .foregroundStyle(.secondary)
+                        .font(look.textSize.noteFont)
+                        .foregroundStyle(highContrast ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
                     }
                     ForEach(captions.store.shown) { sentence in
-                        CaptionSentenceView(lines: captions.displayMode.lines(for: sentence))
+                        CaptionSentenceView(sentence: sentence, lines: captions.displayMode.lines(for: sentence), look: look)
                             .id(sentence.id)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CaptionFill.extraMargin(width: width, filling: fill.isOn))
                 .textSelection(.enabled)
+            }
+            .onGeometryChange(for: Double.self) { geometry in
+                geometry.size.width
+            } action: { newWidth in
+                width = newWidth
             }
             .scrollPosition($position)
             .onScrollPhaseChange { _, phase in
@@ -264,6 +460,13 @@ struct CaptionView: View {
         .padding(.top, 30)
         .padding(.bottom, 12)
         .frame(minWidth: CaptionWindow.minimumSize.width, minHeight: CaptionWindow.minimumSize.height)
+        .background {
+            if highContrast {
+                Color.black
+                    .ignoresSafeArea()
+            }
+        }
+        .environment(\.colorScheme, highContrast ? .dark : colorScheme)
         .alert("Download the model for translation?", isPresented: $cleanup.isConfirmingCaptionDownload) {
             Button(CleanupLabels.downloadButton(cleanup.models.state, total: cleanup.models.manifest.totalBytes)) {
                 cleanup.confirmCaptionDownload()
@@ -274,9 +477,14 @@ struct CaptionView: View {
         }
     }
 
+    /// The scheme of the system, which high contrast replaces with dark.
+    @Environment(\.colorScheme) private var colorScheme
+
     /// The top row: what captions listen to and what they show at the left, the caption
-    /// target and Copy at the right.
-    private func topRow(sourceTitle: Bool, segmented: Bool, targetTitle: Bool) -> some View {
+    /// target, Copy, the text size and look and Fill Screen at the right. The narrowest
+    /// row leaves out the button of Fill Screen, which the menu of the text size and look
+    /// also has, unless the window fills the screen, so the way back is always in view.
+    private func topRow(sourceTitle: Bool, segmented: Bool, targetTitle: Bool, fillButton: Bool = true) -> some View {
         HStack(spacing: 8) {
             CaptionSourceMenu(captions: captions, showsTitle: sourceTitle)
             if segmented {
@@ -289,7 +497,75 @@ struct CaptionView: View {
             Spacer(minLength: 0)
             CaptionTargetMenu(captions: captions, cleanup: cleanup, showsTitle: targetTitle)
             CaptionCopyButton(captions: captions)
+            CaptionLookMenu(captions: captions, fill: fill)
+            if fillButton {
+                CaptionFillButton(fill: fill)
+            }
         }
+    }
+}
+
+/// The text size, high contrast, the times and Fill Screen, as an icon at the top right.
+/// Settings has the first three too.
+private struct CaptionLookMenu: View {
+    let captions: MeetingCaptions
+    let fill: CaptionFill
+
+    var body: some View {
+        Menu {
+            Picker("Caption text size", selection: Binding(get: { captions.look.textSize }, set: { captions.setTextSize($0) })) {
+                ForEach(CaptionTextSize.allCases, id: \.self) { size in
+                    Text(size.title).tag(size)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            Toggle("High Contrast", isOn: Binding(get: { captions.look.style == .highContrast }, set: { captions.setStyle($0 ? .highContrast : .standard) }))
+            Toggle("Show Times", isOn: Binding(get: { captions.look.showsTimes }, set: { captions.setShowsTimes($0) }))
+            Divider()
+            if fill.isOn {
+                Button("Exit Fill Screen") {
+                    fill.toggle()
+                }
+            } else {
+                Button("Fill Screen") {
+                    fill.toggle()
+                }
+            }
+        } label: {
+            Label("Text Size and Look", systemImage: "textformat.size")
+                .labelStyle(.iconOnly)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.visible)
+        .fixedSize()
+        .help(Text("Text Size and Look"))
+    }
+}
+
+/// Fill Screen at the far right, and Exit Fill Screen while the window fills its screen,
+/// which Esc presses too while the window has the focus.
+private struct CaptionFillButton: View {
+    let fill: CaptionFill
+
+    var body: some View {
+        Button {
+            fill.toggle()
+        } label: {
+            if fill.isOn {
+                Label("Exit Fill Screen", systemImage: "arrow.down.right.and.arrow.up.left")
+                    .labelStyle(.iconOnly)
+            } else {
+                Label("Fill Screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                    .labelStyle(.iconOnly)
+            }
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .help(fill.isOn ? Text("Exit Fill Screen") : Text("Fill Screen"))
+        .keyboardShortcut(fill.isOn ? .cancelAction : nil)
     }
 }
 
@@ -336,6 +612,7 @@ private struct CaptionSourceMenu: View {
 /// text, so VoiceOver reads it, next to the orange dot macOS shows in the menu bar.
 private struct MicrophoneSign: View {
     let input: AudioInput
+    let look: CaptionLook
 
     var body: some View {
         Label {
@@ -344,7 +621,8 @@ private struct MicrophoneSign: View {
             Image(systemName: "mic.fill")
                 .foregroundStyle(.orange)
         }
-        .font(.callout)
+        .font(look.textSize.noteFont)
+        .foregroundStyle(look.style == .highContrast ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
         .accessibilityElement(children: .combine)
     }
 }
@@ -428,6 +706,10 @@ private struct CaptionCopyButton: View {
             Button("Copy Original and Translation") {
                 copy(.originalAndTranslation)
             }
+            Divider()
+            Button("Save Captions…") {
+                captions.saveCaptions()
+            }
             if captions.store.droppedOldest {
                 Divider()
                 Text("Orra keeps the last \(captions.store.limit) sentences.")
@@ -461,25 +743,61 @@ private struct CaptionCopyButton: View {
     }
 }
 
-/// One sentence: the main line large, the original small above it.
+/// One sentence: the main line large, the original small above it, in the size and the
+/// style the user chose, with the time it was heard in front of it while Show Times is on.
+/// VoiceOver reads the time and the sentence together.
 private struct CaptionSentenceView: View {
+    let sentence: CaptionSentence
     let lines: [CaptionDisplayMode.Line]
+    let look: CaptionLook
+
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        if look.showsTimes, let heardAt = sentence.heardAt {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(heardAt, format: .dateTime.hour().minute().second())
+                    .font(look.textSize.noteFont)
+                    .monospacedDigit()
+                    .foregroundStyle(secondaryStyle(waiting: false))
+                sentenceLines
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        } else {
+            sentenceLines
+        }
+    }
+
+    private var sentenceLines: some View {
+        // A line still being heard, or waiting for its translation, is lighter in high
+        // contrast than the original above a translation.
+        let waiting = sentence.isInterim || sentence.translation == .pending
+        return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 switch line.style {
                 case .main:
                     Text(verbatim: line.text)
-                        .font(.title3)
+                        .font(look.textSize.mainFont)
+                        .foregroundStyle(look.style == .highContrast ? AnyShapeStyle(CaptionStyle.highContrastYellow) : AnyShapeStyle(.primary))
                 case .secondary:
                     Text(verbatim: line.text)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .font(look.textSize.secondaryFont)
+                        .foregroundStyle(secondaryStyle(waiting: waiting))
                 }
             }
         }
+        .lineSpacing(look.textSize.lineSpacing)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// White in high contrast, a little dimmer for a line that waits. In the standard
+    /// style, grey, or the primary color while Increase Contrast is on.
+    private func secondaryStyle(waiting: Bool) -> AnyShapeStyle {
+        switch look.style {
+        case .highContrast: AnyShapeStyle(waiting ? CaptionStyle.highContrastWaiting : Color.white)
+        case .standard: contrast == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
+        }
     }
 }
 
@@ -490,6 +808,8 @@ struct CaptionNotes: View {
     let pushToTalk: PushToTalkController
     let cleanup: TextCleanup
     let turns: EngineTurns
+    /// The size and the style of the notes, see CaptionLook.
+    var look = CaptionLook()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -608,8 +928,8 @@ struct CaptionNotes: View {
 
     private func plainNote(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            .font(look.textSize.noteFont)
+            .foregroundStyle(look.style == .highContrast ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
             .fixedSize(horizontal: false, vertical: true)
     }
 }
