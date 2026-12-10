@@ -446,7 +446,7 @@ struct ModelStatusRow: View {
     let symbol: String
 
     var body: some View {
-        if CleanupLabels.status(cleanup.models.state, engine: cleanup.engineState, total: cleanup.models.manifest.totalBytes, use: use) != nil {
+        if CleanupLabels.showsStatus(cleanup.models.state, engine: cleanup.engineState) {
             Label {
                 LocalModelStatus(cleanup: cleanup, use: use)
             } icon: {
@@ -585,22 +585,36 @@ nonisolated enum CleanupLabels {
         }
     }
 
-    /// One line on the page under Clean Up Text, Polish or Translation while it is on and
-    /// the model is not ready, or nil once it is. The status row under the switch shows the details.
-    static func status(_ state: ModelInstaller.State, engine: TextCleanup.EngineState, total: Int64, use: Use) -> String? {
+    /// Whether the row under the switch of Clean Up Text, Polish or Translation shows,
+    /// which it does while the model is not ready. LocalModelStatus shows what the row
+    /// says, and shows nothing in the states left out here.
+    static func showsStatus(_ state: ModelInstaller.State, engine: TextCleanup.EngineState) -> Bool {
         switch state {
         case .installed:
             switch engine {
-            case .unloaded, .loading: loading(use)
-            case .ready, .unloadedWhileIdle: nil
-            case .failed: failedToLoad(use)
+            case .unloaded, .loading, .failed: true
+            case .ready, .unloadedWhileIdle: false
             }
         case .checking:
-            nil
-        case .downloading(let bytes, _):
-            progress(bytes: bytes, total: total, use: use)
-        case .verifying, .missing, .failed:
-            lines(state, total: total, use: use).joined(separator: " ")
+            false
+        case .downloading, .verifying, .missing, .failed:
+            true
+        }
+    }
+}
+
+extension View {
+    /// The question before the local model downloads, for Clean Up Text, Polish,
+    /// Translation and the caption window: Download with the size, or what the model's
+    /// state offers instead, and Cancel. `confirm` runs on Download.
+    func modelDownloadAlert(_ title: LocalizedStringKey, isPresented: Binding<Bool>, models: ModelInstaller, confirm: @escaping () -> Void) -> some View {
+        alert(title, isPresented: isPresented) {
+            Button(CleanupLabels.downloadButton(models.state, total: models.manifest.totalBytes)) {
+                confirm()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The model comes from Hugging Face or a mirror. Your text stays on this Mac.")
         }
     }
 }
@@ -918,8 +932,6 @@ struct TalkKeyRecorder: View {
     /// Whether the note about swapped keys shows under the field. Settings shows it under
     /// one of its two fields only.
     var showsSwap = true
-    /// Whether the line with the recommended keys is shown under the field.
-    var showsRecommendation = false
     /// Whether the note that pressing the Live Captions shortcut may start a dictation of
     /// this key shows under the field. Settings shows it under the shortcut instead.
     var showsShortcutNote = true
@@ -963,16 +975,7 @@ struct TalkKeyRecorder: View {
             if isRecording {
                 if let note = pushToTalk.keyChoiceRejection?.message(in: interfaceLocale, for: slot) {
                     // Already in the language of the window, so shown as it is.
-                    // Orange on the icon only: orange text that small is too faint on a
-                    // light background.
-                    Label {
-                        Text(verbatim: note)
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(.orange)
-                    }
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
+                    FieldNote(symbol: "exclamationmark.circle", text: Text(verbatim: note))
                 }
                 // Also under a refused press, so the user sees which keys work.
                 Text("Use fn, Control, Option or Command on its own, or a combination such as ⌃ ⌥ or ⇧ ⌘ D. Escape cancels.")
@@ -1006,12 +1009,6 @@ struct TalkKeyRecorder: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            if showsRecommendation {
-                Text("Recommended: fn on a Mac's built in keyboard, right Control on an external keyboard.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .onDisappear {
@@ -1106,6 +1103,24 @@ private struct RecorderFieldBox: ViewModifier {
     }
 }
 
+/// A note under a recorder field with an orange symbol, such as a refused press. Orange on
+/// the icon only: orange text that small is too faint on a light background.
+private struct FieldNote: View {
+    let symbol: String
+    let text: Text
+
+    var body: some View {
+        Label {
+            text
+        } icon: {
+            Image(systemName: symbol)
+                .foregroundStyle(.orange)
+        }
+        .font(.subheadline)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// The note that pressing the Live Captions shortcut may start a dictation for a moment,
 /// since a key is a combination of modifiers only, all of them in the shortcut, such as
 /// ⌃ ⌥ beside ⌃ ⌥ ⌘ C.
@@ -1114,14 +1129,7 @@ private struct ShortcutDictationNote: View {
     @Environment(\.interfaceLocale) private var interfaceLocale
 
     var body: some View {
-        Label {
-            Text("Pressing \(shortcut.title(in: interfaceLocale)) may start a dictation for a moment.")
-        } icon: {
-            Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-        }
-        .font(.subheadline)
-        .fixedSize(horizontal: false, vertical: true)
+        FieldNote(symbol: "exclamationmark.triangle", text: Text("Pressing \(shortcut.title(in: interfaceLocale)) may start a dictation for a moment."))
     }
 }
 
@@ -1205,14 +1213,7 @@ private struct LiveCaptionsShortcutRecorder: View {
             if isRecording {
                 if let note = pushToTalk.shortcutChoiceRejection?.message(in: interfaceLocale) {
                     // Already in the language of the window, so shown as it is.
-                    Label {
-                        Text(verbatim: note)
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(.orange)
-                    }
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
+                    FieldNote(symbol: "exclamationmark.circle", text: Text(verbatim: note))
                 }
                 Text(prompt)
                     .font(.subheadline)
@@ -1221,14 +1222,7 @@ private struct LiveCaptionsShortcutRecorder: View {
             } else if let shortcut = pushToTalk.liveCaptionsShortcut {
                 if pushToTalk.liveCaptionsShortcutRefused {
                     // Another app may hold the combination for itself.
-                    Label {
-                        Text("macOS refused \(shortcut.title(in: interfaceLocale)). Another app may already use it.")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                    }
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
+                    FieldNote(symbol: "exclamationmark.triangle", text: Text("macOS refused \(shortcut.title(in: interfaceLocale)). Another app may already use it."))
                 }
                 if pushToTalk.liveCaptionsShortcutMayStartDictation {
                     ShortcutDictationNote(shortcut: shortcut)

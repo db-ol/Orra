@@ -167,9 +167,7 @@ struct StatusMenu: View {
             // Where Open Projects Window stands while Projects is on. It opens Settings on
             // Projects, as Change Talk Key… opens it on the keys.
             Button {
-                NSApplication.shared.activate()
-                SettingsWindow.show(.projects)
-                openWindow(id: SettingsWindow.id)
+                openSettings(.projects)
             } label: {
                 Label("Set Up Projects…", systemImage: "briefcase")
             }
@@ -185,16 +183,12 @@ struct StatusMenu: View {
             }
             // The keys are at the bottom of General, so the window scrolls to them.
             Button("Change Talk Key…") {
-                NSApplication.shared.activate()
-                SettingsWindow.show(.general, section: .keys)
-                openWindow(id: SettingsWindow.id)
+                openSettings(.general, section: .keys)
             }
             if pushToTalk.translationKeyIsOn {
                 Text("Translation Key: \(pushToTalk.translationKey.fullName())")
                 Button("Change Translation Key…") {
-                    NSApplication.shared.activate()
-                    SettingsWindow.show(.general, section: .keys)
-                    openWindow(id: SettingsWindow.id)
+                    openSettings(.general, section: .keys)
                 }
             }
         }
@@ -218,9 +212,7 @@ struct StatusMenu: View {
 
         // Also after setup, so Orra is ready and Try next stay in reach of a user who closed
         // the window during the download, or who set up Orra before 0.4.0 added Try next.
-        Button(SetupChecklist(pushToTalk, models).menuTitle()) {
-            showWelcome()
-        }
+        SetupGuideButton(pushToTalk: pushToTalk, models: models, action: showWelcome)
         if let version = updater.waitingUpdate {
             Button("Install Orra \(version)…") {
                 updater.checkForUpdates()
@@ -249,6 +241,14 @@ struct StatusMenu: View {
         }
         .keyboardShortcut("q")
     }
+
+    /// Opens Settings on `tab`, scrolled to `section`. Activates first, as Settings… does,
+    /// since an accessory app is not the active app when its menu is used.
+    private func openSettings(_ tab: SettingsTab, section: SettingsSection? = nil) {
+        NSApplication.shared.activate()
+        SettingsWindow.show(tab, section: section)
+        openWindow(id: SettingsWindow.id)
+    }
 }
 
 extension StatusMenu {
@@ -269,6 +269,20 @@ extension StatusMenu {
         item.target = target
         menu.addItem(item)
         return menu
+    }
+}
+
+/// The item that opens the welcome window, Setup Guide… until setup is complete and
+/// Getting Started… after. A view of its own, so only it follows the speech model's state,
+/// which changes up to four times a second while the model downloads, and the rest of the
+/// menu does not.
+private struct SetupGuideButton: View {
+    let pushToTalk: PushToTalkController
+    let models: ModelInstaller
+    let action: () -> Void
+
+    var body: some View {
+        Button(SetupChecklist(pushToTalk, models).menuTitle(), action: action)
     }
 }
 
