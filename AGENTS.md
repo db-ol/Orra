@@ -21,7 +21,7 @@ This file is the guide for anyone, human or agent, who changes this repository.
 ## Intended flow
 Hotkey -> Audio Capture -> TranscriptionEngine -> optional RewriteEngine -> Text Injection
 Show text while you speak (off until the user turns it on): the recording in progress -> pieces at pauses (CaptionSegmenter) -> speech model -> the recording indicator, never pasted
-Live Captions (off at every launch): what the Mac plays (SystemAudioTap), or the microphone when the user chooses it (CaptionMicrophone) -> CaptionSegmenter -> speech model -> optional translation -> caption window
+Live Captions (off at every launch): what the Mac plays (SystemAudioTap), or the microphone when the user chooses it (CaptionMicrophone) -> CaptionSegmenter -> speech model -> optional translation -> caption window -> the clipboard or a file the user saves, on the user's click
 Projects (optional, a preview): Mail app (Apple Events) and project folders -> local index -> cleanup model -> Projects window -> Mail's reply window and the clipboard, on the user's click
 Transcribe File: the one file the user drops or picks -> FileAudioSource (16 kHz mono, streamed) -> segments at pauses -> speech model, after dictation -> Transcribe File window -> the clipboard or a file the user saves, on the user's click
 
@@ -204,7 +204,17 @@ trusted once in Xcode. docs/dependencies.md has the details.
   completes. Their model calls go through EngineTurns as all caption calls do, so a
   dictation waits at most for the end of one caption call already running at the press,
   and usually not at all. They keep only what captions of the Mac keep: the text in memory
-  until Orra quits, no audio, and nothing in the log but counts, timings and states.
+  until Orra quits or the user saves it, no audio, and nothing in the log but counts,
+  timings and states.
+- Live Captions write no file on their own, for either source. The only file they write is
+  the one the user picks in the save panel after choosing Save Captions… in the caption
+  window or in Orra's menu, approved by the maintainer on 2026-12-10. It holds the final
+  sentences in memory at that moment, as plain text with times or as SubRip subtitles, each
+  translation next to its original. Nothing is saved automatically. A save while captions
+  run gets what there is at that moment, and nothing is added to the file afterwards. The
+  text stays in memory as before, and the log gets the number of sentences, the format and
+  whether translations went in, never the text or the file name.
+  CaptionRecord builds the contents and CaptionWindow is the only code that writes them.
 - While Live Captions are on and start or listen, their window can be seen (ordered in, not
   minimized or hidden, not covered whole, on displays that are awake), the screen is not
   locked and they heard sound in the last 5 minutes, Orra keeps the display on through one
