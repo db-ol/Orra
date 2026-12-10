@@ -239,7 +239,7 @@ struct ProjectsSetupView: View {
                     .help(ProjectsSuggestedSection.dismissalNote)
                 }
                 if saveFailed {
-                    Text(verbatim: ProjectsWindowText.notice(.projectNotSaved))
+                    Text(verbatim: ProjectsWindowText.projectNotSaved)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()

@@ -125,7 +125,7 @@ extension ProjectsEmailArea {
             ChangeBox(runtime: runtime, emailModel: emailModel, chooseFiles: chooseFiles)
                 .id(ObjectIdentifier(emailModel))
             if let change = emailModel.lastChange {
-                changes(change.segments, version: change.version)
+                ChangeHighlight(change: change, emailModel: emailModel)
             }
         }
 
@@ -377,43 +377,50 @@ extension ProjectsEmailArea {
             }
         }
 
-        /// The newest version with what it changed highlighted, and Undo.
-        private func changes(_ segments: [ProjectsDraftDiff.Segment], version: MailStore.DraftVersion) -> some View {
-            VStack(alignment: .leading, spacing: 6) {
-                let title = Text("Changes in version \(version.number)")
-                    .font(.subheadline.weight(.semibold))
-                // Undo Change goes under the title in a column too narrow for both.
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        title
-                        Spacer()
-                        undoButton
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        title
-                        undoButton
-                    }
-                }
-                if ProjectsDraftDiff.hasChanges(segments) {
-                    // VoiceOver reads what went and what came, which the marks show.
-                    Text(Self.highlighted(segments))
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(Text(verbatim: ProjectsWindowText.changeSummary(segments)))
-                } else {
-                    Text("The new version reads the same.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(8)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
-        }
+        /// The newest version with what it changed highlighted, and Undo. A view of its own,
+        /// so a key press in the editor, which redraws DraftSection, does not build the
+        /// highlight again.
+        private struct ChangeHighlight: View {
+            let change: ProjectsEmailModel.LastChange
+            let emailModel: ProjectsEmailModel
 
-        private var undoButton: some View {
-            Button("Undo Change") {
-                emailModel.perform { await $0.undo() }
+            var body: some View {
+                VStack(alignment: .leading, spacing: 6) {
+                    let title = Text("Changes in version \(change.version.number)")
+                        .font(.subheadline.weight(.semibold))
+                    // Undo Change goes under the title in a column too narrow for both.
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            title
+                            Spacer()
+                            undoButton
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            title
+                            undoButton
+                        }
+                    }
+                    if ProjectsDraftDiff.hasChanges(change.segments) {
+                        // VoiceOver reads what went and what came, which the marks show.
+                        Text(DraftSection.highlighted(change.segments))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(Text(verbatim: ProjectsWindowText.changeSummary(change.segments)))
+                    } else {
+                        Text("The new version reads the same.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(8)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
             }
-            .disabled(emailModel.isBusy)
+
+            private var undoButton: some View {
+                Button("Undo Change") {
+                    emailModel.perform { await $0.undo() }
+                }
+                .disabled(emailModel.isBusy)
+            }
         }
 
         /// The segments as plain text, what came new marked and what went struck through.

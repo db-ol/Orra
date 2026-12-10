@@ -216,7 +216,7 @@ final class ProjectsFileChoice {
         Self.sections(
             listing, names: Dictionary(runtime.projectList.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }),
             emailProject: email.project, ticks: ticks, query: query,
-            indexing: Set(runtime.projectList.map(\.id).filter { runtime.indexReport($0)?.isIndexing == true }), limit: shownPerSection)
+            indexing: runtime.indexing, limit: shownPerSection)
     }
 
     /// The sections of `listing` for a search, with the first `limit` files that match of each
@@ -453,10 +453,10 @@ struct ProjectsChooseFiles: View {
     /// The open panel that adds a folder to a project, while it shows.
     @State private var panel: Panel?
     @State private var showsPanel = false
-    /// The sheet's height, for the footer: all of it under the list, or in a sheet too low
-    /// for that only the drag line and Add a Folder, with the two lines about the choice at
-    /// the end of the list, so the list keeps its rows.
-    @State private var height: CGFloat = 560
+    /// Whether the sheet is too low for the whole footer under the list. Then only the drag
+    /// line and Add a Folder stay under it, with the two lines about the choice at the end
+    /// of the list, so the list keeps its rows.
+    @State private var isCompact = false
 
     /// The lowest sheet whose whole footer stays under the list. In Spanish at 520 points
     /// wide, the header, the footer and the buttons in two rows take about 310 points, so a
@@ -524,7 +524,11 @@ struct ProjectsChooseFiles: View {
                 .padding(12)
         }
         .frame(minWidth: 520, idealWidth: 600, minHeight: 380, idealHeight: 560)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .onGeometryChange(for: Bool.self) { [compactHeight = Self.compactHeight] proxy in
+            proxy.size.height < compactHeight
+        } action: {
+            isCompact = $0
+        }
         .task(id: reload) {
             await choice.load()
             // While an index reads, its files show as it reads them.
@@ -551,15 +555,10 @@ struct ProjectsChooseFiles: View {
         .fileDialogConfirmationLabel(Text("Add Folder"))
     }
 
-    /// Whether the sheet is too low for the footer under the list.
-    private var isCompact: Bool {
-        height < Self.compactHeight
-    }
-
     private var reload: Reload {
         var reload = Reload(indexing: [], folders: [:], names: [:])
         for project in runtime.projectList {
-            if runtime.indexReport(project.id)?.isIndexing == true {
+            if runtime.indexing.contains(project.id) {
                 reload.indexing.insert(project.id)
             }
             reload.folders[project.id] = project.folders
@@ -706,7 +705,7 @@ struct ProjectsChooseFiles: View {
     }
 
     private func projectName(_ id: UUID) -> String {
-        runtime.projectList.first { $0.id == id }?.name ?? ""
+        runtime.project(id)?.name ?? ""
     }
 
     /// One file as one checkbox: its name, its folder, and its kind with what Projects reads
@@ -811,7 +810,7 @@ struct ProjectsChooseFiles: View {
     @ViewBuilder
     private func addFolder(for dropped: URL?) -> some View {
         let projects = runtime.projectList
-        if let project = email.project.flatMap({ id in projects.first { $0.id == id } }) {
+        if let project = email.project.flatMap({ runtime.project($0) }) {
             Button {
                 openPanel(Panel(project: project, dropped: dropped))
             } label: {
@@ -905,14 +904,6 @@ struct ProjectsChooseFiles: View {
                 Text("Explain")
             }
         }
-        .disabled(choice.isSaving || !canExplain)
-    }
-
-    /// Whether Explain or Explain Again can run, as in the email's header: not while the email
-    /// is explained or its draft changes, not for an email without text, and only while
-    /// Projects is on.
-    private var canExplain: Bool {
-        model.explaining[email.messageID] != .explaining && !model.emailModel(for: email.messageID).isBusy
-            && ProjectsWindowText.noText(current) == nil && runtime.phase == .on
+        .disabled(choice.isSaving || !model.canExplain(current))
     }
 }
