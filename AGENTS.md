@@ -214,7 +214,8 @@ trusted once in Xcode. docs/dependencies.md has the details.
   run gets what there is at that moment, and nothing is added to the file afterwards. The
   text stays in memory as before, and the log gets the number of sentences, the format and
   whether translations went in, never the text or the file name.
-  CaptionRecord builds the contents and CaptionWindow is the only code that writes them.
+  CaptionRecord builds and writes the contents, and only CaptionWindow calls its write,
+  with the file the user picked.
 - While Live Captions are on and start or listen, their window can be seen (ordered in, not
   minimized or hidden, not covered whole, on displays that are awake), the screen is not
   locked and they heard sound in the last 5 minutes, Orra keeps the display on through one

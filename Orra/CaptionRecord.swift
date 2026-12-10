@@ -2,8 +2,8 @@ import Foundation
 
 /// What Save Captions… writes: the final sentences of the meeting as plain text with the
 /// time each was heard, or as SubRip subtitles, each translation next to its original,
-/// whatever the window shows. Pure, so tests check the contents without a file. Only
-/// CaptionWindow writes them, to the file the user picks in the save panel.
+/// whatever the window shows. The contents are pure, so tests check them without a file.
+/// Only CaptionWindow calls `write`, with the file the user picked in the save panel.
 nonisolated enum CaptionRecord {
     static let formatKey = "captionSaveFormat"
 
