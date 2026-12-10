@@ -93,8 +93,7 @@ nonisolated extension TranslationGuard {
             if isEnglishInJapanese(output) {
                 return .englishInJapanese
             }
-            let sourceWords = Set(RewriteGuard.latinWords(source))
-            let newWords = RewriteGuard.latinWords(output).filter { !sourceWords.contains($0) }.count
+            let newWords = RewriteGuard.newLatinWordCount(source: source, output: output)
             if newWords > 2 {
                 return .newLatinWords(newWords)
             }
@@ -114,18 +113,14 @@ nonisolated extension TranslationGuard {
             break
         }
 
-        if contains(output, "{") || contains(output, "\":"), !contains(source, "{") {
+        if addsJSON(source: source, output: output) {
             return .json
         }
 
         // An instruction before a colon, translated without its colon, was likely carried
         // out, as for Chinese.
-        if let first = colon.firstMatch(in: source, range: NSRange(location: 0, length: (source as NSString).length)),
-           !matches(timeColon, source), !matches(colon, output) {
-            let before = (source as NSString).substring(to: first.range.location)
-            if matches(instruction, before) || matches(pairInstruction, before) || outputUnits < 0.6 * sourceUnits {
-                return .lostInstruction
-            }
+        if losesInstruction(source: source, output: output, sourceUnits: sourceUnits, outputUnits: outputUnits, instructions: [instruction, pairInstruction]) {
+            return .lostInstruction
         }
 
         // Acronyms stay in English and Spanish. Japanese may write some in katakana or Han
@@ -319,12 +314,9 @@ nonisolated extension TranslationGuard {
         let tokens = target == .spanish ? all(spanishNumber, in: folded) : all(decimal, in: joinedNumbers(folded))
         for number in tokens {
             let readings = target == .spanish ? spanishReadings(number) : Double(number).map { [$0] } ?? []
-            let explained = readings.contains { value in
-                // Seven digits or more before the point have to match exactly, unless the
-                // source corrects itself.
-                let long = !corrects && abs(value) >= 1e6
-                return have.contains(where: { long ? abs(value - $0) < 0.001 : abs(value - $0) < 1e-6 * max(1, abs($0)) })
-            }
+            // Seven digits or more before the point have to match exactly, unless the
+            // source corrects itself.
+            let explained = readings.contains { isExplained($0, by: have, exactly: !corrects && abs($0) >= 1e6) }
             if !explained {
                 added.append(number)
             }

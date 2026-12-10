@@ -18,6 +18,11 @@ nonisolated extension Character {
         isASCII && isLetter
     }
 
+    /// 0 to 9. isNumber alone also takes 十, 一 and full width digits.
+    var isASCIIDigit: Bool {
+        isASCII && isNumber
+    }
+
     var isASCIILetterOrDigit: Bool {
         isASCII && (isLetter || isNumber)
     }

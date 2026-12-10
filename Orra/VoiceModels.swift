@@ -68,10 +68,6 @@ final class VoiceModels {
         return VoiceModelFolders(model: model, codec: codec)
     }
 
-    var totalBytes: Int64 {
-        model.manifest.totalBytes + codec.manifest.totalBytes
-    }
-
     var status: VoiceModelStatus {
         VoiceModelStatus(model.state, codec.state, modelTotal: model.manifest.totalBytes, codecTotal: codec.manifest.totalBytes)
     }
