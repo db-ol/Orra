@@ -61,21 +61,7 @@ nonisolated final class InputUnit {
     ///   - meter: Gets the peak of every buffer, for the recording indicator.
     ///   - arrival: Gets the time of the first buffer and the first buffer with sound.
     init(device: AudioInput, maximumSeconds: Double, meter: LevelMeter = LevelMeter(), arrival: AudioArrival = AudioArrival()) throws {
-        var description = AudioComponentDescription(
-            componentType: kAudioUnitType_Output,
-            componentSubType: kAudioUnitSubType_HALOutput,
-            componentManufacturer: kAudioUnitManufacturer_Apple,
-            componentFlags: 0,
-            componentFlagsMask: 0
-        )
-        guard let component = AudioComponentFindNext(nil, &description) else {
-            throw AudioRecorderError.inputUnitFailed(step: "find the input unit", status: kAudioUnitErr_FailedInitialization)
-        }
-        var instance: AudioUnit?
-        try InputUnit.check(AudioComponentInstanceNew(component, &instance), "create the input unit")
-        guard let unit = instance else {
-            throw AudioRecorderError.inputUnitFailed(step: "create the input unit", status: kAudioUnitErr_FailedInitialization)
-        }
+        let unit = try InputUnit.makeUnit()
         do {
             let format = try InputUnit.configure(unit, device: device)
             let context = InputRenderContext(
@@ -198,6 +184,28 @@ nonisolated final class InputUnit {
         watch = nil
         AudioUnitUninitialize(unit)
         AudioComponentInstanceDispose(unit)
+    }
+
+    /// Finds and creates the AUHAL that `configure` makes an input only unit, neither
+    /// configured nor initialized. Internal, because CaptionMicrophone creates its own unit
+    /// the same way.
+    static func makeUnit() throws -> AudioUnit {
+        var description = AudioComponentDescription(
+            componentType: kAudioUnitType_Output,
+            componentSubType: kAudioUnitSubType_HALOutput,
+            componentManufacturer: kAudioUnitManufacturer_Apple,
+            componentFlags: 0,
+            componentFlagsMask: 0
+        )
+        guard let component = AudioComponentFindNext(nil, &description) else {
+            throw AudioRecorderError.inputUnitFailed(step: "find the input unit", status: kAudioUnitErr_FailedInitialization)
+        }
+        var instance: AudioUnit?
+        try check(AudioComponentInstanceNew(component, &instance), "create the input unit")
+        guard let unit = instance else {
+            throw AudioRecorderError.inputUnitFailed(step: "create the input unit", status: kAudioUnitErr_FailedInitialization)
+        }
+        return unit
     }
 
     /// Makes the unit an input only unit on `device`, delivering 32 bit float mono at the

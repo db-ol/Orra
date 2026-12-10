@@ -201,8 +201,7 @@ struct RecordingIndicatorView: View {
         switch feedback.presented {
         case .listening:
             HStack(spacing: 8) {
-                IndicatorBars(heights: IndicatorBars.heights(level: feedback.level))
-                    .animation(.linear(duration: 0.08), value: feedback.level)
+                LevelBars(feedback: feedback)
                 badge
                 countdown
             }
@@ -211,8 +210,7 @@ struct RecordingIndicatorView: View {
             .accessibilityLabel(Text(verbatim: Self.accessibilityLabel(String(localized: "Listening"), translation: feedback.translation, countdown: feedback.countdownText)))
         case .handsFree(let hint):
             HStack(spacing: 10) {
-                IndicatorBars(heights: IndicatorBars.heights(level: feedback.level))
-                    .animation(.linear(duration: 0.08), value: feedback.level)
+                LevelBars(feedback: feedback)
                 badge
                 // Already in the user's language, so shown as it is.
                 Text(verbatim: hint)
@@ -449,6 +447,18 @@ struct IndicatorBars: View {
     /// where every bar sits at the minimum.
     nonisolated static var restingWaveHeights: [CGFloat] {
         waveHeights(phase: 0.25)
+    }
+}
+
+/// The bars that move with the voice while Orra listens. A view of its own, so only it
+/// reads the level, which changes about 30 times a second, and the rest of the indicator
+/// is not drawn again each time.
+private struct LevelBars: View {
+    let feedback: RecordingFeedback
+
+    var body: some View {
+        IndicatorBars(heights: IndicatorBars.heights(level: feedback.level))
+            .animation(.linear(duration: 0.08), value: feedback.level)
     }
 }
 

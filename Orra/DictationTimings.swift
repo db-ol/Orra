@@ -70,3 +70,12 @@ nonisolated struct DictationTimings: Equatable, Sendable {
         Int((duration / .milliseconds(1)).rounded())
     }
 }
+
+nonisolated extension Duration {
+    /// The duration in seconds, as the sum of its whole seconds and its attoseconds. Kept
+    /// as this sum on purpose: `self / .seconds(1)` differs from it in the last bit for
+    /// some values, and the output of the caption measurement depends on it.
+    var inSeconds: Double {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
+    }
+}
