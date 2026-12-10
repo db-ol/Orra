@@ -216,7 +216,8 @@ struct PushToTalkControllerTests {
             minimumHold: minimumHold,
             releaseTail: .zero,
             listeningCueDelay: listeningCueDelay,
-            soundWaitLimit: soundWaitLimit
+            soundWaitLimit: soundWaitLimit,
+            dictationLanguage: .chinese
         )
         if loadModel {
             await controller.loadModel()
@@ -245,7 +246,8 @@ struct PushToTalkControllerTests {
             limitNoticeWindow: limitNoticeWindow,
             minimumHold: .zero,
             releaseTail: .zero,
-            accessCheckDelay: .milliseconds(20)
+            accessCheckDelay: .milliseconds(20),
+            dictationLanguage: .chinese
         )
         controller.start()
         #expect(controller.isHotkeyActive)
@@ -281,7 +283,8 @@ struct PushToTalkControllerTests {
             transcription: speech.transcription,
             insert: inserter.insert,
             talkKey: .rightControl,
-            saveTalkKey: { saved.append($0) }
+            saveTalkKey: { saved.append($0) },
+            dictationLanguage: .chinese
         )
         controller.chooseTalkKey(.fn)
         #expect(controller.talkKey == .fn)
@@ -300,7 +303,8 @@ struct PushToTalkControllerTests {
             frontmostApp: { 100 },
             minimumHold: .zero,
             releaseTail: .zero,
-            saveMicrophone: { saved.append($0) }
+            saveMicrophone: { saved.append($0) },
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         #expect(controller.microphone == nil)
@@ -345,7 +349,8 @@ struct PushToTalkControllerTests {
             lidIsClosed: { true },
             minimumHold: .zero,
             releaseTail: .zero,
-            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500")
+            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500"),
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         try await dictate(controller)
@@ -378,7 +383,8 @@ struct PushToTalkControllerTests {
             lidIsClosed: { true },
             minimumHold: .zero,
             releaseTail: .zero,
-            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500")
+            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500"),
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         try await dictate(controller)
@@ -399,7 +405,8 @@ struct PushToTalkControllerTests {
             lidIsClosed: { false },
             minimumHold: .zero,
             releaseTail: .zero,
-            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500")
+            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500"),
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         try await dictate(controller)
@@ -427,7 +434,8 @@ struct PushToTalkControllerTests {
             frontmostApp: { 100 },
             minimumHold: .zero,
             releaseTail: .zero,
-            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500")
+            microphone: MicrophoneChoice(uid: "brio-uid", name: "Brio 500"),
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         controller.handle(.pressed(isRepeat: false))
@@ -469,7 +477,8 @@ struct PushToTalkControllerTests {
             insert: inserter.insert,
             isTrusted: tapSystem.isTrusted,
             installTap: tapSystem.install,
-            accessCheckDelay: .milliseconds(20)
+            accessCheckDelay: .milliseconds(20),
+            dictationLanguage: .chinese
         )
         controller.start()
         try await Task.sleep(for: .milliseconds(100))
@@ -598,7 +607,8 @@ struct PushToTalkControllerTests {
             },
             frontmostApp: { 100 },
             minimumHold: .zero,
-            releaseTail: .zero
+            releaseTail: .zero,
+            dictationLanguage: .chinese
         )
         probe.controller = controller
         await controller.loadModel()
@@ -682,7 +692,8 @@ struct PushToTalkControllerTests {
             frontmostApp: { 100 },
             lidIsClosed: { true },
             minimumHold: .zero,
-            releaseTail: .zero
+            releaseTail: .zero,
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         try await dictate(controller)
@@ -1785,7 +1796,8 @@ struct PushToTalkControllerTests {
             releaseTail: .zero,
             listeningCueDelay: .zero,
             vocabulary: vocabularyWords("Orra", added: added),
-            saveVocabulary: { saved.append($0.map(\.text)) }
+            saveVocabulary: { saved.append($0.map(\.text)) },
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         try await dictate(controller)
@@ -1807,7 +1819,8 @@ struct PushToTalkControllerTests {
             minimumHold: .zero,
             releaseTail: .zero,
             listeningCueDelay: .zero,
-            saveRemovesFillerWords: { saved.append($0) }
+            saveRemovesFillerWords: { saved.append($0) },
+            dictationLanguage: .chinese
         )
         #expect(controller.removesFillerWords)
         await controller.loadModel()
@@ -1834,7 +1847,8 @@ struct PushToTalkControllerTests {
             minimumHold: .zero,
             releaseTail: .zero,
             listeningCueDelay: .zero,
-            saveWritesNumbersAsDigits: { saved.append($0) }
+            saveWritesNumbersAsDigits: { saved.append($0) },
+            dictationLanguage: .chinese
         )
         #expect(controller.writesNumbersAsDigits)
         await controller.loadModel()
@@ -1874,8 +1888,8 @@ struct PushToTalkControllerTests {
         #expect(inserter.inserted == ["这个 PR 先别 merge。"])
     }
 
-    /// Japanese for a user who dictates in it skips the rule steps, so spelled capitals stay
-    /// as written there.
+    /// Japanese for a user who dictates in it skips the steps made for Chinese and English,
+    /// so spelled capitals stay as written there.
     @Test func japaneseKeepsSpelledCapitals() async throws {
         let controller = await controller(cleanup: .off, language: .japanese)
         speech.reply = "この P R は明日見ます。"
@@ -1892,7 +1906,8 @@ struct PushToTalkControllerTests {
             minimumHold: .zero,
             releaseTail: .zero,
             listeningCueDelay: .zero,
-            vocabulary: vocabularyWords("Orra", added: Date(timeIntervalSince1970: 1_000))
+            vocabulary: vocabularyWords("Orra", added: Date(timeIntervalSince1970: 1_000)),
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         speech.reply = "Orra 在二零二四年发布。"
@@ -1918,6 +1933,7 @@ struct PushToTalkControllerTests {
             listeningCueDelay: .zero,
             vocabulary: vocabularyWords("Orra", "通义千问", "Qwen", added: added),
             saveVocabulary: { saved.append($0) },
+            dictationLanguage: .chinese,
             now: { pasteTime }
         )
         await controller.loadModel()
@@ -1942,7 +1958,7 @@ struct PushToTalkControllerTests {
     }
 
     @Test func learningIsNeverRefusedBelowTheSanityCap() {
-        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert)
+        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, dictationLanguage: .chinese)
         controller.setVocabulary((0..<1_000).map { VocabularyWord("term\($0)", added: .distantPast) })
         #expect(controller.addToVocabulary("Orra") == .added)
         #expect(controller.addToVocabulary("orra") == .alreadyThere)
@@ -1966,7 +1982,8 @@ struct PushToTalkControllerTests {
             minimumHold: .zero,
             releaseTail: .zero,
             listeningCueDelay: .zero,
-            vocabulary: vocabulary
+            vocabulary: vocabulary,
+            dictationLanguage: .chinese
         )
         await controller.loadModel()
         return controller
@@ -2107,8 +2124,9 @@ struct PushToTalkControllerTests {
     }
 
     /// Japanese for a user who dictates in it: one pass of the speech model, its Han
-    /// characters as written, and no rules or cleanup model, although "um" is a filler and
-    /// a cue. English of the same user takes them as before.
+    /// characters as written, and of the rules only the English filler rule, so um goes
+    /// while 二〇二六年 stays in kanji. The cleanup model skips it, although um is a cue.
+    /// English of the same user takes every step as before.
     @Test func japaneseIsPastedAsWrittenAndEnglishIsCleanedUp() async throws {
         let received = Mutex<[String]>([])
         let controller = await controller(cleanup: CleanupModel(waitUntilLoaded: { true }, complete: { text in
@@ -2121,7 +2139,7 @@ struct PushToTalkControllerTests {
         try await dictate(controller)
         #expect(speech.receivedLanguages == [nil, nil])
         #expect(received.withLock { $0 }.isEmpty)
-        #expect(inserter.inserted == [LanguageGuardTests.japaneseInHan, "この會議は、um、二〇二六年です。"])
+        #expect(inserter.inserted == [LanguageGuardTests.japaneseInHan, "この會議は、二〇二六年です。"])
         #expect(controller.originalText == nil)
         speech.reply = "Um, let's meet at the station."
         try await dictate(controller)
@@ -2154,6 +2172,39 @@ struct PushToTalkControllerTests {
         #expect(received.withLock { $0 }.isEmpty)
         #expect(inserter.inserted == [LanguageGuardTests.spanish])
         #expect(controller.originalText == nil)
+    }
+
+    /// English fillers leave Spanish for a user who dictates in it, also short English that
+    /// counts as Spanish, and the sentence starts with a capital again. Text in a language
+    /// the user does not dictate in keeps them, as it keeps every other word.
+    @Test func englishFillersLeaveSpanishButNotAnotherLanguage() async throws {
+        let controller = await controller(cleanup: .off, language: .spanish)
+        for said in ["Uh, la reunión es mañana.", "Um, okay.", "Um, ¿él viene a la reunión?"] {
+            speech.reply = said
+            try await dictate(controller)
+        }
+        #expect(speech.receivedLanguages == [nil, nil, nil])
+        #expect(inserter.inserted == ["La reunión es mañana.", "Okay.", "¿Él viene a la reunión?"])
+        #expect(controller.originalText == nil)
+        // Chinese stays foreign after the passes in Spanish and English.
+        speech.reply = "呃，um，我们走吧。"
+        try await dictate(controller)
+        #expect(speech.receivedLanguages.suffix(3) == [nil, .spanish, .english])
+        #expect(inserter.inserted.last == "呃，um，我们走吧。")
+    }
+
+    /// The evaluations stand in for a dictation with DictationRules, so it must give what
+    /// a dictation pastes, with every dictation language.
+    @Test func dictationRulesGiveWhatADictationPastes() async throws {
+        for language in DictationLanguage.allCases {
+            let controller = await controller(cleanup: .off, language: language)
+            for text in DictationRules.samples {
+                speech.reply = text
+                try await dictate(controller)
+                let heard = language.simplifiesCharacters ? ChineseText.simplified(text) : text
+                #expect(inserter.inserted.last == DictationRules.ruled(heard, for: language), "\(language) \(text)")
+            }
+        }
     }
 
     /// Chinese for a user who dictates in Spanish goes to the pass in Spanish, which
@@ -2210,6 +2261,7 @@ struct PushToTalkControllerTests {
             capture: mic.capture,
             transcription: speech.transcription,
             insert: inserter.insert,
+            dictationLanguage: .chinese,
             saveDictationLanguage: { saved.append($0) }
         )
         #expect(controller.dictationLanguage == .chinese)
@@ -2884,7 +2936,8 @@ struct PushToTalkControllerTests {
             transcription: speech.transcription,
             insert: inserter.insert,
             handsFree: true,
-            saveHandsFree: { saved.append($0) }
+            saveHandsFree: { saved.append($0) },
+            dictationLanguage: .chinese
         )
         controller.setHandsFreeOn(false)
         controller.setHandsFreeOn(false)
@@ -2901,7 +2954,8 @@ struct PushToTalkControllerTests {
             transcription: speech.transcription,
             insert: inserter.insert,
             talkKey: .rightOption,
-            saveTalkKey: { saved.append($0) }
+            saveTalkKey: { saved.append($0) },
+            dictationLanguage: .chinese
         )
         #expect(controller.hasChosenTalkKey == false)
         controller.startChoosingKey(for: .talk)
@@ -2941,7 +2995,8 @@ struct PushToTalkControllerTests {
             capture: mic.capture,
             transcription: speech.transcription,
             insert: inserter.insert,
-            talkKey: .rightControl
+            talkKey: .rightControl,
+            dictationLanguage: .chinese
         )
         controller.startChoosingKey(for: .talk)
         controller.keyChoice(type: .keyDown, keyCode: 0x24, flags: [])
@@ -2961,7 +3016,8 @@ struct PushToTalkControllerTests {
             capture: mic.capture,
             transcription: speech.transcription,
             insert: inserter.insert,
-            talkKey: .fn
+            talkKey: .fn,
+            dictationLanguage: .chinese
         )
         controller.startChoosingKey(for: .talk)
         controller.keyChoice(type: .keyDown, keyCode: 0x00, flags: [])
@@ -2977,7 +3033,8 @@ struct PushToTalkControllerTests {
             capture: mic.capture,
             transcription: speech.transcription,
             insert: inserter.insert,
-            talkKey: .fn
+            talkKey: .fn,
+            dictationLanguage: .chinese
         )
         controller.startChoosingKey(for: .talk)
         controller.keyChoice(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: [.maskControl, TalkKey.rightControl.downFlag])
@@ -2993,14 +3050,14 @@ struct PushToTalkControllerTests {
     // MARK: The translation key
 
     @Test func theTranslationKeyDefaultsToTheKeyBesideTheTalkKey() {
-        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert)
+        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, dictationLanguage: .chinese)
         #expect(controller.translationKey == .rightOption)
-        let optionTalker = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, talkKey: .rightOption)
+        let optionTalker = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, talkKey: .rightOption, dictationLanguage: .chinese)
         #expect(optionTalker.translationKey == .rightCommand)
-        let saved = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, talkKey: .fn, translationKey: .leftOption)
+        let saved = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, talkKey: .fn, translationKey: .leftOption, dictationLanguage: .chinese)
         #expect(saved.translationKey == .leftOption)
         // Never the talk key.
-        let clash = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, talkKey: .fn, translationKey: .fn)
+        let clash = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, talkKey: .fn, translationKey: .fn, dictationLanguage: .chinese)
         #expect(clash.translationKey == .rightOption)
     }
 
@@ -3013,7 +3070,8 @@ struct PushToTalkControllerTests {
             insert: inserter.insert,
             talkKey: .rightControl,
             saveTalkKey: { savedTalk.append($0) },
-            saveTranslationKey: { savedTranslation.append($0) }
+            saveTranslationKey: { savedTranslation.append($0) },
+            dictationLanguage: .chinese
         )
         controller.chooseTalkKey(.rightOption)
         #expect(controller.talkKey == .rightOption)
@@ -3039,7 +3097,8 @@ struct PushToTalkControllerTests {
             talkKey: .fn,
             saveTalkKey: { savedTalk.append($0) },
             translationKey: .rightOption,
-            saveTranslationKey: { savedTranslation.append($0) }
+            saveTranslationKey: { savedTranslation.append($0) },
+            dictationLanguage: .chinese
         )
         controller.startChoosingKey(for: .translation)
         #expect(controller.choosingKeySlot == .translation)
@@ -3064,7 +3123,7 @@ struct PushToTalkControllerTests {
     }
 
     @Test func recordingOneKeyStopsTheOther() {
-        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert)
+        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, dictationLanguage: .chinese)
         controller.startChoosingKey(for: .talk)
         controller.keyChoice(type: .flagsChanged, keyCode: TalkKey.leftCommand.keyCode, flags: [.maskCommand, TalkKey.leftCommand.downFlag])
         controller.startChoosingKey(for: .translation)
@@ -3109,7 +3168,8 @@ struct PushToTalkControllerTests {
             transcription: speech.transcription,
             insert: inserter.insert,
             talkKey: .rightControl,
-            saveTalkKey: { saved.append($0) }
+            saveTalkKey: { saved.append($0) },
+            dictationLanguage: .chinese
         )
         #expect(controller.hasChosenTalkKey == false)
         controller.chooseTalkKey(.rightControl)
@@ -3122,7 +3182,7 @@ struct PushToTalkControllerTests {
     @Test func theTalkKeyCanStartAndStopWithAPress() async throws {
         let controller = try await startedController()
         var savedModes: [TriggerMode] = []
-        let saving = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, saveTriggerMode: { mode, _ in savedModes.append(mode) })
+        let saving = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, saveTriggerMode: { mode, _ in savedModes.append(mode) }, dictationLanguage: .chinese)
         saving.setTriggerMode(.toggle, for: .talk)
         saving.setTriggerMode(.toggle, for: .talk)
         #expect(savedModes == [.toggle])
@@ -3168,7 +3228,7 @@ struct PushToTalkControllerTests {
 
     @Test func aRecordedShortcutBecomesTheKey() {
         var saved: [Hotkey] = []
-        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, saveTalkKey: { saved.append($0) })
+        let controller = PushToTalkController(capture: mic.capture, transcription: speech.transcription, insert: inserter.insert, saveTalkKey: { saved.append($0) }, dictationLanguage: .chinese)
         controller.startChoosingKey(for: .talk)
         let flags = CGEventFlags.maskCommand.union(CGEventFlags(rawValue: 0x08)).union(.maskShift)
         controller.keyChoice(type: .flagsChanged, keyCode: 0x38, flags: .maskShift)
