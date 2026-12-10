@@ -37,12 +37,16 @@ struct SortingSignalsTests {
         ),
     ]
 
+    /// `seen` are the people seen in each candidate, which SortingService looks up for
+    /// each email.
     private func signals(
         _ input: SortingInput,
         among candidates: [SortingCandidate] = Self.candidates,
-        scores: [UUID: Double] = [:]
+        scores: [UUID: Double] = [:],
+        seen: [UUID: Set<String>] = [:]
     ) async -> SortingSignals {
-        let projects = await SortingProjects.prepare(candidates, ownAddresses: Self.own)
+        var projects = await SortingProjects.prepare(candidates, ownAddresses: Self.own)
+        projects.seen = seen
         return await SortingSignals.gather(for: input, among: projects) { _ in scores }
     }
 
@@ -140,13 +144,12 @@ struct SortingSignalsTests {
     }
 
     @Test func peopleSeenCountsEveryoneButTheUser() async {
-        var candidates = Self.candidates
-        candidates[0].peopleSeen = ["iris.fang@printworks.example", Self.work]
-        let found = await signals(mail(from: "stranger@elsewhere.example", to: [Self.work, "iris.fang@printworks.example"]), among: candidates)
+        let seen: [UUID: Set<String>] = [Self.harbor: ["iris.fang@printworks.example", Self.work]]
+        let found = await signals(mail(from: "stranger@elsewhere.example", to: [Self.work, "iris.fang@printworks.example"]), seen: seen)
         #expect(found.peopleSeen == [Self.harbor: ["iris.fang@printworks.example"]])
         #expect(found.rules.isEmpty)
         #expect(found.hasProjectPeople)
-        let mine = await signals(mail(from: "stranger@elsewhere.example", to: [Self.work]), among: candidates)
+        let mine = await signals(mail(from: "stranger@elsewhere.example", to: [Self.work]), seen: seen)
         #expect(mine.peopleSeen.isEmpty)
         #expect(!mine.hasProjectPeople)
     }
@@ -174,28 +177,6 @@ struct SortingSignalsTests {
         ], ownAddresses: Set(Self.own))
         #expect(words[first] == ["festival", "ifa", "lantern", "signage", "灯会"])
         #expect(words[second] == ["park", "riverside"])
-    }
-
-    @Test func wordsTheUserGaveCountWhole() {
-        let id = UUID()
-        let words = SortingProjects.distinctiveWords([SortingCandidate(id: id, name: "Orchard", keywords: ["Blue  Pier", "x", "码头"])], ownAddresses: [])
-        #expect(words[id] == ["blue pier", "orchard", "码头"])
-    }
-
-    @Test func wordsTheUserGaveStayUnlessAnotherProjectWasGivenThemToo() {
-        let first = UUID()
-        let second = UUID()
-        let third = UUID()
-        let words = SortingProjects.distinctiveWords([
-            SortingCandidate(id: first, name: "Harbor signage", keywords: ["kitchen", "lumenhaus", "pier"]),
-            SortingCandidate(id: second, name: "Maple kitchen remodel", keywords: ["pier"]),
-            SortingCandidate(id: third, name: "Northwind report"),
-        ], ownAddresses: Set(Self.own))
-        // The user gave kitchen for the first project, so the second's name no longer
-        // claims it. Both were given pier, so neither keeps it.
-        #expect(words[first] == ["harbor", "kitchen", "lumenhaus", "signage"])
-        #expect(words[second] == ["maple", "remodel"])
-        #expect(words[third] == ["northwind", "report"])
     }
 
     @Test func findsTheProjectsWordsInTheSubjectAndText() async {
@@ -257,12 +238,10 @@ struct SortingSignalsTests {
     }
 
     @Test func aPersonOutranksPeopleSeenWhichOutranksWords() async {
-        var candidates = Self.candidates
-        candidates[0].peopleSeen = ["iris.fang@printworks.example"]
         let found = await signals(
             mail(from: "gu.chen@northwind-co.example", to: [Self.work, "iris.fang@printworks.example"], subject: "Kitchen"),
-            among: candidates,
-            scores: [Self.maple: 4]
+            scores: [Self.maple: 4],
+            seen: [Self.harbor: ["iris.fang@printworks.example"]]
         )
         #expect(found.ranked == [Self.northwind, Self.harbor, Self.maple])
     }

@@ -25,13 +25,17 @@ struct SortingPromptTests {
         )
     }
 
+    /// `seen` are the people seen in each candidate, which SortingService looks up for
+    /// each email.
     private func prompt(
         _ input: SortingInput,
         candidates: [SortingCandidate] = [Self.harbor, Self.maple],
         scores: [UUID: Double] = [:],
-        ownName: String? = "白露"
+        ownName: String? = "白露",
+        seen: [UUID: Set<String>] = [:]
     ) async -> SortingPrompt {
-        let projects = await SortingProjects.prepare(candidates, ownAddresses: [Self.own])
+        var projects = await SortingProjects.prepare(candidates, ownAddresses: [Self.own])
+        projects.seen = seen
         let signals = await SortingSignals.gather(for: input, among: projects) { _ in scores }
         return SortingPrompt(input: input, signals: signals, projects: projects, ownName: ownName)
     }
@@ -122,9 +126,12 @@ struct SortingPromptTests {
 
     @Test func signalsNameTheCandidatesByTheirIDs() async {
         var harbor = Self.harbor
-        harbor.peopleSeen = ["iris.fang@printworks.example"]
         harbor.fileNames = ["Sign_schedule.pdf"]
-        let built = await prompt(mail(subject: "Kitchen", attachments: ["sign_schedule.pdf"]), candidates: [harbor, Self.maple])
+        let built = await prompt(
+            mail(subject: "Kitchen", attachments: ["sign_schedule.pdf"]),
+            candidates: [harbor, Self.maple],
+            seen: [harbor.id: ["iris.fang@printworks.example"]]
+        )
         #expect(built.candidates == [harbor.id, Self.maple.id])
         #expect(built.text.contains("""
             Signals:

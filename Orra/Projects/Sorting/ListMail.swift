@@ -41,8 +41,9 @@ nonisolated struct ListMail: Sendable, Equatable {
     }
 
     /// The strongest sign that the email is list mail, or nil when there is none.
-    /// `sender` is the sender's lowercased address and `text` the email's own text.
-    func sign(sender: String, text: String) -> Sign? {
+    /// `sender` is the sender's lowercased address and `text` the email's own text, which
+    /// is read only when no header and no sender decides.
+    func sign(sender: String, text: @autoclosure () -> String) -> Sign? {
         if listIdentifier != nil {
             return .listID
         }
@@ -55,7 +56,7 @@ nonisolated struct ListMail: Sendable, Equatable {
         if Self.isNoReplySender(sender) {
             return .noReplySender
         }
-        if Self.hasUnsubscribeText(text) {
+        if Self.hasUnsubscribeText(text()) {
             return .unsubscribeText
         }
         return nil

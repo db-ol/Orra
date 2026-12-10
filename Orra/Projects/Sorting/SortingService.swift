@@ -360,7 +360,7 @@ final class SortingService {
             return nil
         }
         var kinds: [SortingCandidate.Rule] = [.sender(other)]
-        if let domain = Self.domain(of: other), Self.mayOffer(domain: domain, own: setup.own) {
+        if let domain = SortingText.domain(of: other), Self.mayOffer(domain: domain, own: setup.own) {
             kinds.append(.domain(domain))
         }
         let time = now()
@@ -388,6 +388,8 @@ final class SortingService {
         let owner: Owner
         /// The same addresses, to look up.
         let own: Set<String>
+        /// The reply rule of `owner`, built once for the setup rather than for each email.
+        let replyRule: ReplyRule
     }
 
     /// How a batch sorts its emails.
@@ -403,9 +405,8 @@ final class SortingService {
     private nonisolated struct Ruled: Sendable {
         var signals: SortingSignals
         var decision: SortingDecision
-        /// The prompt, when the decision waits for the model.
+        /// The prompt, when the decision waits for the model and the pass may ask it.
         var prompt: SortingPrompt?
-        var reply: ReplyRule.Decision
     }
 
     /// Counts and times of one batch, for the log.
@@ -470,8 +471,13 @@ final class SortingService {
         var projects = setup.projects
         projects.seen = people.isEmpty ? [:] : await lookups.peopleSeen(people)
         let thread = await lookups.thread(email)
+        // A pass of the rules alone never asks the model, so it needs no prompt.
+        var withPrompt = true
+        if case .again(_, true) = pass {
+            withPrompt = false
+        }
         let ruled = await Self.rules(
-            for: email, parent: parent, thread: thread,
+            for: email, parent: parent, withPrompt: withPrompt,
             projects: projects, owner: setup.owner, scores: lookups.scores)
         let before = email.decided
         var decision = ruled.decision
@@ -550,8 +556,9 @@ final class SortingService {
         } else {
             log.notSaved += 1
         }
-        await saves.reply(email.messageID, ruled.reply)
-        if ruled.reply == .noReply(.sentByUser) {
+        let reply = await Self.reply(for: email, thread: thread, rule: setup.replyRule)
+        await saves.reply(email.messageID, reply)
+        if reply == .noReply(.sentByUser) {
             // The user answered the earlier messages of the thread.
             for message in thread where message.date < email.date {
                 guard let sender = ProjectsAddress.normalized(message.sender), !setup.own.contains(sender) else { continue }
@@ -576,8 +583,9 @@ final class SortingService {
                 candidates[index].fileNames = await lookups.fileNames(candidates[index].id)
             }
             let projects = await SortingProjects.prepare(candidates, ownAddresses: own.sorted())
+            let replyRule = await Self.replyRule(ownAddresses: own.sorted(), ownName: owner.name)
             if generation == setupGeneration {
-                let fresh = Setup(projects: projects, owner: Owner(addresses: own.sorted(), name: owner.name), own: own)
+                let fresh = Setup(projects: projects, owner: Owner(addresses: own.sorted(), name: owner.name), own: own, replyRule: replyRule)
                 setup = fresh
                 return fresh
             }
@@ -600,14 +608,14 @@ final class SortingService {
 
     // MARK: Off the main actor
 
-    /// The rules' decision, the prompt when the decision waits for the model, and the reply
-    /// due mark. Off the main actor, since hygiene, the words and the full text search take
-    /// a while.
+    /// The rules' decision and, when the decision waits for the model and `withPrompt` is
+    /// true, the prompt. Off the main actor, since hygiene, the words and the full text
+    /// search take a while.
     @concurrent
     private nonisolated static func rules(
         for email: Email,
         parent: Filed?,
-        thread: [ThreadMessage],
+        withPrompt: Bool,
         projects: SortingProjects,
         owner: Owner,
         scores: @Sendable (String) async -> [UUID: Double]
@@ -625,12 +633,25 @@ final class SortingService {
             list: email.list)
         let signals = await SortingSignals.gather(for: input, among: projects, score: scores)
         let decision = SortingPolicy.decide(signals, model: nil)
-        let prompt = decision.waitsForModel ? SortingPrompt(input: input, signals: signals, projects: projects, ownName: owner.name) : nil
-        let reply = ReplyRule(ownAddresses: owner.addresses, ownName: owner.name).decision(
+        let prompt = withPrompt && decision.waitsForModel ? SortingPrompt(input: input, signals: signals, projects: projects, ownName: owner.name) : nil
+        return Ruled(signals: signals, decision: decision, prompt: prompt)
+    }
+
+    /// The reply due mark of the email, see ReplyRule. Off the main actor, since the rule
+    /// reads the email's text.
+    @concurrent
+    private nonisolated static func reply(for email: Email, thread: [ThreadMessage], rule: ReplyRule) async -> ReplyRule.Decision {
+        rule.decision(
             sender: email.sender, to: email.to, cc: email.cc, date: email.date,
             thread: thread.map { ReplyRule.Message(sender: $0.sender, date: $0.date) },
             list: email.list, text: email.text, subject: email.subject)
-        return Ruled(signals: signals, decision: decision, prompt: prompt, reply: reply)
+    }
+
+    /// The reply rule of the user. Off the main actor, since its name forms turn a Chinese
+    /// name into pinyin with a string transform, see `ReplyRule.nameForms(_:)`.
+    @concurrent
+    private nonisolated static func replyRule(ownAddresses: [String], ownName: String?) async -> ReplyRule {
+        ReplyRule(ownAddresses: ownAddresses, ownName: ownName)
     }
 
     /// The text through PromptHygiene, without the markers that stand where it took text
@@ -679,17 +700,11 @@ final class SortingService {
         return others.count == 1 ? others.first : nil
     }
 
-    private nonisolated static func domain(of address: String) -> String? {
-        guard let at = address.lastIndex(of: "@") else { return nil }
-        let domain = address[address.index(after: at)...]
-        return domain.isEmpty ? nil : String(domain)
-    }
-
     /// Whether a domain rule may be offered for the domain: not one of the user's own, and
     /// not a shared mail provider or a domain under one.
     private nonisolated static func mayOffer(domain: String, own: Set<String>) -> Bool {
-        let ownDomains = Set(own.compactMap(Self.domain(of:)))
-        return !ownDomains.contains(domain) && !sharedMailDomains.contains { domain == $0 || domain.hasSuffix("." + $0) }
+        let ownDomains = Set(own.compactMap(SortingText.domain(of:)))
+        return !ownDomains.contains(domain) && !ProjectSuggestions.isSharedProvider(domain)
     }
 
     private nonisolated static func seconds(_ duration: Duration) -> String {

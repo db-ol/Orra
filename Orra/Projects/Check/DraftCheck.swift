@@ -489,15 +489,8 @@ nonisolated enum DraftCheck {
         let text = folded.text
         let other = others.joined(separator: "\n\n").precomposedStringWithCompatibilityMapping
         let known = ([input.incomingText] + input.sourceTexts).joined(separator: "\n\n").precomposedStringWithCompatibilityMapping
-        func values(_ text: String) -> Set<String> {
-            Set(OutputChecks.numbers(in: text, skippingDatesAndCodes: false).map(\.value)
-                + OutputChecks.numbers(in: NumberRules.writingNumbersAsDigits(in: text), skippingDatesAndCodes: false).map(\.value))
-        }
-        func codes(_ text: String) -> Set<String> {
-            Set(OutputChecks.codes(in: text).map { OutputChecks.codeValue(text[$0]) })
-        }
-        let otherValues = values(other).subtracting(values(known))
-        let otherCodes = codes(other).subtracting(codes(known))
+        let otherValues = OutputChecks.values(in: other).subtracting(OutputChecks.values(in: known))
+        let otherCodes = OutputChecks.codeValues(in: other).subtracting(OutputChecks.codeValues(in: known))
         let thisYear = Calendar(identifier: .gregorian).component(.year, from: input.today)
         var found: [Range<String.Index>] = []
         for code in OutputChecks.codes(in: text) where otherCodes.contains(OutputChecks.codeValue(text[code])) {
@@ -554,11 +547,8 @@ nonisolated enum DraftCheck {
         let folded = OutputChecks.Folded(draft)
         let text = folded.text
         let incoming = input.incomingText.precomposedStringWithCompatibilityMapping
-        let incomingValues = Set(
-            OutputChecks.numbers(in: incoming, skippingDatesAndCodes: false).map(\.value)
-                + OutputChecks.numbers(in: NumberRules.writingNumbersAsDigits(in: incoming), skippingDatesAndCodes: false).map(\.value)
-        )
-        let incomingCodes = Set(OutputChecks.codes(in: incoming).map { OutputChecks.codeValue(incoming[$0]) })
+        let incomingValues = OutputChecks.values(in: incoming)
+        let incomingCodes = OutputChecks.codeValues(in: incoming)
         let thisYear = Calendar(identifier: .gregorian).component(.year, from: input.today)
         var found: [Range<String.Index>] = []
         for code in OutputChecks.codes(in: text) where !incomingCodes.contains(OutputChecks.codeValue(text[code])) {
