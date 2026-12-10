@@ -482,7 +482,7 @@ final class PushToTalkController {
         showsLiveText: Bool = false,
         saveShowsLiveText: @escaping (Bool) -> Void = { _ in },
         liveTextAllowed: @escaping () -> Bool = { true },
-        dictationLanguage: DictationLanguage = .chinese,
+        dictationLanguage: DictationLanguage,
         dictationLanguageFollows: Bool = false,
         saveDictationLanguage: @escaping (DictationLanguage) -> Void = { _ in },
         saveDictationLanguagePicked: @escaping () -> Void = {},
