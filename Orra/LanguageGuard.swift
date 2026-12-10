@@ -47,7 +47,7 @@ nonisolated enum LanguageGuard {
 
     /// Whether the text looks written in a language other than the dictation language and
     /// English.
-    static func isForeign(_ text: String, for language: DictationLanguage = .chinese) -> Bool {
+    static func isForeign(_ text: String, for language: DictationLanguage) -> Bool {
         verdict(on: text, for: language) == .foreign
     }
 
@@ -60,12 +60,22 @@ nonisolated enum LanguageGuard {
         language == .chinese || verdict(on: text, for: language) == .chineseOrEnglish
     }
 
+    /// The rule steps that take the text, from one verdict: whether the steps above take
+    /// it, and whether the English filler rule does. That one takes text in the dictation
+    /// language too, so um and uh leave a Japanese or Spanish sentence, but not text in a
+    /// language the user does not dictate in.
+    static func rules(for text: String, language: DictationLanguage) -> (chineseAndEnglish: Bool, englishFillers: Bool) {
+        guard language != .chinese else { return (true, true) }
+        let verdict = verdict(on: text, for: language)
+        return (verdict == .chineseOrEnglish, verdict != .foreign)
+    }
+
     /// For Chinese, the verdict Orra always had: other scripts from `otherScriptShare` of
     /// the letters on, kana among them, are foreign, and so is Latin text long enough to
     /// judge that is not English. For Japanese, kana and Han characters count as Japanese.
     /// For Spanish, Han characters and kana count as other scripts, and Latin text long
     /// enough to judge is Spanish, English or foreign, in that order.
-    static func verdict(on text: String, for language: DictationLanguage = .chinese) -> Verdict {
+    static func verdict(on text: String, for language: DictationLanguage) -> Verdict {
         var han = 0
         var latin = 0
         var kana = 0
