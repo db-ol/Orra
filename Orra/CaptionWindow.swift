@@ -264,13 +264,8 @@ struct CaptionView: View {
         .padding(.top, 30)
         .padding(.bottom, 12)
         .frame(minWidth: CaptionWindow.minimumSize.width, minHeight: CaptionWindow.minimumSize.height)
-        .alert("Download the model for translation?", isPresented: $cleanup.isConfirmingCaptionDownload) {
-            Button(CleanupLabels.downloadButton(cleanup.models.state, total: cleanup.models.manifest.totalBytes)) {
-                cleanup.confirmCaptionDownload()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The model comes from Hugging Face or a mirror. Your text stays on this Mac.")
+        .modelDownloadAlert("Download the model for translation?", isPresented: $cleanup.isConfirmingCaptionDownload, models: cleanup.models) {
+            cleanup.confirmCaptionDownload()
         }
     }
 

@@ -141,7 +141,7 @@ final class TranslationSpeech {
     @ObservationIgnored private var stoppable: Task<Void, Never>?
     /// Counts the stops, so queued work of an older generation does nothing.
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private let logger = Logger(subsystem: "io.github.db-ol.Orra", category: "speech")
+    @ObservationIgnored private let logger = Logger.speech
 
     /// The saved settings. Never the voice sample.
     nonisolated struct Settings: Equatable, Sendable {

@@ -391,7 +391,7 @@ final class PushToTalkController {
     ///   - saveTalkKey: Saves the key after the user changes it.
     ///   - talkKeyChosen: Whether the user has saved a talk key before.
     ///   - translationKey: The translation key, as saved, or nil for the default next to
-    ///     the talk key, see `TalkKey.defaultTranslationKey(talkKey:)`.
+    ///     the talk key, see `Hotkey.defaultTranslationKey(talkKey:)`.
     ///   - saveTranslationKey: Saves the translation key after it changes.
     ///   - secondTalkKey: The second talk key, as saved, or nil. One that is the talk key or
     ///     the translation key is dropped.
@@ -808,17 +808,10 @@ final class PushToTalkController {
         secondTalkKey.map(Hotkey.key)
     }
 
-    /// The keys the tap watches: the talk key, the second talk key when there is one, and the
-    /// translation key while translation is on.
+    /// The keys the tap watches, the keys of `modes`: the talk key, the second talk key when
+    /// there is one, and the translation key while translation is on.
     private var watchedKeys: Set<Hotkey> {
-        var keys: Set<Hotkey> = [talkKey]
-        if let secondTalkHotkey {
-            keys.insert(secondTalkHotkey)
-        }
-        if translationKeyIsOn {
-            keys.insert(translationKey)
-        }
-        return keys
+        Set(modes.keys)
     }
 
     /// The translation key waits before its press counts, as a left hand key does, so
@@ -1853,7 +1846,7 @@ final class PushToTalkController {
             }
             // Paste only into the app that was in front when the key was released.
             if let target, let current = frontmostApp(), current != target {
-                addNotice(String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation."))
+                addNotice(Self.appChangedNotice)
                 return
             }
             switch await insert(text) {
@@ -1874,9 +1867,9 @@ final class PushToTalkController {
                     onPasted(text, app, originalText, replacements)
                 }
             case .skippedPasswordField:
-                addNotice(String(localized: "Orra does not paste into password fields. Use Copy Last Dictation."))
+                addNotice(Self.passwordFieldNotice)
             case .skippedAppChanged:
-                addNotice(String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation."))
+                addNotice(Self.appChangedNotice)
             case .nothingToInsert:
                 break
             }
@@ -1924,9 +1917,9 @@ final class PushToTalkController {
         case .pasted, .nothingToInsert:
             break
         case .skippedPasswordField:
-            notices = [String(localized: "Orra does not paste into password fields. Use Copy Last Dictation.")]
+            notices = [Self.passwordFieldNotice]
         case .skippedAppChanged:
-            notices = [String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation.")]
+            notices = [Self.appChangedNotice]
         }
     }
 
@@ -1989,6 +1982,18 @@ final class PushToTalkController {
     /// translation.
     private func addNotice(_ note: String) {
         notices.append(note)
+    }
+
+    /// What the menu and the indicator say when another app came to the front before the
+    /// paste, so the text was not pasted.
+    private static var appChangedNotice: String {
+        String(localized: "Another app came to the front, so the text was not pasted. Use Copy Last Dictation.")
+    }
+
+    /// What the menu and the indicator say when the text would have gone into a password
+    /// field, so it was not pasted.
+    private static var passwordFieldNotice: String {
+        String(localized: "Orra does not paste into password fields. Use Copy Last Dictation.")
     }
 
     /// Off the main actor, since NLLanguageRecognizer reads the whole text.

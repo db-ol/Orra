@@ -357,7 +357,7 @@ final class TextCleanup {
     private func scheduleIdleUnload() {
         idleTimer?.cancel()
         idleTimer = nil
-        guard let idleUnloadDelay, needsModel, !isDictating, !captionsNeedModel, !projectsNeedModel, isLoaded else { return }
+        guard let idleUnloadDelay, mayUnloadWhileIdle else { return }
         idleTimer = Task { [weak self, sleep] in
             guard (try? await sleep(idleUnloadDelay)) != nil, !Task.isCancelled else { return }
             self?.unloadWhileIdle()
@@ -370,7 +370,7 @@ final class TextCleanup {
     /// load fills them again.
     private func unloadWhileIdle() {
         idleTimer = nil
-        guard needsModel, !isDictating, !captionsNeedModel, !projectsNeedModel, isLoaded else { return }
+        guard mayUnloadWhileIdle else { return }
         engineState = .unloadedWhileIdle
         Logger.rewrite.notice("Unloading the cleanup model after no dictation for \(self.idleUnloadDelay ?? .zero, privacy: .public)")
         enqueue { [engine] in await engine.unload() }
@@ -389,7 +389,18 @@ final class TextCleanup {
     /// Whether the model is wanted: cleanup, Polish or translation is on, captions run, or
     /// Projects holds it.
     var needsModel: Bool {
-        isOn || polishIsOn || translationIsOn || captionsNeedModel || projectsNeedModel
+        switchesNeedModel || captionsNeedModel || projectsNeedModel
+    }
+
+    /// Cleanup, Polish or translation is on.
+    private var switchesNeedModel: Bool {
+        isOn || polishIsOn || translationIsOn
+    }
+
+    /// Whether the idle timer may unload the model: cleanup, Polish or translation is on,
+    /// no dictation is under way, captions and Projects do not hold it, and it is loaded.
+    private var mayUnloadWhileIdle: Bool {
+        needsModel && !isDictating && !captionsNeedModel && !projectsNeedModel && isLoaded
     }
 
     /// True while the Projects window is open or a request of the user runs there, see
@@ -403,7 +414,7 @@ final class TextCleanup {
     /// Cleanup, Polish, translation and captions want the model during a dictation too, so
     /// with one of them on it loads at once.
     private var loadWaitsForDictation: Bool {
-        isDictating && projectsNeedModel && !isOn && !polishIsOn && !translationIsOn && !captionsNeedModel
+        isDictating && projectsNeedModel && !switchesNeedModel && !captionsNeedModel
     }
 
     /// Whether captions can translate now: they run and the model is in memory. Captions
@@ -584,7 +595,7 @@ final class TextCleanup {
         case .installed, .verifying:
             return true
         case .checking, .missing, .failed, .downloading:
-            if isOn || polishIsOn || translationIsOn || projectsAgreedToDownload {
+            if switchesNeedModel || projectsAgreedToDownload {
                 return true
             }
             isConfirmingProjectsDownload = true
@@ -607,7 +618,7 @@ final class TextCleanup {
     /// for. Otherwise the cancel stays under the switch it turns off, or in the caption
     /// window.
     var canCancelProjectsDownload: Bool {
-        !isOn && !polishIsOn && !translationIsOn && !captionsNeedModel
+        !switchesNeedModel && !captionsNeedModel
     }
 
     /// Cancel Download on the Projects page. The bytes stay for the next time, Projects
@@ -641,7 +652,7 @@ final class TextCleanup {
         if case .installed(let folder) = models.state {
             setOn(true)
             load(from: folder)
-        } else if polishIsOn || translationIsOn {
+        } else if switchesNeedModel {
             setOn(true)
         } else {
             isConfirmingDownload = true
@@ -661,7 +672,7 @@ final class TextCleanup {
             } else if engineState != .unloadedWhileIdle {
                 load(from: folder)
             }
-        } else if isOn || translationIsOn {
+        } else if switchesNeedModel {
             setPolishOn(true)
         } else {
             isConfirmingPolishDownload = true
@@ -693,7 +704,7 @@ final class TextCleanup {
             } else if engineState != .unloadedWhileIdle {
                 load(from: folder)
             }
-        } else if isOn || polishIsOn {
+        } else if switchesNeedModel {
             setTranslationOn(true)
         } else {
             isConfirmingTranslationDownload = true
@@ -885,23 +896,12 @@ final class TextCleanup {
         savePolish(on)
     }
 
-    /// The targets whose translation prompts are read ahead for a direction of a user who
-    /// dictates in Chinese: the fixed one, or both for the automatic direction, which picks
-    /// one per dictation. English first, since most dictations into Orra are Chinese. Each
-    /// takes about 0.8 s on the GPU and keeps about 110 MB, see docs/manual-testing.md.
-    nonisolated static func preparedTargets(_ direction: TranslationDirection) -> [TranslationTarget] {
-        preparedRoutes(direction, .chinese).map(\.target)
-    }
-
     /// The routes whose prompts are read ahead for a direction and a dictation language:
     /// the route of the direction as it acts for that language, see
-    /// TranslationDirection.effective(for:), or both of the language for Automatic.
+    /// TranslationDirection.effective(for:), or both of the language for Automatic. Each
+    /// takes about 0.8 s on the GPU and keeps about 110 MB, see docs/manual-testing.md.
     nonisolated static func preparedRoutes(_ direction: TranslationDirection, _ language: DictationLanguage) -> [TranslationRoute] {
-        switch direction.effective(for: language) {
-        case .automatic: language.translationRoutes
-        case .english: [TranslationRoute(language, into: .english)]
-        case .chinese, .japanese, .spanish: [TranslationRoute(language, into: language.translationLanguage)]
-        }
+        direction.fixedTarget(for: language).map { [TranslationRoute(language, into: $0)] } ?? language.translationRoutes
     }
 
     /// The routes whose prompts are read ahead for the translation key's direction while

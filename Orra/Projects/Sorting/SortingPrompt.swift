@@ -59,9 +59,7 @@ nonisolated struct SortingPrompt: Sendable, Equatable {
             ids[candidate.id] = Self.id(at: index)
         }
         let instructions = Self.instructions(ids: chosen.indices.map { Self.id(at: $0) }, ownName: ownName, ownAddresses: projects.ownAddresses)
-        text = "<|im_start|>system\n" + instructions + "<|im_end|>\n"
-            + "<|im_start|>user\n" + Self.user(input: input, signals: signals, chosen: chosen, ids: ids) + "<|im_end|>\n"
-            + "<|im_start|>assistant\n" + RewritePrompt.noThinking + Self.prefill
+        text = RewritePrompt.chat(system: instructions, user: Self.user(input: input, signals: signals, chosen: chosen, ids: ids), prefill: Self.prefill)
     }
 
     /// The candidate's name in the prompt: P1, P2 or P3.

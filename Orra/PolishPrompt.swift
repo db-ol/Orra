@@ -131,17 +131,15 @@ nonisolated enum PolishPrompt {
     /// The start of the answer, written into the prompt for the model.
     static let prefill = #"{"polished": ""#
 
-    /// The whole prompt of a style in Qwen3.5's chat format, as its chat template renders
-    /// it with the generation prompt and thinking turned off, followed by the prefill.
+    /// The whole prompt of a style in Qwen3.5's chat format, see
+    /// `RewritePrompt.chat(system:examples:user:prefill:)`.
     static func text(for transcript: String, style: PolishStyle) -> String {
-        var prompt = "<|im_start|>system\n" + system(style) + "<|im_end|>\n"
-        for example in examples(style) {
-            prompt += "<|im_start|>user\n" + user(example.transcript, style) + "<|im_end|>\n"
-            prompt += "<|im_start|>assistant\n" + RewritePrompt.json(key: "polished", example.polished) + "<|im_end|>\n"
-        }
-        prompt += "<|im_start|>user\n" + user(transcript, style) + "<|im_end|>\n"
-        prompt += "<|im_start|>assistant\n" + RewritePrompt.noThinking + prefill
-        return prompt
+        RewritePrompt.chat(
+            system: system(style),
+            examples: examples(style).map { (user: user($0.transcript, style), assistant: RewritePrompt.json(key: "polished", $0.polished)) },
+            user: user(transcript, style),
+            prefill: prefill
+        )
     }
 
     private static func user(_ transcript: String, _ style: PolishStyle) -> String {

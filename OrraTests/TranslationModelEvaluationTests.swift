@@ -88,7 +88,7 @@ struct TranslationModelEvaluationTests {
     }
 
     private static func run(_ source: String, into target: TranslationTarget, engine: RewriteEngine, usingPrefixCache: Bool) async -> Run {
-        guard TranslationStep.isWorthTranslating(source) else {
+        guard source.count <= TranslationStep.maximumLength, TranslationDirection.sourceLanguage(of: source) != nil else {
             return Run(source: source, result: nil, seconds: 0, completion: nil)
         }
         let call = StepModelCall()

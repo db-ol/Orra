@@ -84,8 +84,8 @@ nonisolated struct Project: Sendable, Equatable, Identifiable, Codable {
         self.mailboxes = mailboxes
     }
 
-    /// The project as sorting reads it. SortingService adds the people seen and the file
-    /// names.
+    /// The project as sorting reads it. SortingService adds the file names, and looks up
+    /// the people seen for each email.
     var candidate: SortingCandidate {
         SortingCandidate(
             id: id,

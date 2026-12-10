@@ -118,8 +118,8 @@ nonisolated enum CaptionTargetPreference {
     /// Automatic. With English and the dictation language as the only choices, the own
     /// language counts only when it is the dictation language.
     static func earlierTarget(direction: TranslationDirection, language: DictationLanguage, ownLanguage: DictationLanguage?) -> TranslationTarget {
-        if direction != .automatic, direction.fits(language) {
-            return direction == .english ? .english : language.translationLanguage
+        if let fixed = direction.fixedTarget(for: language) {
+            return fixed
         }
         if let own = ownLanguage?.translationLanguage, CaptionTarget.choices(for: language).contains(own) {
             return own

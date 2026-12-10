@@ -176,10 +176,9 @@ struct TranslationPairDirectionTests {
 
     /// Kana only Japanese has something to translate, and so does short Spanish.
     @Test func shortTextIsWorthTranslating() {
-        #expect(TranslationStep.isWorthTranslating("はい", in: .japanese))
-        #expect(!TranslationStep.isWorthTranslating("はい"))
-        #expect(TranslationStep.isWorthTranslating("Sí", in: .spanish))
-        #expect(!TranslationStep.isWorthTranslating("123", in: .spanish))
-        #expect(!TranslationStep.isWorthTranslating(String(repeating: "あ", count: 301), in: .japanese))
+        #expect(TranslationDirection.source(of: "はい", in: .japanese) != nil)
+        #expect(TranslationDirection.sourceLanguage(of: "はい") == nil)
+        #expect(TranslationDirection.source(of: "Sí", in: .spanish) != nil)
+        #expect(TranslationDirection.source(of: "123", in: .spanish) == nil)
     }
 }

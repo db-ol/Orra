@@ -118,18 +118,16 @@ nonisolated enum TranslationPrompt {
         text(for: transcript, into: .chinese(target))
     }
 
-    /// The whole prompt of a route in Qwen3.5's chat format, as its chat template renders
-    /// it with the generation prompt and thinking turned off, followed by the prefill. The
-    /// Chinese routes get their system text, examples and transcript as they always did.
+    /// The whole prompt of a route in Qwen3.5's chat format, see
+    /// `RewritePrompt.chat(system:examples:user:prefill:)`. The Chinese routes get their
+    /// system text, examples and transcript as they always did.
     static func text(for transcript: String, into route: TranslationRoute) -> String {
-        var prompt = "<|im_start|>system\n" + system(route) + "<|im_end|>\n"
-        for example in examples(route) {
-            prompt += "<|im_start|>user\n" + user(example.transcript, route.target) + "<|im_end|>\n"
-            prompt += "<|im_start|>assistant\n" + answer(cleaned: example.cleaned, translation: example.translation) + "<|im_end|>\n"
-        }
-        prompt += "<|im_start|>user\n" + user(Self.transcript(transcript, on: route), route.target) + "<|im_end|>\n"
-        prompt += "<|im_start|>assistant\n" + RewritePrompt.noThinking + prefill
-        return prompt
+        RewritePrompt.chat(
+            system: system(route),
+            examples: examples(route).map { (user: user($0.transcript, route.target), assistant: answer(cleaned: $0.cleaned, translation: $0.translation)) },
+            user: user(Self.transcript(transcript, on: route), route.target),
+            prefill: prefill
+        )
     }
 
     private static func user(_ transcript: String, _ target: TranslationTarget) -> String {

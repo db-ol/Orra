@@ -128,20 +128,18 @@ struct TranslationStepTests {
     /// Any Han character or Latin letter is worth translating, even a word, but digits and
     /// punctuation alone are not.
     @Test func shortTextIsTranslatedWhenItHasADirection() {
-        #expect(TranslationStep.isWorthTranslating("OK"))
-        #expect(TranslationStep.isWorthTranslating("好"))
-        #expect(!TranslationStep.isWorthTranslating(""))
-        #expect(!TranslationStep.isWorthTranslating("123"))
-        #expect(!TranslationStep.isWorthTranslating("3:30，！"))
+        #expect(TranslationDirection.sourceLanguage(of: "OK") != nil)
+        #expect(TranslationDirection.sourceLanguage(of: "好") != nil)
+        #expect(TranslationDirection.sourceLanguage(of: "") == nil)
+        #expect(TranslationDirection.sourceLanguage(of: "123") == nil)
+        #expect(TranslationDirection.sourceLanguage(of: "3:30，！") == nil)
     }
 
-    /// A long dictation gets more time, and one too long to wait for is not translated.
+    /// A long dictation gets more time.
     @Test func theTimeGrowsWithTheTextUpToTheLongestTranslated() {
         let longest = String(repeating: "会", count: TranslationStep.maximumLength)
         #expect(TranslationStep.timeout(for: "我们下周二开会。") == .milliseconds(3240))
         #expect(TranslationStep.timeout(for: longest) == .seconds(12))
-        #expect(TranslationStep.isWorthTranslating(longest))
-        #expect(!TranslationStep.isWorthTranslating(longest + "了"))
     }
 
     @Test func outcomesAreLoggedWithoutText() {

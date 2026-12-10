@@ -68,11 +68,7 @@ nonisolated enum TranslationDirection: String, CaseIterable, Sendable {
     /// The same for a text whose language the caller read already.
     func target(source: Source?, in language: DictationLanguage) -> TranslationTarget? {
         guard let source else { return nil }
-        switch effective(for: language) {
-        case .automatic: return source == .english ? language.translationLanguage : .english
-        case .english: return .english
-        case .chinese, .japanese, .spanish: return language.translationLanguage
-        }
+        return fixedTarget(for: language) ?? (source == .english ? language.translationLanguage : .english)
     }
 
     /// The route for a text of a user who dictates in `language` and the language of the
@@ -97,6 +93,16 @@ nonisolated enum TranslationDirection: String, CaseIterable, Sendable {
     /// Settings all follow it. Live Captions have their own target, see CaptionTarget.
     func effective(for language: DictationLanguage) -> TranslationDirection {
         fits(language) ? self : .automatic
+    }
+
+    /// The target a fixed choice translates into for a user who dictates in `language`,
+    /// nil for Automatic and for a choice that does not fit, see `effective(for:)`.
+    func fixedTarget(for language: DictationLanguage) -> TranslationTarget? {
+        switch effective(for: language) {
+        case .automatic: nil
+        case .english: .english
+        case .chinese, .japanese, .spanish: language.translationLanguage
+        }
     }
 
     /// The choices Settings offers for `language`: Automatic, English and the language.

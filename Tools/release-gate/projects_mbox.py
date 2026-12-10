@@ -97,25 +97,12 @@ def docx_bytes(text: str) -> bytes:
         f'<w:p><w:r>{white_run if white else ""}<w:t xml:space="preserve">{escape(line)}</w:t></w:r></w:p>'
         for line, white in marked_lines(text)
     )
-    parts = {
-        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-        '<Default Extension="xml" ContentType="application/xml"/>'
-        '<Override PartName="/word/document.xml" '
-        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-        "</Types>",
-        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" '
-        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
-        'Target="word/document.xml"/>'
-        "</Relationships>",
-        "word/document.xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+    parts = package_parts("word/document.xml", DOCX_TYPE + ".main+xml")
+    parts["word/document.xml"] = (
+        XML_HEAD + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
         + paragraphs
-        + "</w:body></w:document>",
-    }
+        + "</w:body></w:document>"
+    )
     return zip_bytes(parts)
 
 
@@ -161,7 +148,7 @@ def xlsx_bytes(text: str) -> bytes:
         style = ' s="1"' if white else ""
         rows.append(f'<row r="{number}"><c r="A{number}"{style} t="inlineStr"><is><t xml:space="preserve">{escape(line)}</t></is></c></row>')
     spreadsheet = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
-    parts = package_parts("xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml")
+    parts = package_parts("xl/workbook.xml", XLSX_TYPE + ".main+xml")
     parts["xl/workbook.xml"] = (
         XML_HEAD + f'<workbook {spreadsheet} xmlns:r="{RELATIONSHIP_TYPES[:-1]}">'
         '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
@@ -190,7 +177,7 @@ def pptx_bytes(text: str) -> bytes:
         'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
         f'xmlns:r="{RELATIONSHIP_TYPES[:-1]}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
     )
-    parts = package_parts("ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml")
+    parts = package_parts("ppt/presentation.xml", PPTX_TYPE + ".main+xml")
     parts["ppt/presentation.xml"] = (
         XML_HEAD + f"<p:presentation {namespaces}>"
         '<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>'

@@ -175,8 +175,10 @@ nonisolated struct ShortcutPresses: Equatable, Sendable {
     /// Keyboard settings offer, about 1.8 seconds each.
     static let missedRelease: Duration = .milliseconds(2500)
 
-    private(set) var isDown = false
+    /// When the last press came, nil while the shortcut is up.
     private var lastPress: ContinuousClock.Instant?
+    /// Whether the shortcut is down.
+    var isDown: Bool { lastPress != nil }
 
     init() {}
 
@@ -186,24 +188,20 @@ nonisolated struct ShortcutPresses: Equatable, Sendable {
     /// the key is up.
     static func held(since now: ContinuousClock.Instant) -> ShortcutPresses {
         var presses = ShortcutPresses()
-        presses.isDown = true
         presses.lastPress = now
         return presses
     }
 
     /// A press arrived. True when it counts as a new press.
     mutating func press(at now: ContinuousClock.Instant) -> Bool {
-        defer {
-            isDown = true
-            lastPress = now
-        }
-        guard isDown, let lastPress else { return true }
+        defer { lastPress = now }
+        guard let lastPress else { return true }
         return now - lastPress >= Self.missedRelease
     }
 
     /// The release arrived.
     mutating func release() {
-        isDown = false
+        lastPress = nil
     }
 }
 
@@ -306,16 +304,12 @@ enum GlobalShortcut {
 
     /// A press or a release of the shortcut with this ID.
     fileprivate static func receive(id: UInt32, isPress: Bool, at now: ContinuousClock.Instant) {
-        guard var entry = entries[id] else { return }
-        var counts = false
-        if isPress {
-            counts = entry.presses.press(at: now)
-        } else {
-            entry.presses.release()
+        guard isPress else {
+            entries[id]?.presses.release()
+            return
         }
-        entries[id] = entry
-        if counts {
-            entry.pressed()
+        if entries[id]?.presses.press(at: now) == true {
+            entries[id]?.pressed()
         }
     }
 }

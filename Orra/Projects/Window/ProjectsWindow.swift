@@ -48,9 +48,7 @@ final class ProjectsWindow {
         self.window = window
         willShow()
         runtime.windowOpened()
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        window.bringToFront()
     }
 
     /// Brings the window to the front with Edit Project open for a project, as Edit

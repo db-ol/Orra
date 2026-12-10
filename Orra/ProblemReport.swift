@@ -228,8 +228,8 @@ nonisolated enum ProblemReport {
     }
 
     /// One log entry as a line.
-    static func logLine(date: Date, level: String, category: String, message: String) -> String {
-        "\(timestamp(date)) \(level) [\(category)] \(message)"
+    static func logLine(date: Date, level: String, category: String, message: String, formatter: ISO8601DateFormatter) -> String {
+        "\(formatter.string(from: date)) \(level) [\(category)] \(message)"
     }
 
     /// The file name, such as Orra-Report-2026-10-10-153012.txt.
@@ -257,11 +257,17 @@ nonisolated enum ProblemReport {
         value ? "yes" : "no"
     }
 
-    private static func timestamp(_ date: Date) -> String {
+    /// The formatter of the report's times, such as 2026-10-10T15:30:12-07:00. Making one
+    /// costs far more than using it, so the lines of the log share one.
+    static func timestampFormatter() -> ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         formatter.timeZone = .current
-        return formatter.string(from: date)
+        return formatter
+    }
+
+    private static func timestamp(_ date: Date) -> String {
+        timestampFormatter().string(from: date)
     }
 
     // MARK: Crash reports

@@ -78,6 +78,36 @@ struct DictationPiecesTests {
         #expect(long.openSilenceSeconds == 0)
     }
 
+    /// After every read of 100 ms, the sentence being heard lies where the segmenter's open
+    /// sentence does, from a word too short for a sentence, through a pause too short to end
+    /// one, to a stretch cut at the limit.
+    @Test func theSentenceBeingHeardMatchesTheSegmenterAfterEveryRead() {
+        let audio = CaptionAudio.silence(0.5) + CaptionAudio.tone(0.3) + CaptionAudio.silence(1)
+            + CaptionAudio.tone(2) + CaptionAudio.silence(0.4) + CaptionAudio.tone(1.5) + CaptionAudio.silence(1)
+            + CaptionAudio.tone(14) + CaptionAudio.silence(1)
+        var cutter = DictationPieces()
+        var segmenter = CaptionSegmenter(settings: DictationPieces.settings)
+        var withSentence = 0
+        var index = 0
+        while index < audio.count {
+            let end = min(audio.count, index + 1_600)
+            let chunk = Array(audio[index..<end])
+            _ = cutter.append(chunk)
+            _ = segmenter.append(chunk)
+            let expected = segmenter.openSentence.map { sentence in
+                let start = Int((sentence.start * Double(Self.rate)).rounded())
+                return start..<(start + sentence.samples.count)
+            }
+            #expect(cutter.openSentence == expected)
+            if expected != nil {
+                withSentence += 1
+            }
+            index = end
+        }
+        // Most reads had a sentence being heard, so the comparison covered it.
+        #expect(withSentence > 100)
+    }
+
     /// A pass for the text on screen reads a sentence with at most a second before it,
     /// never from before the cut ahead of it, and at most 12.2 s.
     @Test func theShownAudioIsTheSentenceWithALeadIn() {

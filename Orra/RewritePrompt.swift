@@ -65,17 +65,30 @@ nonisolated enum RewritePrompt {
     /// the block for it, which its chat template does with thinking turned off.
     static let noThinking = "<think>\n\n</think>\n\n"
 
-    /// The whole prompt in Qwen3.5's chat format, as its chat template renders it with the
-    /// generation prompt and thinking turned off, followed by the prefill.
-    static func text(for transcript: String) -> String {
+    /// A prompt in Qwen3.5's chat format, as its chat template renders it with the
+    /// generation prompt and thinking turned off, followed by the prefill: the system turn,
+    /// a user turn and an assistant turn for each example, and the user turn the model
+    /// answers. Every prompt for the cleanup model is built with it, so the template is
+    /// written once.
+    static func chat(system: String, examples: [(user: String, assistant: String)] = [], user: String, prefill: String) -> String {
         var prompt = "<|im_start|>system\n" + system + "<|im_end|>\n"
         for example in examples {
-            prompt += "<|im_start|>user\n" + user(example.transcript) + "<|im_end|>\n"
-            prompt += "<|im_start|>assistant\n" + json(key: "cleaned", example.cleaned) + "<|im_end|>\n"
+            prompt += "<|im_start|>user\n" + example.user + "<|im_end|>\n"
+            prompt += "<|im_start|>assistant\n" + example.assistant + "<|im_end|>\n"
         }
-        prompt += "<|im_start|>user\n" + user(transcript) + "<|im_end|>\n"
+        prompt += "<|im_start|>user\n" + user + "<|im_end|>\n"
         prompt += "<|im_start|>assistant\n" + noThinking + prefill
         return prompt
+    }
+
+    /// The whole prompt in Qwen3.5's chat format, see `chat(system:examples:user:prefill:)`.
+    static func text(for transcript: String) -> String {
+        chat(
+            system: system,
+            examples: examples.map { (user: user($0.transcript), assistant: json(key: "cleaned", $0.cleaned)) },
+            user: user(transcript),
+            prefill: prefill
+        )
     }
 
     private static func user(_ transcript: String) -> String {

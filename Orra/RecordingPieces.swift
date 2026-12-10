@@ -80,12 +80,18 @@ nonisolated enum RecordingPieces {
     /// or the quiet before the key stopped the recording.
     static func transcript(of pieces: [TranscribedPiece], simplifying: Bool = true) -> (text: String, missing: Int) {
         let texts = pieces.compactMap { piece in
-            piece.text.map { text in
-                let guarded = TranscriptGuard.clean(text, audioSeconds: piece.seconds)
-                return simplifying ? ChineseText.simplified(guarded) : guarded
-            }
+            piece.text.map { Self.text(of: $0, seconds: piece.seconds, simplifying: simplifying) }
         }
         return (joined(texts), pieces.count(where: { $0.text == nil }))
+    }
+
+    /// The text of one piece as a dictation's: through TranscriptGuard for the `seconds` of
+    /// its audio and, when `simplifying`, into simplified characters. Captions, Transcribe
+    /// File and option B of the text shown while the user speaks, see LiveDictation, take
+    /// the text of each piece this way.
+    static func text(of raw: String, seconds: Double, simplifying: Bool) -> String {
+        let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
+        return simplifying ? ChineseText.simplified(guarded) : guarded
     }
 
     /// Joins texts the way their language needs, as the speech model spaces them within one

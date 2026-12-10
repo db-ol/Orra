@@ -30,6 +30,14 @@ nonisolated enum OutputChecks {
     /// read: the email, its thread and the excerpts of project files. A date without a
     /// year falls in the year that puts it closest to `today`.
     static func findings(in text: String, sources: [String], today: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> [Finding] {
+        findings(in: text, supported: Set(sources.flatMap { values(in: $0) }), today: today, calendar: calendar)
+    }
+
+    /// The findings in `text`, in the order they appear, where `supported` holds the number
+    /// values of the sources the model read, see `values(in:)`. A caller that checks several
+    /// texts against the same sources reads them once. A date without a year falls in the
+    /// year that puts it closest to `today`.
+    static func findings(in text: String, supported: Set<String>, today: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> [Finding] {
         let checked = NumberRules.writingNumbersAsDigits(in: text)
         var found: [(position: String.Index, finding: Finding)] = []
         let weekdays = weekdayMentions(in: checked)
@@ -44,12 +52,6 @@ nonisolated enum OutputChecks {
                 }
                 let range = min(date.range.lowerBound, pair.mention.range.lowerBound)..<end
                 found.append((range.lowerBound, Finding(kind: .dateWeekdayMismatch, text: String(checked[range]))))
-            }
-        }
-        var supported: Set<String> = []
-        for source in sources {
-            for form in [source, NumberRules.writingNumbersAsDigits(in: source)] {
-                supported.formUnion(numbers(in: form, skippingDatesAndCodes: false).map(\.value))
             }
         }
         for number in numbers(in: checked) where number.isAmount && !supported.contains(number.value) {
@@ -87,7 +89,7 @@ nonisolated enum OutputChecks {
         let original = SortingText.withoutFormatCharacters(text)
         let folded = Folded(original)
         let known = withholding?.precomposedStringWithCompatibilityMapping
-        let knownCodes = known.map { known in Set(codes(in: known).map { codeValue(known[$0]) }) }
+        let knownCodes = known.map { codeValues(in: $0) }
         var edits: [(Range<String.Index>, String)] = []
         let links = linkRanges(in: original)
         for link in links {
@@ -105,10 +107,7 @@ nonisolated enum OutputChecks {
             edits.append((link, shownHost ?? DraftCheck.placeholder(.link, language)))
         }
         if let known, let knownCodes {
-            let knownValues = Set(
-                numbers(in: known, skippingDatesAndCodes: false).map(\.value)
-                    + numbers(in: NumberRules.writingNumbersAsDigits(in: known), skippingDatesAndCodes: false).map(\.value)
-            )
+            let knownValues = values(in: known)
             var found: [Range<String.Index>] = []
             for code in codes(in: folded.text) where !knownCodes.contains(codeValue(folded.text[code])) {
                 found.append(code)
@@ -315,6 +314,13 @@ nonisolated enum OutputChecks {
         return numbers
     }
 
+    /// Every number value the text holds, those in dates and codes too, as written and with
+    /// Chinese numerals as digits. What a source supports.
+    static func values(in text: String) -> Set<String> {
+        Set(numbers(in: text, skippingDatesAndCodes: false).map(\.value)
+            + numbers(in: NumberRules.writingNumbersAsDigits(in: text), skippingDatesAndCodes: false).map(\.value))
+    }
+
     /// A number, with an optional currency before it, and an optional multiplier, currency,
     /// percent sign or score mark after it. Digits come in groups of three after commas,
     /// or in groups of three or four after spaces or hyphens, as account and phone numbers
@@ -364,6 +370,11 @@ nonisolated enum OutputChecks {
     /// A code in the one form codes are compared in: uppercase, without hyphens.
     static func codeValue(_ code: Substring) -> String {
         code.uppercased().filter { $0 != "-" }
+    }
+
+    /// The values of the codes the text holds, see `codeValue(_:)`.
+    static func codeValues(in text: String) -> Set<String> {
+        Set(codes(in: text).map { codeValue(text[$0]) })
     }
 
     private static let codePattern = try! NSRegularExpression(

@@ -97,7 +97,7 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
 
     /// Splits `text`, the visible text of an email with the subject `subject`.
     init(splitting text: String, subject: String = "") {
-        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let normalized = MIMEMessage.unixLines(text)
         var lines = normalized.split(separator: "\n", omittingEmptySubsequences: false)
         let isForward = Self.isForward(subject: subject)
         var own: [Substring] = []
@@ -124,11 +124,20 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
             if !line.allSatisfy(\.isWhitespace) {
                 afterAttribution = false
             }
-            if mayForward, Self.isForwardMarker(line), let next = Self.nextLineWithText(lines, after: index),
+            // Markers, separators, header lines and attributions are never longer than
+            // maximumMarkerLength, so a longer line is own text. A check meant for longer
+            // lines goes above this one.
+            if Self.trimmed(line).count > Self.maximumMarkerLength {
+                own.append(line)
+                index += 1
+                continue
+            }
+            let isMarker = mayForward && Self.isForwardMarker(line)
+            if isMarker, let next = Self.nextLineWithText(lines, after: index),
                Self.isQuoted(lines[next]), Self.headerField(Self.unquoted(lines[next])) != nil {
                 Self.unquote(&lines, from: next)
             }
-            if mayForward, let forward = Self.forward(lines, at: index, bySubject: isForward && starts.isEmpty) {
+            if mayForward, let forward = Self.forward(lines, at: index, isMarker: isMarker, bySubject: isForward && starts.isEmpty) {
                 starts.append((own.count, forward.lines, forward.header))
                 own += lines[index..<(index + forward.lines)]
                 index += forward.lines
@@ -322,8 +331,11 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
     /// ---------" or "下面是被转发的邮件：".
     private static func isForwardMarker(_ line: Substring) -> Bool {
         guard let words = markerWords(line) else { return false }
-        return forwardMarkerWords.contains(words.trimmingCharacters(in: CharacterSet(charactersIn: ":： ")))
+        return forwardMarkerWords.contains(words.trimmingCharacters(in: markerEdges))
     }
+
+    /// The colons and spaces around the words of a forward marker.
+    private static let markerEdges = CharacterSet(charactersIn: ":： ")
 
     private static let forwardMarkerWords: Set<String> = [
         "forwarded message", "begin forwarded message", "forwarded email", "forwarded mail", "forwarding message", "forwarding messages",
@@ -336,7 +348,9 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
     /// Whether an Outlook header block starts at `index`.
     private static func isHeaderBlock(_ lines: [Substring], at index: Int) -> Bool {
         let line = trimmed(lines[index])
-        guard line.count <= maximumMarkerLength, fromLabels.contains(where: { line.lowercased().hasPrefix($0) }) else { return false }
+        guard line.count <= maximumMarkerLength else { return false }
+        let lower = line.lowercased()
+        guard fromLabels.contains(where: { lower.hasPrefix($0) }) else { return false }
         for next in lines[(index + 1)..<min(lines.count, index + 4)] {
             let text = trimmed(next).lowercased()
             if sentLabels.contains(where: { text.hasPrefix($0) }) { return true }
@@ -371,11 +385,9 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
 
     /// The forwarded message that starts at `index`: the number of its marker and header
     /// lines, with the blank lines between them, and the values of its header. Nil when none
-    /// starts there. With `bySubject`, a separator or a header block followed by a header
-    /// line starts one too.
-    private static func forward(_ lines: [Substring], at index: Int, bySubject: Bool) -> (lines: Int, header: Forward)? {
-        let line = lines[index]
-        let isMarker = isForwardMarker(line)
+    /// starts there. `isMarker` tells whether the line at `index` is a forward marker. With
+    /// `bySubject`, a separator or a header block followed by a header line starts one too.
+    private static func forward(_ lines: [Substring], at index: Int, isMarker: Bool, bySubject: Bool) -> (lines: Int, header: Forward)? {
         let headerStart: Int
         if isMarker || (bySubject && isSeparator(lines, at: index)) {
             headerStart = index + 1
@@ -419,15 +431,21 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
     /// The field and the value of a header line of a forwarded message, such as
     /// "From: Mei Tan <mei.tan@orchard.example>" or "发送时间: 2026年10月12日 9:30", or nil.
     private static func headerField(_ line: Substring) -> (Field, String)? {
-        let text = line.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "*|")))
+        let text = line.trimmingCharacters(in: headerLineEdges)
         guard text.count <= maximumHeaderLineLength,
               let colon = text.prefix(24).firstIndex(where: { $0 == ":" || $0 == "：" }),
               let field = headerLabels[text[..<colon].filter { !$0.isWhitespace }.lowercased()]
         else { return nil }
         // QQ Mail ends the people's lines with a semicolon.
-        let value = text[text.index(after: colon)...].trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ";；")))
+        let value = text[text.index(after: colon)...].trimmingCharacters(in: headerValueEdges)
         return (field, value)
     }
+
+    /// What a header line may have around it, such as the stars of "*From:*" and the bars of
+    /// a table.
+    private static let headerLineEdges = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "*|"))
+    /// What a header value may have around it, such as the semicolon QQ Mail puts after it.
+    private static let headerValueEdges = CharacterSet.whitespaces.union(CharacterSet(charactersIn: ";；"))
 
     private static let headerLabels: [String: Field] = [
         "from": .sender, "发件人": .sender, "寄件人": .sender, "寄件者": .sender, "發件人": .sender, "差出人": .sender, "de": .sender,
@@ -459,10 +477,8 @@ nonisolated struct QuotedHistory: Sendable, Equatable {
     /// history that starts after them, as Outlook puts such a line above its header block.
     /// The first `keeping` lines stay.
     private static func moveTrailingRules(from own: inout [Substring], to quoted: inout [Substring], keeping: Int) {
-        var moved: [Substring] = []
-        while own.count > keeping, let last = own.last, last.allSatisfy(\.isWhitespace) || isRule(last) {
-            moved.insert(own.removeLast(), at: 0)
-        }
-        quoted += moved
+        let end = withoutTrailingRules(own[min(keeping, own.count)...]).endIndex
+        quoted += own[end...]
+        own.removeSubrange(end...)
     }
 }

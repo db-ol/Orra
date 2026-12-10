@@ -249,8 +249,7 @@ class PropertyListParser:
         return value
 
     def error(self, message):
-        line = self.text.count("\n", 0, self.pos) + 1
-        return ParseError(f"{PROJECT_FILE} line {line}: {message}")
+        return ParseError(f"{PROJECT_FILE} line {_line(self.text, self.pos)}: {message}")
 
     def skip(self):
         """Moves past white space and comments."""
@@ -1118,20 +1117,8 @@ def _arguments(code, opening):
 
 def _labels(arguments):
     """The label of each argument, None where it has none."""
-    segments = []
-    depth = 0
-    segment_start = 0
-    for index, character in enumerate(arguments):
-        if character in "([{":
-            depth += 1
-        elif character in ")]}":
-            depth -= 1
-        elif character == "," and depth == 0:
-            segments.append(arguments[segment_start:index])
-            segment_start = index + 1
-    segments.append(arguments[segment_start:])
     labels = []
-    for segment in segments:
+    for segment in _top_level_items(arguments):
         label = ARGUMENT_LABEL.match(segment)
         labels.append(label.group(1) if label else None)
     return labels

@@ -252,19 +252,24 @@ def load_run(spec: str, field: str = "text") -> tuple[str, dict[str, dict]]:
     return label, {clip_id: {**row, "text": row[field], **({"decode_seconds": row[seconds]} if seconds in row else {})} for clip_id, row in clips.items()}
 
 
+def totals(manifest: dict[str, dict], texts: dict[str, str], keep, lenient: bool = False) -> tuple[int, int, int]:
+    """Errors, reference tokens and clips over the texts whose clip keep accepts."""
+    errors = tokens = clips = 0
+    for clip_id, text in texts.items():
+        clip = manifest[clip_id]
+        if keep(clip):
+            found, count = clip_errors(clip, text, lenient)
+            errors, tokens, clips = errors + found, tokens + count, clips + 1
+    return errors, tokens, clips
+
+
 def metrics(manifest: dict[str, dict], texts: dict[str, str], lenient: bool = False) -> dict[str, float]:
     """Voxt's three error rates, rounded as Voxt rounds them, and the Japanese and Spanish
     ones, and the Korean and mixed ones, when the run has such clips. Lenient scores with the
     accepted spellings."""
     result = {}
     for name, keep in GROUPS.items():
-        errors = total = 0
-        for clip_id, text in texts.items():
-            clip = manifest[clip_id]
-            if keep(clip):
-                found, count = clip_errors(clip, text, lenient)
-                errors += found
-                total += count
+        errors, total, _ = totals(manifest, texts, keep, lenient)
         if total or name not in LANGUAGE_GROUPS:
             result[name] = round(errors / total, 5) if total else 0.0
     return result
@@ -276,12 +281,7 @@ def without_digits(manifest: dict[str, dict], texts: dict[str, str], lenient: bo
     mer_mixed, which is spontaneous speech, is left out."""
     result = {}
     for name, keep in GROUPS.items():
-        errors = total = clips = 0
-        for clip_id, text in texts.items():
-            clip = manifest[clip_id]
-            if keep(clip) and read_without_digits(clip):
-                found, count = clip_errors(clip, text, lenient)
-                errors, total, clips = errors + found, total + count, clips + 1
+        errors, total, clips = totals(manifest, texts, lambda clip: keep(clip) and read_without_digits(clip), lenient)
         if clips:
             result[name] = (round(errors / total, 5) if total else 0.0, clips)
     return result
@@ -292,11 +292,7 @@ def strata(manifest: dict[str, dict], texts: dict[str, str]) -> dict[str, tuple[
     with any output in any script instead, since they have no reference."""
     result = {}
     for stratum in STRATA + LANGUAGE_STRATA:
-        errors = total = clips = 0
-        for clip_id, text in texts.items():
-            if manifest[clip_id]["stratum"] == stratum:
-                found, count = clip_errors(manifest[clip_id], text)
-                errors, total, clips = errors + found, total + count, clips + 1
+        errors, total, clips = totals(manifest, texts, lambda clip: clip["stratum"] == stratum)
         if clips or stratum not in LANGUAGE_STRATA:
             result[stratum] = (errors / total if total else 0.0, clips)
     for stratum in EMPTY_STRATA:

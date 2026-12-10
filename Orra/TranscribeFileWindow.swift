@@ -39,9 +39,7 @@ final class TranscribeFileWindow: NSObject, NSWindowDelegate {
         let window = self.window ?? makeWindow()
         self.window = window
         willShow()
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        window.bringToFront()
     }
 
     private func makeWindow() -> NSWindow {

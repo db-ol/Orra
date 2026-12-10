@@ -119,7 +119,7 @@ nonisolated enum FillerRules {
             }
             if character.containsHan {
                 words.append(String(character))
-            } else if !character.isWhitespace, !isPunctuation(character) {
+            } else if !character.isWhitespace, !character.isPunctuation {
                 return false
             }
         }
@@ -329,9 +329,9 @@ nonisolated enum FillerRules {
     /// the ¿ or ¡ that opens a Spanish question or exclamation. Never next to Chinese
     /// punctuation, before other punctuation, or between Chinese or Japanese characters.
     private static func needsSpace(between last: Character, and next: Character) -> Bool {
-        if isPunctuation(next), !openingMarks.contains(next) { return false }
-        if last.isASCII, isPunctuation(last) { return true }
-        if isPunctuation(last) { return false }
+        if next.isPunctuation, !openingMarks.contains(next) { return false }
+        if last.isASCII, last.isPunctuation { return true }
+        if last.isPunctuation { return false }
         return isLatinLetterOrDigit(last) || isLatinLetterOrDigit(next) || (isHangul(last) && isHangul(next))
     }
 
@@ -390,7 +390,7 @@ nonisolated enum FillerRules {
             let word = Array(reply)
             let end = index + word.count
             guard end <= characters.count, Array(characters[index..<end]) == word else { continue }
-            if end == characters.count || isPunctuation(characters[end]) || characters[end].isWhitespace {
+            if end == characters.count || characters[end].isPunctuation || characters[end].isWhitespace {
                 return true
             }
         }
@@ -410,11 +410,7 @@ nonisolated enum FillerRules {
         while end + pair.count <= characters.count, Array(characters[end..<end + pair.count]) == pair {
             end += pair.count
         }
-        return end == characters.count || isPunctuation(characters[end])
-    }
-
-    private static func isPunctuation(_ character: Character) -> Bool {
-        character.isPunctuation
+        return end == characters.count || characters[end].isPunctuation
     }
 }
 

@@ -16,7 +16,6 @@ final class ProjectsWindowModel {
     nonisolated enum Notice: Equatable, Sendable {
         /// What Explain Message Selected in Mail found, when it found no email to show.
         case selection(ProjectsRuntime.SelectedMessage)
-        case projectNotSaved
         case projectNotForgotten
         case ruleNotSaved
         case ruleNotRemoved
@@ -251,9 +250,7 @@ final class ProjectsWindowModel {
 
     /// Exit Comparison, and every other end of the comparison.
     func endComparing() {
-        if isComparing {
-            isComparing = false
-        }
+        isComparing = false
     }
 
     /// Ends the comparison when the window shows no email, such as when the store no longer
@@ -522,9 +519,18 @@ final class ProjectsWindowModel {
         guard let id = projectToEdit else { return nil }
         projectToEdit = nil
         guard !presenting, pendingMove == nil, pendingExplain == nil, choosingFiles == nil,
-              let project = runtime.projectList.first(where: { $0.id == id }) else { return nil }
+              let project = runtime.project(id) else { return nil }
         place = .project(id)
         return project
+    }
+
+    /// Whether Explain or Explain Again can run for the email as its list shows it: not
+    /// while it is explained or its draft changes, not for an email without text, see
+    /// ProjectsWindowText.noText, and only while Projects is on. The email's header and the
+    /// sheet that chooses files ask this.
+    func canExplain(_ email: MailStore.Listed) -> Bool {
+        explaining[email.messageID] != .explaining && !emailModel(for: email.messageID).isBusy
+            && ProjectsWindowText.noText(email) == nil && runtime.phase == .on
     }
 
     /// Explains an email, on the user's click.

@@ -283,12 +283,12 @@ nonisolated enum Hotkey: Hashable, Sendable {
         }
     }
 
-    /// Whether holding it changes what a click does, see `TalkKey.modifiesClicks`.
+    /// Whether holding it changes what a click does, such as Control click opening a
+    /// context menu: it holds a modifier other than fn. A click during a hold of such a key
+    /// ends the hold. Clicking into a field while holding fn is a plain click, so an fn hold
+    /// goes on.
     var modifiesClicks: Bool {
-        switch self {
-        case .key(let key): key.modifiesClicks
-        case .combination(let combination): !combination.modifiers.subtracting(.fn).isEmpty
-        }
+        !modifiers.subtracting(.fn).isEmpty
     }
 
     /// Whether a press waits for `TalkKeyDetector.leftKeyDelay` before it records. A
@@ -410,10 +410,12 @@ nonisolated enum Hotkey: Hashable, Sendable {
         }
     }
 
-    /// The translation key Orra uses until the user picks one, see
-    /// `TalkKey.defaultTranslationKey(talkKey:)`. Right Option beside a combination.
+    /// The translation key Orra uses until the user picks one: right Option, next to the
+    /// default talk key, or right Command when the talk key is right Option. Either key is
+    /// a right hand modifier, so the left hand keeps its shortcuts. Right Option beside a
+    /// combination.
     static func defaultTranslationKey(talkKey: Hotkey) -> Hotkey {
-        .key(TalkKey.defaultTranslationKey(talkKey: talkKey.single ?? .rightControl))
+        talkKey == .key(.rightOption) ? .key(.rightCommand) : .key(.rightOption)
     }
 }
 
