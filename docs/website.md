@@ -104,8 +104,8 @@ The Download button points to
 https://github.com/db-ol/Orra/releases/latest/download/Orra.dmg, so every release must
 upload a copy of its DMG named Orra.dmg, as docs/releasing.md describes.
 
-The version under the top Download button is plain text, once in each page ("Version 0.7.2",
-"版本 0.7.2", "バージョン0.7.2" and "Versión 0.7.2"), next to the system requirements. After a
+The version under the top Download button is plain text, once in each page ("Version 0.7.3",
+"版本 0.7.3", "バージョン0.7.3" and "Versión 0.7.3"), next to the system requirements. After a
 release is published, change it in all four pages and merge, so the site never names a
 version that is not out yet. To find every place:
 
