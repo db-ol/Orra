@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import Orra
 
@@ -515,22 +514,5 @@ struct OfficeXMLTextTests {
         let workbook = head + #"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="\#(type.dropLast())">"#
             + "<sheets>\(list)</sheets></workbook>"
         return try Files.zip(texts: [("_rels/.rels", package), ("xl/workbook.xml", workbook), ("xl/_rels/workbook.xml.rels", relationships)] + parts, stored: true)
-    }
-
-    /// A clock that moves on by `step` each time it is read.
-    private final class SteppingClock: Sendable {
-        private let next = Mutex(ContinuousClock.now)
-        private let step: Duration
-
-        init(step: Duration) {
-            self.step = step
-        }
-
-        func now() -> ContinuousClock.Instant {
-            next.withLock { next in
-                defer { next += step }
-                return next
-            }
-        }
     }
 }

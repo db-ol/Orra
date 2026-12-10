@@ -311,9 +311,7 @@ struct TranslationSpeechTests {
         await speech.waitUntilDone()
         #expect(synthesizer.voices.withLock { $0 } == [3, nil])
         #expect(synthesizer.transcripts.withLock { $0 } == ["We met at noon.", nil])
-        for _ in 0..<100 where synthesizer.forgets.withLock({ $0 }) < 2 {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { synthesizer.forgets.withLock { $0 } >= 2 }
         #expect(synthesizer.forgets.withLock { $0 } == 2)
     }
 

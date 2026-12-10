@@ -188,13 +188,7 @@ struct WordSuggestionLearningTests {
         learning.onSuggest = { offered.append($0) }
         learning.onLearned = { learned.append($0) }
         learning.pasted("我用通一千问写代码", in: 42)
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where offered.isEmpty && quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads(until: { !offered.isEmpty })
         learning.isOn = false
         #expect(offered == [suggestion])
         #expect(learned.isEmpty)

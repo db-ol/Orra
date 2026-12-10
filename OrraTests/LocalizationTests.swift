@@ -11,10 +11,7 @@ struct LocalizationTests {
 
     /// The string catalogs in the source tree, keyed by name.
     private static func catalog(_ name: String) throws -> [String: [String: Any]] {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Orra/\(name).xcstrings")
+        let url = SourceTree.root.appendingPathComponent("Orra/\(name).xcstrings")
         let data = try Data(contentsOf: url)
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         return try #require(root["strings"] as? [String: [String: Any]])
@@ -181,15 +178,13 @@ struct LocalizationTests {
     /// another order shows up as a change after every build in Xcode.
     @Test(arguments: ["Localizable", "InfoPlist"])
     func catalogKeepsXcodesOrder(_ name: String) throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Orra/\(name).xcstrings")
+        let url = SourceTree.root.appendingPathComponent("Orra/\(name).xcstrings")
         let text = try String(contentsOf: url, encoding: .utf8)
         // The keys of "strings" are the only lines indented by four spaces that open an
         // object. Each is decoded as a JSON string to undo its escapes.
+        let keyLine = /\ {4}("(?:[^"\\]|\\.)*") : \{/
         let keys = try text.split(separator: "\n").compactMap { line -> String? in
-            guard let match = line.wholeMatch(of: /\ {4}("(?:[^"\\]|\\.)*") : \{/) else { return nil }
+            guard let match = line.wholeMatch(of: keyLine) else { return nil }
             return try JSONDecoder().decode(String.self, from: Data(match.output.1.utf8))
         }
         #expect(!keys.isEmpty)

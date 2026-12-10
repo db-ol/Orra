@@ -289,10 +289,7 @@ struct ProblemReportTests {
     }
 
     @Test func issueFormHasTheFieldsTheURLFills() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent(".github/ISSUE_TEMPLATE/bug_report.yml")
+        let url = SourceTree.root.appendingPathComponent(".github/ISSUE_TEMPLATE/bug_report.yml")
         let form = try String(contentsOf: url, encoding: .utf8)
         for id in ["what-happened", "version", "macos", "mac"] {
             #expect(form.contains("    id: \(id)\n"), "\(id)")
@@ -303,10 +300,7 @@ struct ProblemReportTests {
     /// about Projects to leave out mail, as Report a Problem does in a build that shows
     /// Projects. The field stays optional, since the link Orra builds does not fill it.
     @Test func issueFormAsksForProjectsReportsWithoutMail() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent(".github/ISSUE_TEMPLATE/bug_report.yml")
+        let url = SourceTree.root.appendingPathComponent(".github/ISSUE_TEMPLATE/bug_report.yml")
         let form = try String(contentsOf: url, encoding: .utf8)
         #expect(form.contains("    id: area\n"))
         #expect(form.contains("Projects (Preview)"))

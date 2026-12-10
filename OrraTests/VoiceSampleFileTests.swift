@@ -264,9 +264,7 @@ struct VoiceSampleFileTests {
         #expect(speech.voiceSeconds == 3)
 
         let second = Task { await speech.useVoice(Self.fourSeconds, remember: true) }
-        for _ in 0..<400 where !speech.isListeningToVoice {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { speech.isListeningToVoice }
         // The sample before it is never written.
         await speech.waitForVoiceFile()
         #expect(!speech.remembersVoice)
@@ -278,9 +276,7 @@ struct VoiceSampleFileTests {
         #expect(try await saved() == Self.fourSeconds)
 
         let third = Task { await speech.useVoice(Self.threeSeconds, remember: false) }
-        for _ in 0..<400 where !speech.isListeningToVoice {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { speech.isListeningToVoice }
         await speech.waitForVoiceFile()
         #expect(!speech.remembersVoice)
         #expect(!file.exists)
@@ -309,9 +305,7 @@ struct VoiceSampleFileTests {
             return "We met at noon."
         })
         let use = Task { await speech.useVoice(Self.fourSeconds, remember: true) }
-        for _ in 0..<400 where !speech.isListeningToVoice {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { speech.isListeningToVoice }
         #expect(speech.isListeningToVoice)
         speech.setRemembersVoice(true)
         speech.setRemembersVoice(false)
@@ -630,7 +624,7 @@ struct VoiceSampleFileTests {
     /// The code that keeps the sample on disk has no logger and prints nothing, and the
     /// log lines of Speak Translation name lengths and reasons, never the audio or the words.
     @Test func neitherTheAudioNorTheWordsAreLogged() throws {
-        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Orra")
+        let folder = SourceTree.root.appendingPathComponent("Orra")
         let fileSource = try String(contentsOf: folder.appendingPathComponent("VoiceSampleFile.swift"), encoding: .utf8)
         for call in ["Logger", "logger", "print(", "NSLog", "os_log", "ProblemReport"] {
             #expect(!fileSource.contains(call), "VoiceSampleFile.swift uses \(call)")

@@ -37,9 +37,7 @@ struct ProjectsChooseFilesTests {
         try Data("drawing".utf8).write(to: folder.appendingPathComponent("Drawings/lobby.dwg"))
         let kiln = Project(name: "Kiln studio", folders: [try Project.bookmark(of: folder)])
         try await runtime.add(kiln)
-        for _ in 0..<2_000 where runtime.indexReport(kiln.id).map({ $0.indexed != 2 || $0.isIndexing }) ?? true {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.indexReport(kiln.id).map { $0.indexed == 2 && !$0.isIndexing } ?? false }
         let harborFolder = try #require(await runtime.folderRoots(of: harbor.id)?.folders.first)
         let kilnFolder = try #require(await runtime.folderRoots(of: kiln.id)?.folders.first)
         return Projects(fixture: fixture, harbor: harbor, kiln: kiln, harborFolder: harborFolder, kilnFolder: kilnFolder)
@@ -286,9 +284,7 @@ struct ProjectsChooseFilesTests {
         #expect(choice.notice == .reading("brief.md"))
         choice.toggle(try #require(choice.sections.last?.rows.first))
         #expect(choice.ticks.isEmpty && choice.notice == nil)
-        for _ in 0..<2_000 where runtime.indexReport(projects.harbor.id).map({ $0.indexed != 2 || $0.isIndexing }) ?? true {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.indexReport(projects.harbor.id).map { $0.indexed == 2 && !$0.isIndexing } ?? false }
         await choice.load()
         #expect(choice.ticks.isEmpty && choice.notice == nil && choice.scrollTarget == nil)
         #expect(!choice.isTicked(try Self.row("brief.md", in: choice)))
@@ -325,9 +321,7 @@ struct ProjectsChooseFilesTests {
         #expect(runtime.projectList.first { $0.id == projects.harbor.id }?.folders.count == 2)
         // Chosen at once, under the files Projects has not read until the index lists it.
         #expect(choice.sections.last?.kind == .notRead)
-        for _ in 0..<2_000 where runtime.indexReport(projects.harbor.id).map({ $0.indexed != 2 || $0.isIndexing }) ?? true {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.indexReport(projects.harbor.id).map { $0.indexed == 2 && !$0.isIndexing } ?? false }
         await choice.load()
         #expect(choice.notice == .chosen("brief.md"))
         #expect(choice.sections.allSatisfy { $0.kind != .notRead })

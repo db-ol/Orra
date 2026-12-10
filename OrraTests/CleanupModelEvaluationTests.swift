@@ -34,13 +34,8 @@ struct CleanupModelEvaluationTests {
     }
 
     private static func cases(_ file: String, expected key: String) throws -> [Case] {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Tools/rewrite-eval/\(file)")
-        return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map { line in
-            let object = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
-            return Case(id: try #require(object["id"] as? String), input: try #require(object["input"] as? String), expected: try #require(object[key] as? String), alsoExpected: object["\(key)_also"] as? [String] ?? [])
+        try RewriteEvalFiles.objects(file).map { object in
+            Case(id: try #require(object["id"] as? String), input: try #require(object["input"] as? String), expected: try #require(object[key] as? String), alsoExpected: object["\(key)_also"] as? [String] ?? [])
         }
     }
 

@@ -22,10 +22,7 @@ struct SupportTests {
     /// same tokens for each text and the same errors for each reference and hypothesis, or
     /// the tokens a case lists under transcript_scoring where the two differ on purpose.
     @Test func scoringAgreesWithTheSpeechEvaluationScorer() throws {
-        let file = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Tools/speech-eval/token-cases.jsonl")
+        let file = SourceTree.root.appendingPathComponent("Tools/speech-eval/token-cases.jsonl")
         let cases = try RewriteEvalFiles.objects(file)
         #expect(cases.count >= 30)
         for item in cases {

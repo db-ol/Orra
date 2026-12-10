@@ -44,14 +44,7 @@ struct DictationTimingsTests {
         var reported: [DictationTimings] = []
         controller.onTimings = { reported.append($0) }
         await controller.loadModel()
-        controller.handle(.pressed(isRepeat: false))
-        for _ in 0..<1_000 where !mic.calls.contains("start") {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        controller.handle(.released)
-        for _ in 0..<1_000 where controller.state != .idle {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await mic.dictate(controller)
         #expect(inserter.inserted.count == 1)
         let timings = try #require(reported.first)
         #expect(reported.count == 1)
@@ -83,14 +76,7 @@ struct DictationTimingsTests {
         var reported: [DictationTimings] = []
         controller.onTimings = { reported.append($0) }
         await controller.loadModel()
-        controller.handle(.pressed(isRepeat: false))
-        for _ in 0..<1_000 where !mic.calls.contains("start") {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        controller.handle(.released)
-        for _ in 0..<1_000 where controller.state != .idle {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await mic.dictate(controller)
         #expect(inserter.inserted == ["你好，今天下午开会"])
         let timings = try #require(reported.first)
         #expect(Set(timings.durations.keys) == Set(DictationTimings.Step.allCases).subtracting([.cleanupWait]))
@@ -115,14 +101,7 @@ struct DictationTimingsTests {
         var reported = 0
         controller.onTimings = { _ in reported += 1 }
         await controller.loadModel()
-        controller.handle(.pressed(isRepeat: false))
-        for _ in 0..<1_000 where !mic.calls.contains("start") {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        controller.handle(.released)
-        for _ in 0..<1_000 where controller.state != .idle {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await mic.dictate(controller)
         #expect(inserter.inserted.isEmpty)
         #expect(reported == 0)
     }

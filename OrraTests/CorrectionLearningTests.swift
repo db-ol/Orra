@@ -57,6 +57,17 @@ final class ScriptedField {
             }
         )
     }
+
+    /// Waits until the reads have stopped for a while, or until `done` holds.
+    func waitForReads(until done: () -> Bool = { false }) async {
+        var lastReads = -1
+        var quiet = 0
+        for _ in 0..<1_000 where !done() && quiet < 40 {
+            try? await Task.sleep(for: .milliseconds(5))
+            quiet = reads == lastReads ? quiet + 1 : 0
+            lastReads = reads
+        }
+    }
 }
 
 @MainActor
@@ -73,13 +84,7 @@ struct CorrectionWatcherTests {
         watcher.watch(pasted: pasted, in: pid) { found = $0; _ = $1 }
         // Waits until a correction comes, or the reads have stopped for a while, since the
         // comparison runs off the main actor.
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where found == nil && quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads(until: { found != nil })
         return found
     }
 
@@ -115,13 +120,7 @@ struct CorrectionWatcherTests {
             watcher.watch(pasted: "不在这里", in: 42) { _, _ in }
         }
         watcher.watch(pasted: "我在用克劳德写代码", in: field.ownProcess) { _, _ in }
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         #expect(field.reads == 1 + CorrectionWatcher.readings + CorrectionWatcher.maximumWatches - 1)
         watcher.stop()
     }
@@ -199,13 +198,7 @@ struct CorrectionWatcherTests {
         hold.waiting?.resume()
         try await eventually { !found.isEmpty && field.reads >= 2 + CorrectionWatcher.maximumWatches }
         // Then a while without readings, in which a reading too many would show.
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         #expect(found == [Correction(heard: "克劳德", corrected: "Claude")])
         // Two readings of its own, then one of each new watch, which finds no paste.
         #expect(field.reads == 2 + CorrectionWatcher.maximumWatches)
@@ -274,13 +267,7 @@ struct CorrectionWatcherTests {
             found.append(correction.correction)
             readsWhenFound = readsWhenFound ?? field.reads
         }
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         #expect(found == [Correction(heard: "克劳德", corrected: "Claude")])
         // The fix is the third read, reported after three quiet readings, not after 180.
         #expect(readsWhenFound == 3 + CorrectionWatcher.quietReadings)
@@ -299,13 +286,7 @@ struct CorrectionWatcherTests {
             removeFromVocabulary: { word in vocabulary.words.removeAll { $0 == word } }
         )
         learning.pasted("我在用克劳德写代码", in: 42)
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         #expect(learning.store.entries.map(\.correction) == [Correction(heard: "克劳德", corrected: "Claude")])
         #expect(vocabulary.words == ["Claude"])
     }
@@ -316,13 +297,7 @@ struct CorrectionWatcherTests {
         let watcher = CorrectionWatcher(environment: field.environment)
         var reports: [(Correction, Correction?)] = []
         watcher.watch(pasted: "我在用克劳德写代码", in: 42) { reports.append(($0.correction, $1?.correction)) }
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         let first = Correction(heard: "克劳德", corrected: "Claud")
         #expect(reports.map(\.0) == [first, Correction(heard: "克劳德", corrected: "Claude")])
         #expect(reports.map(\.1) == [nil, first])
@@ -334,13 +309,7 @@ struct CorrectionWatcherTests {
         let watcher = CorrectionWatcher(environment: field.environment)
         var reports: [(Finding, Finding?)] = []
         watcher.watch(pasted: pasted, in: 42) { reports.append(($0, $1)) }
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         // The word first, once the field was quiet, then the offered name on its own.
         #expect(reports.map(\.0.correction) == [
             Correction(heard: "克劳德", corrected: "Claude"),
@@ -355,13 +324,7 @@ struct CorrectionWatcherTests {
         let watcher = CorrectionWatcher(environment: field.environment)
         var reports: [Finding] = []
         watcher.watch(pasted: pasted, in: 42) { reports.append($0); _ = $1 }
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         #expect(reports.map(\.isWord) == [false, true])
     }
 
@@ -370,13 +333,7 @@ struct CorrectionWatcherTests {
         let watcher = CorrectionWatcher(environment: field.environment)
         var reports: [(Finding, Finding?)] = []
         watcher.watch(pasted: pasted, in: 42) { reports.append(($0, $1)) }
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         return reports
     }
 
@@ -600,13 +557,7 @@ struct CorrectionLearningTests {
         learning.onLearned = { learned.append($0) }
         learning.onSuggest = { offered.append($0) }
         learning.pasted(pasted, in: 42)
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
+        await field.waitForReads()
         learning.isOn = false
         #expect(learned.map(\.correction) == [pair])
         #expect(offered.isEmpty)
@@ -625,7 +576,7 @@ struct CorrectionLearningTests {
         learning.onLearned = { learned.append($0) }
         learning.onSuggest = { offered.append($0) }
         learning.pasted(pasted, in: 42)
-        await waitForReads(field)
+        await field.waitForReads()
         learning.isOn = false
         #expect(learned.map(\.correction) == [pair])
         #expect(offered.isEmpty)
@@ -645,7 +596,7 @@ struct CorrectionLearningTests {
         learning.onLearned = { learned.append($0) }
         learning.onSuggest = { offered.append($0) }
         learning.pasted(pasted, in: 42)
-        await waitForReads(field)
+        await field.waitForReads()
         learning.isOn = false
         #expect(learned.map(\.correction) == [pair])
         #expect(offered.isEmpty)
@@ -667,24 +618,13 @@ struct CorrectionLearningTests {
         learning.onLearned = { learned.append($0) }
         learning.onSuggest = { offered.append($0) }
         learning.pasted(pasted, in: 42)
-        await waitForReads(field)
+        await field.waitForReads()
         #expect(learned.map(\.correction) == [windows])
         #expect(offered.isEmpty)
         #expect(vocabulary.words == ["Windows11"])
         #expect(learning.store.entries.map(\.correction) == [windows])
         #expect(WordReplacement.usablePairs(learning.replacementPairs, vocabulary: vocabulary.words, ordinary: OrdinaryWords([])) == [windows])
         learning.isOn = false
-    }
-
-    /// Waits until the field's reads have stopped for a while.
-    private func waitForReads(_ field: ScriptedField) async {
-        var lastReads = -1
-        var quiet = 0
-        for _ in 0..<1_000 where quiet < 40 {
-            try? await Task.sleep(for: .milliseconds(5))
-            quiet = field.reads == lastReads ? quiet + 1 : 0
-            lastReads = field.reads
-        }
     }
 
     /// After a cleanup, a fix of a word the speech model wrote is learned, and a fix of a
@@ -694,7 +634,7 @@ struct CorrectionLearningTests {
         let field = ScriptedField([cleaned, cleaned, "我在用Claude写代码"])
         let learning = makeLearning(isOn: true, field: field)
         learning.pasted(cleaned, in: 42, beforeCleanup: "我在用那个克劳德写代码")
-        await waitForReads(field)
+        await field.waitForReads()
         #expect(accepted(learning) == [pair])
 
         // Here the cleanup model wrote 克劳德, so fixing it teaches nothing about the speech.
@@ -702,7 +642,7 @@ struct CorrectionLearningTests {
         let vocabulary = VocabularyBox()
         let second = makeLearning(isOn: true, field: other, vocabulary: vocabulary)
         second.pasted(cleaned, in: 42, beforeCleanup: "我在用 cloud 写代码")
-        await waitForReads(other)
+        await other.waitForReads()
         #expect(second.store.entries.isEmpty)
         #expect(vocabulary.words.isEmpty)
     }
@@ -718,7 +658,7 @@ struct CorrectionLearningTests {
             await Task.yield()
         }
         learning.pastedOriginal(replacing: cleaned)
-        await waitForReads(field)
+        await field.waitForReads()
         #expect(field.reads < 3)
         #expect(learning.store.entries.isEmpty)
     }
@@ -761,7 +701,7 @@ struct CorrectionLearningTests {
         let learning = makeLearning(isOn: true, field: field, vocabulary: vocabulary)
         learning.record(pair)
         learning.pasted(pasted, in: 42, replacements: [replacedClaude])
-        await waitForReads(field)
+        await field.waitForReads()
         #expect(learning.store.entries.isEmpty)
         #expect(learning.replacementPairs.isEmpty)
         #expect(vocabulary.words == ["Claude"])
@@ -778,7 +718,7 @@ struct CorrectionLearningTests {
         learning.record(old)
         #expect(learning.replacementPairs == [old])
         learning.pasted(pasted, in: 42, replacements: [Replacement(span: 3..<8, heard: "Qwen2", corrected: "Qwen3", pair: old)])
-        await waitForReads(field)
+        await field.waitForReads()
         #expect(learning.store.entries.isEmpty)
         #expect(learning.replacementPairs.isEmpty)
         #expect(vocabulary.words == ["Qwen3"])
@@ -797,7 +737,7 @@ struct CorrectionLearningTests {
         let learning = makeLearning(isOn: true, field: field, vocabulary: vocabulary)
         learning.record(old)
         learning.pasted(pasted, in: 42, replacements: [Replacement(span: 3..<8, heard: "GPT4", corrected: "GPT-5", pair: old)])
-        await waitForReads(field)
+        await field.waitForReads()
         #expect(Set(accepted(learning)) == [old, new])
         #expect(WordReplacement.usablePairs(learning.replacementPairs, vocabulary: vocabulary.words, ordinary: OrdinaryWords([])) == [new])
     }
@@ -811,7 +751,7 @@ struct CorrectionLearningTests {
         let learning = makeLearning(isOn: true, field: field, vocabulary: vocabulary)
         learning.record(pair)
         learning.pasted(pasted, in: 42, replacements: [replacedClaude])
-        await waitForReads(field)
+        await field.waitForReads()
         let clyde = Correction(heard: "克劳德", corrected: "Clyde")
         #expect(Set(accepted(learning)) == [pair, clyde])
         #expect(vocabulary.words == ["Claude", "Clyde"])
@@ -827,7 +767,7 @@ struct CorrectionLearningTests {
         let learning = makeLearning(isOn: true, field: field, vocabulary: vocabulary)
         learning.record(pair)
         learning.pasted(cleaned, in: 42, beforeCleanup: "我在用Claude写代码", replacements: [replacedClaude])
-        await waitForReads(field)
+        await field.waitForReads()
         #expect(accepted(learning) == [pair])
         #expect(vocabulary.words == ["Claude"])
     }

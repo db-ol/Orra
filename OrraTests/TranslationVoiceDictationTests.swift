@@ -47,14 +47,6 @@ struct TranslationVoiceDictationTests {
         return controller
     }
 
-    private func dictate(_ controller: PushToTalkController, with key: TalkKey, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        let starts = mic.calls.filter { $0 == "start" }.count
-        controller.handle(.pressed(isRepeat: false), key: .key(key))
-        try await waitUntil({ mic.calls.filter { $0 == "start" }.count > starts }, sourceLocation: sourceLocation)
-        controller.handle(.released, key: .key(key))
-        try await waitUntil({ controller.state == .idle }, sourceLocation: sourceLocation)
-    }
-
     /// A voice sample for Speak Translation is written down by the speech model at 16 kHz,
     /// without the vocabulary and without a paste, and only once the model is loaded. A
     /// silent sample gives no words.
@@ -90,7 +82,7 @@ struct TranslationVoiceDictationTests {
     @Test func theTranslationIsSpokenAndPasted() async throws {
         let voice = Recorder()
         let controller = await controller(PushToTalkControllerTests.FakeTranslation(), voice: voice)
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(voice.spoken == ["en We have a meeting next Tuesday."])
         #expect(inserter.inserted == ["We have a meeting next Tuesday."])
         #expect(controller.lastTranscript == "We have a meeting next Tuesday.")
@@ -101,7 +93,7 @@ struct TranslationVoiceDictationTests {
         let voice = Recorder()
         voice.alsoPastes = false
         let controller = await controller(PushToTalkControllerTests.FakeTranslation(), voice: voice)
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(voice.spoken == ["en We have a meeting next Tuesday."])
         #expect(inserter.inserted.isEmpty)
         #expect(controller.lastTranscript == "We have a meeting next Tuesday.")
@@ -115,16 +107,16 @@ struct TranslationVoiceDictationTests {
         voice.alsoPastes = false
         let translation = PushToTalkControllerTests.FakeTranslation(answer: #"{"cleaned": "我们下周二开会。", "translation": "We have a meeting next Tuesday at 3."}"#)
         let controller = await controller(translation, voice: voice)
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(voice.spoken.isEmpty)
         #expect(inserter.inserted.count == 1)
         #expect(controller.notice == "This dictation was pasted without translation.")
-        try await dictate(controller, with: .rightControl)
+        try await mic.dictate(controller, with: .rightControl)
         #expect(voice.spoken.isEmpty)
         #expect(inserter.inserted.count == 2)
         translation.shared.answer.withLock { $0 = #"{"cleaned": "我们下周二开会。", "translation": "We have a meeting next Tuesday."}"# }
         voice.speaks = false
-        try await dictate(controller, with: .rightOption)
+        try await mic.dictate(controller, with: .rightOption)
         #expect(voice.spoken.isEmpty)
         #expect(inserter.inserted.last == "We have a meeting next Tuesday.")
     }
@@ -135,16 +127,16 @@ struct TranslationVoiceDictationTests {
         let translation = PushToTalkControllerTests.FakeTranslation(answer: #"{"cleaned": "Can you send me the report today?", "translation": "¿Me puedes mandar el reporte hoy?"}"#)
         let spanish = await controller(translation, voice: voice, language: .spanish)
         speech.reply = "Can you send me the report today?"
-        try await dictate(spanish, with: .rightOption)
+        try await mic.dictate(spanish, with: .rightOption)
         #expect(voice.spoken == ["es ¿Me puedes mandar el reporte hoy?"])
         translation.shared.answer.withLock { $0 = #"{"cleaned": "ありがとうございます", "translation": "Thank you very much."}"# }
         let japanese = await controller(translation, voice: voice, language: .japanese)
         speech.reply = "ありがとうございます"
-        try await dictate(japanese, with: .rightOption)
+        try await mic.dictate(japanese, with: .rightOption)
         #expect(voice.spoken.last == "en Thank you very much.")
         translation.shared.answer.withLock { $0 = #"{"cleaned": "See you tomorrow.", "translation": "また明日。"}"# }
         speech.reply = "See you tomorrow."
-        try await dictate(japanese, with: .rightOption)
+        try await mic.dictate(japanese, with: .rightOption)
         #expect(voice.spoken.last == "ja また明日。")
     }
 
@@ -157,13 +149,13 @@ struct TranslationVoiceDictationTests {
         let translation = PushToTalkControllerTests.FakeTranslation(answer: #"{"cleaned": "See you tomorrow.", "translation": "また明日。"}"#)
         let japanese = await controller(translation, voice: voice, language: .japanese)
         speech.reply = "See you tomorrow."
-        try await dictate(japanese, with: .rightOption)
+        try await mic.dictate(japanese, with: .rightOption)
         #expect(voice.spoken == ["ja また明日。"])
         #expect(inserter.inserted == ["また明日。"])
         // An English translation is only spoken.
         translation.shared.answer.withLock { $0 = #"{"cleaned": "ありがとうございます", "translation": "Thank you very much."}"# }
         speech.reply = "ありがとうございます"
-        try await dictate(japanese, with: .rightOption)
+        try await mic.dictate(japanese, with: .rightOption)
         #expect(voice.spoken.last == "en Thank you very much.")
         #expect(inserter.inserted == ["また明日。"])
     }
