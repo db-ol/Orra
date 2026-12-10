@@ -151,9 +151,10 @@ final class ProblemReporter {
 
     nonisolated private static func entries(in store: OSLogStore, since: Date, predicate: NSPredicate) -> [String]? {
         guard let entries = try? store.getEntries(at: store.position(date: since), matching: predicate) else { return nil }
+        let formatter = ProblemReport.timestampFormatter()
         return entries.compactMap { entry in
             guard let log = entry as? OSLogEntryLog else { return nil }
-            return ProblemReport.logLine(date: log.date, level: level(log.level), category: log.category, message: log.composedMessage)
+            return ProblemReport.logLine(date: log.date, level: level(log.level), category: log.category, message: log.composedMessage, formatter: formatter)
         }
     }
 
@@ -344,20 +345,11 @@ final class ReportWindow {
         let window = self.window ?? makeWindow()
         self.window = window
         reporter.create()
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        window.bringToFront()
     }
 
     private func makeWindow() -> NSWindow {
-        let controller = NSHostingController(rootView: ReportView(reporter: reporter))
-        controller.sizingOptions = [.preferredContentSize]
-        let window = NSWindow(contentViewController: controller)
-        window.title = String(localized: "Report a Problem")
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
+        NSWindow.fitting(hosting: ReportView(reporter: reporter), title: String(localized: "Report a Problem"))
     }
 }
 

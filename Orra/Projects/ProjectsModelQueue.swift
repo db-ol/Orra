@@ -444,7 +444,7 @@ final class ProjectsModelQueue {
     }
 
     /// The kind of error, never its description, which could hold text.
-    private static func logName(_ error: any Error) -> String {
+    nonisolated static func logName(_ error: any Error) -> String {
         if let error = error as? RewriteError {
             return "RewriteError.\(error)"
         }

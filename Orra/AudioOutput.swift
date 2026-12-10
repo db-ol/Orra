@@ -50,12 +50,6 @@ nonisolated struct AudioOutput: Equatable, Sendable {
         return device(id: id)
     }
 
-    /// The connected output with this UID, looked up each time Orra speaks, since IDs
-    /// change when devices reconnect.
-    static func device(uid: String) -> AudioOutput? {
-        all().first { $0.uid == uid }
-    }
-
     /// The output channels of all the device's output streams together.
     static func outputChannelCount(_ id: AudioDeviceID) -> Int {
         AudioInput.channelCount(id, scope: kAudioObjectPropertyScopeOutput)

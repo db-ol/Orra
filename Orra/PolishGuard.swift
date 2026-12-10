@@ -202,12 +202,13 @@ nonisolated enum PolishGuard {
         if isTranslated(source: source, output: output) {
             return .translated
         }
-        let correction = lastCorrection(in: folded(source))
-        let lostWords = lostTerms(source: source, output: output).filter { !isCorrected($0, in: source, before: correction) }
+        let foldedSource = RewriteGuard.folded(source)
+        let correction = lastCorrection(in: foldedSource)
+        let lostWords = lostTerms(source: source, output: output).filter { !isCorrected($0, in: foldedSource, before: correction) }
         if !lostWords.isEmpty {
             return .lostWords(lostWords)
         }
-        let lostNumbers = sourceNumbers.keys.filter { outputNumbers[$0] == nil }.filter { !isCorrected($0, in: source, before: correction) }
+        let lostNumbers = sourceNumbers.keys.filter { outputNumbers[$0] == nil }.filter { !isCorrected($0, in: foldedSource, before: correction) }
         if !lostNumbers.isEmpty {
             return .lostNumber(lostNumbers.sorted())
         }
@@ -216,7 +217,7 @@ nonisolated enum PolishGuard {
             return .lostChinese(lostHan)
         }
         // What a spoken correction took back may go, so the rest of the transcript counts.
-        let kept = correction.map { (folded(source) as NSString).substring(from: $0) } ?? source
+        let kept = correction.map { (foldedSource as NSString).substring(from: $0) } ?? source
         let requests = lostRequests(source: kept, output: output)
         if !requests.isEmpty {
             return .lostRequest(requests)
@@ -452,32 +453,19 @@ nonisolated enum PolishGuard {
 
     // MARK: Corrections
 
-    /// The text with ASCII digits and without thousands separators, as RewriteGuard.numbers
-    /// reads it, so a number's place in it can be found.
-    static func folded(_ text: String) -> String {
-        var ascii = ""
-        for scalar in text.unicodeScalars {
-            if (0xFF10...0xFF19).contains(scalar.value), let digit = Unicode.Scalar(scalar.value - 0xFF10 + 0x30) {
-                ascii.unicodeScalars.append(digit)
-            } else {
-                ascii.unicodeScalars.append(scalar)
-            }
-        }
-        return thousandsSeparator.stringByReplacingMatches(in: ascii, range: NSRange(location: 0, length: (ascii as NSString).length), withTemplate: "")
-    }
-
-    /// Where the last correction cue of a folded text starts, in UTF-16 offsets, nil
-    /// without one.
+    /// Where the last correction cue of a text folded by RewriteGuard.folded starts, in
+    /// UTF-16 offsets, nil without one.
     static func lastCorrection(in folded: String) -> Int? {
         correctionCue.matches(in: folded, range: NSRange(location: 0, length: (folded as NSString).length)).last?.range.location
     }
 
     /// Whether a lost number or word first occurs before the last correction cue of the
-    /// transcript, so the correction may have taken it back.
-    static func isCorrected(_ item: String, in source: String, before correction: Int?) -> Bool {
+    /// transcript, so the correction may have taken it back. `folded` is the transcript
+    /// folded by RewriteGuard.folded, so a number is found the way RewriteGuard.numbers
+    /// reads it.
+    static func isCorrected(_ item: String, in folded: String, before correction: Int?) -> Bool {
         guard let correction else { return false }
-        let text = folded(source) as NSString
-        let found = text.range(of: item, options: .caseInsensitive)
+        let found = (folded as NSString).range(of: item, options: .caseInsensitive)
         return found.location != NSNotFound && found.location < correction
     }
 
@@ -490,6 +478,5 @@ nonisolated enum PolishGuard {
 
     /// A run of Han characters that is only fillers, which an English sentence may lose.
     private static let chineseFillers = TranslationGuard.regex("^(?:嗯|啊|呃|额|哦|噢|唉|诶|哎|那个|这个|就是|然后|吧|呢|啦|嘛|呀|哈)+$")
-    private static let thousandsSeparator = try! NSRegularExpression(pattern: #"(?<=\d),(?=\d{3})"#)
     nonisolated(unsafe) private static let youKnow = /(?i)\byou know\b/
 }

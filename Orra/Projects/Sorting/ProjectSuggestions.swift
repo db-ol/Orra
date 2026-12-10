@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NaturalLanguage
 
 /// Suggested Projects: groups the mail in Needs a Project into projects the user may
 /// create, in code. ProjectSuggestionService then has the model name each group, and the
@@ -93,8 +94,9 @@ nonisolated enum ProjectSuggestions {
         /// The emails sorting would file in a project made from it by the rules alone,
         /// oldest first.
         var takes: [String]
-        /// The language most of its emails are in.
-        var language: ProjectsLanguage
+        /// The language most of its emails are in. `groups(in:ownAddresses:projects:dismissed:)`
+        /// sets it for the groups it returns.
+        var language: ProjectsLanguage = .en
 
         var id: String {
             anchor.key
@@ -158,10 +160,13 @@ nonisolated enum ProjectSuggestions {
             .sorted { ($0.messageIDs.count, $1.id) > ($1.messageIDs.count, $0.id) }
             .prefix(maximumGroups)
         let index = MailIndex(mail.filter { !$0.movedByUser }, own: own)
+        // Only the groups returned are shown and named, so only they need a language.
+        let byID = Dictionary(mail.map { ($0.messageID, $0) }, uniquingKeysWith: { first, _ in first })
         var groups: [Group] = []
         for var group in largest {
             group.takes = await takes(of: group, in: index, existing: projects, ownAddresses: own.sorted())
             if group.takes.count >= minimumMails {
+                group.language = language(of: group.messageIDs.compactMap { byID[$0] })
                 groups.append(group)
             }
         }
@@ -207,7 +212,7 @@ nonisolated enum ProjectSuggestions {
                 for address in [email.sender.address] + email.recipients.map(\.address)
                 where !address.isEmpty && !own.contains(address) && addresses.insert(address).inserted {
                     byAddress[address, default: []].append(index)
-                    if let domain = ProjectSuggestions.domain(of: address), domains.insert(domain).inserted {
+                    if let domain = SortingText.domain(of: address), domains.insert(domain).inserted {
                         byDomain[domain, default: []].append(index)
                     }
                 }
@@ -235,7 +240,7 @@ nonisolated enum ProjectSuggestions {
         for person in group.people {
             named.formUnion(index.byAddress[person.address] ?? [])
         }
-        for (domain, emails) in index.byDomain where group.domains.contains(where: { isDomain(domain, under: $0) }) {
+        for (domain, emails) in index.byDomain where group.domains.contains(where: { SortingText.isDomain(domain, under: $0) }) {
             named.formUnion(emails)
         }
         let roots = Set(named.map { index.mail[$0].threadRoot })
@@ -266,25 +271,20 @@ nonisolated enum ProjectSuggestions {
         return taken
     }
 
-    /// The domain of an address, nil without one.
-    static func domain(of address: String) -> String? {
-        guard let at = address.lastIndex(of: "@") else { return nil }
-        let domain = address[address.index(after: at)...]
-        return domain.isEmpty ? nil : String(domain)
-    }
-
-    /// Whether the domain is this one or under it.
-    static func isDomain(_ domain: String, under other: String) -> Bool {
-        var other = SortingText.address(other)
-        if other.hasPrefix("@") {
-            other.removeFirst()
-        }
-        return !other.isEmpty && (domain == other || domain.hasSuffix("." + other))
-    }
-
     /// Whether many unrelated people share the domain, such as gmail.com or qq.com.
     static func isSharedProvider(_ domain: String) -> Bool {
-        SortingService.sharedMailDomains.contains { isDomain(domain, under: $0) }
+        SortingService.sharedMailDomains.contains { SortingText.isDomain(domain, under: $0) }
+    }
+
+    /// The language most of the emails are in, by their subject and the start of their
+    /// text. English when as many are in one language as in another.
+    private static func language(of mail: [Mail]) -> ProjectsLanguage {
+        var counts: [ProjectsLanguage: Int] = [:]
+        for email in mail {
+            counts[ProjectsLanguage.reading(email.subject + "\n" + email.text.prefix(300)), default: 0] += 1
+        }
+        // max(by:) keeps the first of equal counts.
+        return [ProjectsLanguage.en, .zh, .other].max { counts[$0, default: 0] < counts[$1, default: 0] } ?? .en
     }
 }
 
@@ -315,7 +315,7 @@ nonisolated extension ProjectSuggestions {
 
         init(mail: [Mail], own: Set<String>, projects: [SortingCandidate], dismissed: Set<String>) {
             self.own = own
-            ownDomains = Set(own.compactMap(ProjectSuggestions.domain(of:)))
+            ownDomains = Set(own.compactMap(SortingText.domain(of:)))
             self.projects = projects
             self.dismissed = dismissed
             let eligible = mail.filter { !$0.movedByUser && !isListMail($0) }
@@ -418,7 +418,7 @@ nonisolated extension ProjectSuggestions {
         /// The anchor an address gives: its domain, or itself at a shared mail provider.
         /// None at the user's own domains, and none for what a project names already.
         private func anchor(for address: String) -> Anchor? {
-            guard let domain = ProjectSuggestions.domain(of: address), !isNamedByProject(address) else { return nil }
+            guard let domain = SortingText.domain(of: address), !isNamedByProject(address) else { return nil }
             if ProjectSuggestions.isSharedProvider(domain) {
                 return .person(address)
             }
@@ -428,18 +428,7 @@ nonisolated extension ProjectSuggestions {
         /// Whether a project of the user names the address, as a person, a sender rule, or
         /// a domain or a domain rule it is in.
         private func isNamedByProject(_ address: String) -> Bool {
-            let domain = ProjectSuggestions.domain(of: address) ?? ""
-            return projects.contains { project in
-                project.people.contains { SortingText.address($0.address) == address }
-                    || project.domains.contains { ProjectSuggestions.isDomain(domain, under: $0) }
-                    || project.rules.contains { rule in
-                        switch rule {
-                        case .sender(let sender): SortingText.address(sender) == address
-                        case .domain(let ruled): ProjectSuggestions.isDomain(domain, under: ruled)
-                        case .list, .subjectCode: false
-                        }
-                    }
-            }
+            projects.contains { SortingSignals.names($0, address) }
         }
 
         /// The mailboxes the user files one party's mail into, which anchor a group before
@@ -587,9 +576,13 @@ nonisolated extension ProjectSuggestions {
         /// `minimumWordThreads` threads with `minimumMails` emails each. A thread joins one
         /// group at most, that of the word most threads share.
         private func wordGroups(_ orphans: [Int]) -> [(Anchor, [Int])] {
+            // The tokenizer and the user's own words serve every thread, as in SortingProjects.
+            let tokenizer = NLTokenizer(unit: .word)
+            tokenizer.setLanguage(.simplifiedChinese)
+            let ownWords = SortingProjects.ownWords(own)
             var threadsOf: [String: [Int]] = [:]
             for index in orphans {
-                for word in subjectWords(threads[index]) {
+                for word in subjectWords(threads[index], tokenizer: tokenizer, ownWords: ownWords) {
                     threadsOf[word, default: []].append(index)
                 }
             }
@@ -609,13 +602,13 @@ nonisolated extension ProjectSuggestions {
         }
 
         /// The words of a thread's subjects without their Re: and Fwd: prefixes that a
-        /// project would be known by, as SortingProjects reads a project's own words. A
-        /// subject that asks for a filing gives none, see FilingRequests.
-        private func subjectWords(_ thread: Thread) -> Set<String> {
+        /// project would be known by, as SortingProjects reads a project's own words, without
+        /// `ownWords`, see `SortingProjects.ownWords(_:)`. A subject that asks for a filing
+        /// gives none, see FilingRequests.
+        private func subjectWords(_ thread: Thread, tokenizer: NLTokenizer, ownWords: Set<String>) -> Set<String> {
             let subjects = Set(thread.mail.filter { !FilingRequests.isFilingRequest($0.subject) }.map { MailThreads.subjectKey($0.subject).key })
             guard !subjects.isEmpty else { return [] }
-            let candidate = SortingCandidate(id: UUID(), name: subjects.sorted().joined(separator: "\n"))
-            return Set(SortingProjects.distinctiveWords([candidate], ownAddresses: own)[candidate.id] ?? [])
+            return SortingProjects.projectWords(in: subjects.sorted().joined(separator: "\n"), tokenizer: tokenizer, excluding: ownWords)
         }
 
         /// The group of an anchor with its threads, with what New Project is prefilled with.
@@ -636,7 +629,7 @@ nonisolated extension ProjectSuggestions {
             let anchorDomain: String? = if case .domain(let domain) = anchor { domain } else { nil }
             let people = counts.keys
                 .filter { address in
-                    guard let domain = ProjectSuggestions.domain(of: address), !isNamedByProject(address) else { return false }
+                    guard let domain = SortingText.domain(of: address), !isNamedByProject(address) else { return false }
                     if domain == anchorDomain || anchor == .person(address) {
                         return true
                     }
@@ -656,19 +649,7 @@ nonisolated extension ProjectSuggestions {
                 domains: anchorDomain.map { [$0] } ?? [],
                 mailbox: mailbox,
                 messageIDs: members.sorted { $0.date > $1.date }.map(\.messageID),
-                takes: [],
-                language: Self.language(of: members))
-        }
-
-        /// The language most of the emails are in, by their subject and the start of their
-        /// text. English when as many are in one language as in another.
-        private static func language(of mail: [Mail]) -> ProjectsLanguage {
-            var counts: [ProjectsLanguage: Int] = [:]
-            for email in mail {
-                counts[ProjectsLanguage.reading(email.subject + "\n" + email.text.prefix(300)), default: 0] += 1
-            }
-            // max(by:) keeps the first of equal counts.
-            return [ProjectsLanguage.en, .zh, .other].max { counts[$0, default: 0] < counts[$1, default: 0] } ?? .en
+                takes: [])
         }
     }
 }

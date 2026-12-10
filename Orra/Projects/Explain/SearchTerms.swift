@@ -47,9 +47,7 @@ nonisolated struct SearchTermsPrompt: Sendable {
             .filter { !$0.isEmpty }
             .prefix(Self.attachmentNames)
         let user = "<email>\n" + shown + "\nAttachments: " + (names.isEmpty ? "none" : names.joined(separator: ", ")) + "\n</email>"
-        text = "<|im_start|>system\n" + Self.instructions + "<|im_end|>\n"
-            + "<|im_start|>user\n" + user + "<|im_end|>\n"
-            + "<|im_start|>assistant\n" + RewritePrompt.noThinking + Self.prefill
+        text = RewritePrompt.chat(system: Self.instructions, user: user, prefill: Self.prefill)
     }
 
     private static let instructions = """
@@ -205,7 +203,7 @@ nonisolated enum SearchTerms {
             first.finish(.cancelled)
         }
         timer.cancel()
-        let took = Self.seconds(started.duration(to: .now))
+        let took = ExplainService.seconds(started.duration(to: .now))
         switch outcome {
         case .answer(let written):
             guard let terms = SearchTermsPrompt.terms(written) else {
@@ -216,11 +214,11 @@ nonisolated enum SearchTerms {
             return terms
         case .failed(let error):
             try Task.checkCancellation()
-            Logger.projects.notice("Search terms: none, by \(Fallback.failed.rawValue, privacy: .public) that ended by \(Self.logName(error), privacy: .public), after \(took, privacy: .public)")
+            Logger.projects.notice("Search terms: none, by \(Fallback.failed.rawValue, privacy: .public) that ended by \(ProjectsModelQueue.logName(error), privacy: .public), after \(took, privacy: .public)")
             return nil
         case .timedOut:
             job.cancel()
-            Logger.projects.notice("Search terms: none, by \(Fallback.timedOut.rawValue, privacy: .public) of \(Self.seconds(limit), privacy: .public), and the job ends in the background")
+            Logger.projects.notice("Search terms: none, by \(Fallback.timedOut.rawValue, privacy: .public) of \(ExplainService.seconds(limit), privacy: .public), and the job ends in the background")
             return nil
         case .cancelled:
             job.cancel()
@@ -281,21 +279,6 @@ nonisolated enum SearchTerms {
             }
             waiting?.resume(returning: outcome)
         }
-    }
-
-    private static func seconds(_ duration: Duration) -> String {
-        String(format: "%.2f s", duration / .seconds(1))
-    }
-
-    /// The kind of error, never its description, which could hold text.
-    private static func logName(_ error: any Error) -> String {
-        if let error = error as? RewriteError {
-            return "RewriteError.\(error)"
-        }
-        if error is CancellationError {
-            return "cancellation"
-        }
-        return String(reflecting: type(of: error))
     }
 }
 

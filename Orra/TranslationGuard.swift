@@ -194,8 +194,7 @@ nonisolated enum TranslationGuard {
             if script > 0, Double(letters) / Double(script) > 0.6, han < 2 {
                 return .notChinese
             }
-            let sourceWords = Set(RewriteGuard.latinWords(source))
-            let newWords = RewriteGuard.latinWords(output).filter { !sourceWords.contains($0) }.count
+            let newWords = RewriteGuard.newLatinWordCount(source: source, output: output)
             if newWords > 2 {
                 return .newLatinWords(newWords)
             }
@@ -211,18 +210,14 @@ nonisolated enum TranslationGuard {
         if target == .english, matches(accent, output), !matches(accent, source) {
             return .accentedLatin
         }
-        if contains(output, "{") || contains(output, "\":"), !contains(source, "{") {
+        if addsJSON(source: source, output: output) {
             return .json
         }
 
         // "翻译成英文：…" translated without its colon was likely carried out. Reported
         // speech such as 他说：… passes unless the translation is much shorter.
-        if let first = colon.firstMatch(in: source, range: NSRange(location: 0, length: (source as NSString).length)),
-           !matches(timeColon, source), !matches(colon, output) {
-            let before = (source as NSString).substring(to: first.range.location)
-            if matches(instruction, before) || outputUnits < 0.6 * sourceUnits {
-                return .lostInstruction
-            }
+        if losesInstruction(source: source, output: output, sourceUnits: sourceUnits, outputUnits: outputUnits, instructions: [instruction]) {
+            return .lostInstruction
         }
 
         if target == .english {
@@ -239,6 +234,22 @@ nonisolated enum TranslationGuard {
     static func hasRunsLeft(_ regex: NSRegularExpression, source: String, output: String) -> Bool {
         let runs = all(regex, in: output)
         return !runs.isEmpty && (runs.contains(where: { !contains(source, $0) }) || runs.reduce(0, { $0 + $1.unicodeScalars.count }) > 4)
+    }
+
+    /// Whether `output` has an opening brace or a JSON key and `source` has no opening
+    /// brace.
+    static func addsJSON(source: String, output: String) -> Bool {
+        (contains(output, "{") || contains(output, "\":")) && !contains(source, "{")
+    }
+
+    /// Whether the translation lost the colon after an instruction: `source` has a colon
+    /// and no time such as 3:30, `output` has no colon, and the text before the first colon
+    /// matches one of `instructions` or the output has less than 0.6 of the source's units.
+    static func losesInstruction(source: String, output: String, sourceUnits: Double, outputUnits: Double, instructions: [NSRegularExpression]) -> Bool {
+        guard let first = colon.firstMatch(in: source, range: NSRange(location: 0, length: (source as NSString).length)),
+              !matches(timeColon, source), !matches(colon, output) else { return false }
+        let before = (source as NSString).substring(to: first.range.location)
+        return instructions.contains { matches($0, before) } || outputUnits < 0.6 * sourceUnits
     }
 
     // MARK: Replies
@@ -483,11 +494,18 @@ nonisolated enum TranslationGuard {
         for number in all(decimal, in: text) {
             let value = Double(number) ?? .nan
             let long = exact && number.prefix { $0 != "." }.count >= exactDigits
-            if !have.contains(where: { long ? abs(value - $0) < 0.001 : abs(value - $0) < 1e-6 * max(1, abs($0)) }) {
+            if !isExplained(value, by: have, exactly: long) {
                 added.append(number)
             }
         }
         return added
+    }
+
+    /// Whether a source value in `have` explains `value`: one within 0.001 of it when the
+    /// number has to match `exactly`, and otherwise one that differs from it by less than a
+    /// millionth of the source value or of 1, whichever is larger, as guards2.py accepts.
+    static func isExplained(_ value: Double, by have: Set<Double>, exactly: Bool) -> Bool {
+        have.contains { exactly ? abs(value - $0) < 0.001 : abs(value - $0) < 1e-6 * max(1, abs($0)) }
     }
 
     /// Text with ASCII digits, see `asciiDigits`, without thousands separators, and with

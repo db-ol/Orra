@@ -676,13 +676,12 @@ struct TextCleanupTests {
         #expect(cleanup.engineState == .ready)
         #expect(cleanup.translation.isReady())
         #expect(await cleanup.model.waitUntilLoaded() == false)
-        #expect(TextCleanup.preparedTargets(.automatic) == [.english, .chinese])
-        #expect(TextCleanup.preparedTargets(.english) == [.english])
+        #expect(TextCleanup.preparedRoutes(.automatic, .chinese).map(\.target) == [.english, .chinese])
+        #expect(TextCleanup.preparedRoutes(.english, .chinese).map(\.target) == [.english])
     }
 
     /// The prompts read ahead are those of the dictation language: both of its routes for
-    /// Automatic, and the route of a fixed direction as it acts for that language. For
-    /// Chinese they are the targets they always were.
+    /// Automatic, and the route of a fixed direction as it acts for that language.
     @Test func thePromptsReadAheadAreThoseOfTheDictationLanguage() {
         let japanese = [TranslationRoute(.japanese, into: .english), TranslationRoute(.japanese, into: .japanese)]
         #expect(TextCleanup.preparedRoutes(.automatic, .japanese) == japanese)
@@ -692,9 +691,6 @@ struct TextCleanupTests {
         // A choice saved for Chinese acts as Automatic for Japanese, and the other way round.
         #expect(TextCleanup.preparedRoutes(.chinese, .japanese) == japanese)
         #expect(TextCleanup.preparedRoutes(.japanese, .chinese) == TextCleanup.preparedRoutes(.automatic, .chinese))
-        for direction in TranslationDirection.choices(for: .chinese) {
-            #expect(TextCleanup.preparedRoutes(direction, .chinese).map(\.target) == TextCleanup.preparedTargets(direction))
-        }
         for language in DictationLanguage.allCases {
             for direction in TranslationDirection.allCases {
                 #expect((1...TranslationPrefixSlots.limit).contains(TextCleanup.preparedRoutes(direction, language).count))

@@ -158,8 +158,7 @@ nonisolated enum RewriteGuard {
             return .muchShorter(output: outputUnits, source: sourceUnits)
         }
         let newHan = subtract(counts(han(output)), counts(han(source))).values.reduce(0, +)
-        let sourceWords = Set(latinWords(source))
-        let newWords = latinWords(output).filter { !sourceWords.contains($0) }.count
+        let newWords = newLatinWordCount(source: source, output: output)
         let new = Double(newHan) + 1.6 * Double(newWords)
         if new >= 2, new > 0.1 * max(outputUnits, 1) {
             return .newContent(han: newHan, words: newWords)
@@ -241,24 +240,37 @@ nonisolated enum RewriteGuard {
         }
     }
 
+    /// How many of the output's English words, as `latinWords` reads them, the source does
+    /// not have, each counted as often as it occurs.
+    static func newLatinWordCount(source: String, output: String) -> Int {
+        let sourceWords = Set(latinWords(source))
+        return latinWords(output).filter { !sourceWords.contains($0) }.count
+    }
+
     /// Every run of digits and how often it occurs. Full width digits count as digits, a
     /// thousands separator joins a number, and a colon or point splits it, so 7:30 is 7 and
     /// 30.
     static func numbers(_ text: String) -> [String: Int] {
-        var folded = ""
-        for scalar in text.unicodeScalars {
-            if (0xFF10...0xFF19).contains(scalar.value) {
-                folded.unicodeScalars.append(Unicode.Scalar(scalar.value - 0xFF10 + 0x30)!)
-            } else {
-                folded.unicodeScalars.append(scalar)
-            }
-        }
-        let joined = thousandsSeparator.stringByReplacingMatches(in: folded, range: NSRange(folded.startIndex..., in: folded), withTemplate: "") as NSString
+        let joined = folded(text) as NSString
         var result: [String: Int] = [:]
         for match in digitRun.matches(in: joined as String, range: NSRange(location: 0, length: joined.length)) {
             result[joined.substring(with: match.range), default: 0] += 1
         }
         return result
+    }
+
+    /// The text with full width digits as ASCII digits and without thousands separators,
+    /// as `numbers` reads it.
+    static func folded(_ text: String) -> String {
+        var ascii = ""
+        for scalar in text.unicodeScalars {
+            if (0xFF10...0xFF19).contains(scalar.value) {
+                ascii.unicodeScalars.append(Unicode.Scalar(scalar.value - 0xFF10 + 0x30)!)
+            } else {
+                ascii.unicodeScalars.append(scalar)
+            }
+        }
+        return thousandsSeparator.stringByReplacingMatches(in: ascii, range: NSRange(ascii.startIndex..., in: ascii), withTemplate: "")
     }
 
     // MARK: Helpers

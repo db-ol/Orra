@@ -247,6 +247,8 @@ nonisolated enum ContentChecks {
             }
         }
         guard probes.count <= mostClaims else { return true }
+        // Most emails quote the user nowhere, and then the sent mail need not be read.
+        guard !probes.isEmpty else { return false }
         let sentForms = sent.map(quoteForm)
         return probes.contains { probe in !sentForms.contains { $0.contains(probe) } }
     }

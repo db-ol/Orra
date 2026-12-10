@@ -460,7 +460,7 @@ final class ExplainService {
             Logger.projects.notice("Explained an email in \(Self.seconds(started.duration(to: .now)), privacy: .public), the model took \(Self.seconds(modelTime), privacy: .public): \(Self.summary(prepared.prompt, explanation, prepared.gathered, draft: draft), privacy: .public)")
             return explanation
         } catch {
-            Logger.projects.notice("Explaining an email ended by \(Self.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public)")
+            Logger.projects.notice("Explaining an email ended by \(ProjectsModelQueue.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public)")
             throw error
         }
     }
@@ -479,7 +479,7 @@ final class ExplainService {
             } catch let error where !(error is CancellationError) {
                 // The first answer, without its repeats, is better than none.
                 try Task.checkCancellation()
-                Logger.projects.notice("The model repeated an item of its \(rest.section.rawValue, privacy: .public) and wrote no draft in \(Self.seconds(looped), privacy: .public), and a second request for the rest ended by \(Self.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now) - looped), privacy: .public)")
+                Logger.projects.notice("The model repeated an item of its \(rest.section.rawValue, privacy: .public) and wrote no draft in \(Self.seconds(looped), privacy: .public), and a second request for the rest ended by \(ProjectsModelQueue.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now) - looped), privacy: .public)")
             }
         }
         return written
@@ -510,7 +510,7 @@ final class ExplainService {
         } catch let error where !(error is CancellationError) {
             // The explanation is better than none, as when the model writes no draft.
             try Task.checkCancellation()
-            Logger.projects.notice("The request for the draft without other projects' passages ended by \(Self.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public), so the explanation has no draft")
+            Logger.projects.notice("The request for the draft without other projects' passages ended by \(ProjectsModelQueue.logName(error), privacy: .public) after \(Self.seconds(started.duration(to: .now)), privacy: .public), so the explanation has no draft")
             return DraftApart(prepared: prepared, written: nil)
         }
     }
@@ -832,6 +832,12 @@ final class ExplainService {
         var prompt: ExplainPrompt
         /// Everyone a reply to all reaches, the user left out.
         var recipients: [ExplainPrompt.Person]
+
+        /// The recipients outside the email's project: those `isInProject` does not place in
+        /// it, or every recipient without a project.
+        var recipientsOutsideProject: [ExplainPrompt.Person] {
+            recipients.filter { recipient in gathered.project.map { !ExplainService.isInProject(recipient.address, $0) } ?? true }
+        }
     }
 
     /// Decides the reply, runs the sender and content checks and builds the prompt, which
@@ -1143,25 +1149,26 @@ final class ExplainService {
         // recipients do not already have. A reply that reaches nobody counts as going
         // outside, as in DraftCheck.
         let found = Set(prompt.checks.filter(\.place.isTheEmail).map(\.warning))
-        let reachesOutside = prepared.recipients.isEmpty || prepared.recipients.contains { recipient in
-            gathered.project.map { !isInProject(recipient.address, $0) } ?? true
-        }
+        let reachesOutside = prepared.recipients.isEmpty || !prepared.recipientsOutsideProject.isEmpty
         let asksForData = reachesOutside && !found.isDisjoint(with: [.personalDataRequest, .credentialRequest, .confidentialDataRequest])
         let imitating = found.contains(.lookalikeDomain) ? domain(of: email.sender.address).map { [$0] } ?? [] : []
         func shown(_ text: String) -> String {
             OutputChecks.shown(text, withholding: asksForData ? texts.incoming : nil, language: prompt.language)
         }
+        let questions = answer.questions.map(shown)
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         // An amount a point takes from another project's file has a source too.
         let allSources = [texts.incoming] + texts.other + texts.otherProjects
+        // Read once for every point, since the sources may hold long attachments.
+        let supported = Set(allSources.flatMap { OutputChecks.values(in: $0) })
         let points = answer.points.map { point in
             let text = shown(point.text)
             return Explanation.Point(
                 text: text,
                 sources: point.sources,
-                flags: OutputChecks.findings(in: text, sources: allSources, today: gathered.today, calendar: calendar)
+                flags: OutputChecks.findings(in: text, supported: supported, today: gathered.today, calendar: calendar)
             )
         }
 
@@ -1173,7 +1180,7 @@ final class ExplainService {
         case .reply(let language) where language == .other:
             draft = .noDraft
         case .reply(let language):
-            let own = gathered.known.ownAddresses.map { DraftCheckInput.Person(name: gathered.known.ownName, address: $0) }
+            let own = ownPeople(gathered.known)
             let recipients = prepared.recipients.map { DraftCheckInput.Person(name: $0.name, address: $0.address) }
             var people = gathered.project?.people.map { DraftCheckInput.Person(name: $0.name, address: $0.address) } ?? []
             // People at the project's domains count as its people, as in phase 0.
@@ -1186,7 +1193,6 @@ final class ExplainService {
             // may see a question that the draft's prompt cannot, so they count against the
             // longer list.
             let draftTexts = apart.map { sourceTexts($0.prepared) } ?? texts
-            let questions = answer.questions.map(shown)
             let draftQuestions = draftAnswer?.questions.map(shown) ?? []
             let input = DraftCheckInput(
                 draft: "",
@@ -1223,7 +1229,7 @@ final class ExplainService {
             warnings: prompt.checks,
             modelWarnings: answer.warnings.map(shown),
             points: points,
-            questions: answer.questions.map(shown),
+            questions: questions,
             draft: draft,
             draftCheck: draftCheck,
             sources: prompt.sources,
@@ -1267,9 +1273,7 @@ final class ExplainService {
         // recipients outside the project decide what a reply may repeat. Without a project
         // every recipient is outside. One whose address does not parse was on no earlier
         // message, and a reply that reaches nobody counts as going outside, as in DraftCheck.
-        let outside = prepared.recipients.filter { recipient in
-            gathered.project.map { !isInProject(recipient.address, $0) } ?? true
-        }
+        let outside = prepared.recipientsOutsideProject
         var messages: [String: ExplainPrompt.Mail] = [:]
         for mail in gathered.projectMail + gathered.thread {
             messages[mail.messageID] = mail
@@ -1402,7 +1406,7 @@ final class ExplainService {
         return "\(terms), \(otherProjects), \(choice)\(prompt.tokens) prompt tokens with \(files) excerpts (\(found) found by search, \(newest) of the newest files), \(otherFiles) excerpts of other projects, \(thread) thread messages, \(projectMail) project mails and \(attachments) attachments, \(explanation.points.count) points of which \(flagged) flagged, \(explanation.questions.count) questions, \(explanation.warnings.count) warnings in code and \(explanation.modelWarnings.count) from the model, draft \(draft), \(explanation.problems.count) problems of form"
     }
 
-    private nonisolated static func seconds(_ duration: Duration) -> String {
+    nonisolated static func seconds(_ duration: Duration) -> String {
         String(format: "%.2f s", duration / .seconds(1))
     }
 
@@ -1410,16 +1414,5 @@ final class ExplainService {
     private nonisolated static func isName(_ source: ExplainPrompt.Source) -> Bool {
         guard case .file(let chunk, let origin?) = source else { return false }
         return origin.reason == .chosen && chunk.text.isEmpty
-    }
-
-    /// The kind of error, never its description, which could hold text.
-    private nonisolated static func logName(_ error: any Error) -> String {
-        if let error = error as? RewriteError {
-            return "RewriteError.\(error)"
-        }
-        if error is CancellationError {
-            return "cancellation"
-        }
-        return String(reflecting: type(of: error))
     }
 }

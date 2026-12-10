@@ -114,11 +114,7 @@ final class WelcomeWindow {
         let window = self.window ?? makeWindow()
         self.window = window
         willShow()
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
-        // macOS may decline the activation, for example at login, and the window still
-        // comes to the front.
-        window.orderFrontRegardless()
+        window.bringToFront()
         watchMicrophoneAccess()
     }
 
@@ -133,14 +129,7 @@ final class WelcomeWindow {
         } guideSettings: { [weak self] kind in
             self?.guideSettings(kind)
         }
-        let controller = NSHostingController(rootView: view)
-        // The window grows when a step shows more, such as the download's progress.
-        controller.sizingOptions = [.preferredContentSize]
-        let window = NSWindow(contentViewController: controller)
-        window.title = Self.title(in: language.localization())
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        window.center()
+        let window = NSWindow.fitting(hosting: view, title: Self.title(in: language.localization()))
         closeObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.refresh?.cancel()
@@ -221,5 +210,30 @@ final class WelcomeWindow {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+}
+
+extension NSWindow {
+    /// A titled window that closes but does not resize, sized by its SwiftUI content as
+    /// that grows, such as a step that shows the download's progress, kept when closed and
+    /// centered. The welcome window and Report a Problem.
+    static func fitting(hosting content: some View, title: String) -> NSWindow {
+        let controller = NSHostingController(rootView: content)
+        controller.sizingOptions = [.preferredContentSize]
+        let window = NSWindow(contentViewController: controller)
+        window.title = title
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }
+
+    /// Brings the window to the front, from behind the app the user is in too. macOS may
+    /// decline the activation, for example at login, and the window still comes to the
+    /// front.
+    func bringToFront() {
+        NSApplication.shared.activate()
+        makeKeyAndOrderFront(nil)
+        orderFrontRegardless()
     }
 }

@@ -139,7 +139,7 @@ struct TranslationPairEvaluationTests {
     }
 
     private static func run(_ source: String, on route: TranslationRoute, cleansUp: Bool, engine: RewriteEngine) async -> Run {
-        guard TranslationStep.isWorthTranslating(source, in: route.language) else {
+        guard source.count <= TranslationStep.maximumLength, TranslationDirection.source(of: source, in: route.language) != nil else {
             return Run(source: source, result: nil, seconds: 0, completion: nil)
         }
         let call = StepModelCall()
