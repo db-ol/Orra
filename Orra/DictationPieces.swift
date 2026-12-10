@@ -66,10 +66,7 @@ nonisolated struct DictationPieces: Sendable {
     /// The sentence being heard, up to its last voiced frame and a tail, in samples of the
     /// stream. Nil between sentences and while it holds less than `minimumSpeech`.
     var openSentence: Range<Int>? {
-        segmenter.openSentence.map { sentence in
-            let start = index(of: sentence.start)
-            return start..<(start + sentence.samples.count)
-        }
+        segmenter.openSentenceRange
     }
 
     /// The audio a pass for the text on screen reads for `sentence`: from `leadIn` seconds
@@ -94,6 +91,7 @@ nonisolated struct DictationPieces: Sendable {
 /// one converter for the whole hold. So the samples are those one conversion of the whole
 /// recording gives, as AudioResampler does after the release, but for the end, which the
 /// converter holds back until more comes, 47 ms from 48 kHz in a test on macOS 27.2.
+/// AudioResampler converts a whole recording with it, in one call that ends the stream.
 /// Not Sendable: one actor owns it, see LiveAudio.
 nonisolated final class LiveResampler {
     /// The rate it converts from.
@@ -121,8 +119,9 @@ nonisolated final class LiveResampler {
         self.output = output
     }
 
-    /// The next samples at 16 kHz, from the next samples at `sampleRate`.
-    func convert(_ samples: [Float]) -> [Float] {
+    /// The next samples at 16 kHz, from the next samples at `sampleRate`. With `endsStream`,
+    /// also what the converter held back, since no more comes.
+    func convert(_ samples: [Float], endsStream: Bool = false) -> [Float] {
         guard let converter, let input, let output else { return samples }
         guard !samples.isEmpty,
               let buffer = AVAudioPCMBuffer(pcmFormat: input, frameCapacity: AVAudioFrameCount(samples.count)),
@@ -136,18 +135,9 @@ nonisolated final class LiveResampler {
         // Room for these samples and for what the converter held back from the ones before.
         let expected = (Double(samples.count) * output.sampleRate / sampleRate).rounded(.up)
         guard let converted = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(expected) + 1_024) else { return [] }
-        var supplied = false
-        var error: NSError?
-        let status = converter.convert(to: converted, error: &error) { _, inputStatus in
-            if supplied {
-                // More comes with the next read, so the converter keeps its state.
-                inputStatus.pointee = .noDataNow
-                return nil
-            }
-            supplied = true
-            inputStatus.pointee = .haveData
-            return buffer
-        }
+        // More comes with the next read, so the converter keeps its state, unless the
+        // stream ends.
+        let status = converter.convert(buffer, into: converted, endOfStream: endsStream)
         guard status != .error, let result = converted.floatChannelData?[0] else { return [] }
         return Array(UnsafeBufferPointer(start: result, count: Int(converted.frameLength)))
     }

@@ -71,7 +71,7 @@ struct ProjectsWindowView: View {
         // The window keeps its name for the Window menu and VoiceOver, and the list chosen
         // shows under it.
         .navigationTitle("Projects")
-        .navigationSubtitle(title)
+        .navigationSubtitle(Self.name(of: model.place, runtime: runtime))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -90,7 +90,7 @@ struct ProjectsWindowView: View {
         }
         .task(id: ProjectsSuggestedSection.Reload(
             changes: runtime.mailChanges, holdsModel: runtime.windowHoldsModel,
-            modelIsInstalled: runtime.dependencies.modelIsInstalled(), mailIsRunning: runtime.mailIsRunning
+            modelIsInstalled: runtime.modelWasInstalled, mailIsRunning: runtime.mailIsRunning
         )) {
             try? await Task.sleep(for: ProjectsSuggestedSection.reloadDelay)
             guard !Task.isCancelled else { return }
@@ -127,7 +127,7 @@ struct ProjectsWindowView: View {
         }
         .onChange(of: model.ruleOffer) { _, offer in
             // The offer shows above the list, so VoiceOver says it.
-            if let offer, let project = runtime.projectList.first(where: { $0.id == offer.project }) {
+            if let offer, let project = runtime.project(offer.project) {
                 AccessibilityNotification.Announcement(ProjectsWindowText.ruleOffer(offer.rule, project: project.name)).post()
             }
         }
@@ -239,7 +239,7 @@ struct ProjectsWindowView: View {
 
     private var mailColumn: some View {
         VStack(spacing: 0) {
-            if let offer = model.ruleOffer, let project = runtime.projectList.first(where: { $0.id == offer.project }) {
+            if let offer = model.ruleOffer, let project = runtime.project(offer.project) {
                 RuleOfferBar(text: ProjectsWindowText.ruleOffer(offer.rule, project: project.name)) {
                     Task { await model.acceptRule() }
                 } decline: {
@@ -333,11 +333,13 @@ struct ProjectsWindowView: View {
         }
     }
 
-    private var title: String {
-        switch model.place {
+    /// The name of a list of the window: Needs a Project, Set Aside or the project's name,
+    /// and Projects for a project the list no longer holds or for no list.
+    static func name(of place: MailStore.Place?, runtime: ProjectsRuntime) -> String {
+        switch place {
         case .needsProject?: String(localized: "Needs a Project")
         case .setAside?: String(localized: "Set Aside")
-        case .project(let id)?: runtime.projectList.first { $0.id == id }?.name ?? String(localized: "Projects")
+        case .project(let id)?: runtime.project(id)?.name ?? String(localized: "Projects")
         case nil: String(localized: "Projects")
         }
     }
@@ -355,7 +357,7 @@ struct ProjectsWindowView: View {
     private var detail: some View {
         if let email = model.selectedEmail {
             ProjectsEmailArea(runtime: runtime, model: model, email: email, openSettings: openSettings)
-        } else if case .project(let id)? = model.place, let project = runtime.projectList.first(where: { $0.id == id }) {
+        } else if case .project(let id)? = model.place, let project = runtime.project(id) {
             ProjectsProjectPage(runtime: runtime, project: project) {
                 setup = ProjectsSetupView.Draft(project)
             } forget: {

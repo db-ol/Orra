@@ -130,6 +130,13 @@ nonisolated struct CaptionSegmenter: Sendable {
         return segment(of: sentence, keepingFrames: sentence.voicedFrames + tailFrames)
     }
 
+    /// Where `openSentence` lies in the stream, in samples, without copying them. Nil
+    /// exactly when `openSentence` is nil.
+    var openSentenceRange: Range<Int>? {
+        guard let sentence = current, let count = keptCount(of: sentence, keepingFrames: sentence.voicedFrames + tailFrames) else { return nil }
+        return sentence.start..<(sentence.start + count)
+    }
+
     /// Takes the next samples of the stream and returns the sentences they finished, in
     /// order.
     mutating func append(_ samples: [Float]) -> [CaptionSegment] {
@@ -263,15 +270,21 @@ nonisolated struct CaptionSegmenter: Sendable {
 
     /// The first `frames` frames of a sentence, or nil with too little speech in them.
     private func segment(of sentence: Current, keepingFrames frames: Int) -> CaptionSegment? {
-        let speechFrames = sentence.voicedFrames - sentence.prerollFrames
-        guard Double(speechFrames) * settings.frameSeconds >= settings.minimumSpeech else { return nil }
-        let count = min(sentence.samples.count, frames * frameLength)
+        guard let count = keptCount(of: sentence, keepingFrames: frames) else { return nil }
         let samples = Array(sentence.samples.prefix(count))
         return CaptionSegment(
             samples: samples,
             start: Double(sentence.start) / Double(sampleRate),
             end: Double(sentence.start + samples.count) / Double(sampleRate)
         )
+    }
+
+    /// How many samples the first `frames` frames of a sentence hold, or nil with too
+    /// little speech in them.
+    private func keptCount(of sentence: Current, keepingFrames frames: Int) -> Int? {
+        let speechFrames = sentence.voicedFrames - sentence.prerollFrames
+        guard Double(speechFrames) * settings.frameSeconds >= settings.minimumSpeech else { return nil }
+        return min(sentence.samples.count, frames * frameLength)
     }
 
     /// Cuts a sentence that reached the maximum length at the quietest frame of its last

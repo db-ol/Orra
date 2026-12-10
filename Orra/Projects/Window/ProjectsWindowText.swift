@@ -70,11 +70,16 @@ nonisolated enum ProjectsWindowText {
     static func notice(_ notice: ProjectsWindowModel.Notice) -> String {
         switch notice {
         case .selection(let found): selection(found)
-        case .projectNotSaved: String(localized: "The project could not be saved. Try again.")
         case .projectNotForgotten: String(localized: "The project could not be forgotten. Try again.")
         case .ruleNotSaved: String(localized: "The rule could not be saved. Try again.")
         case .ruleNotRemoved: String(localized: "The rule could not be removed. Try again.")
         }
+    }
+
+    /// The line when a project could not be saved, in the sheet that makes or edits a
+    /// project and in the sheet that chooses files.
+    static var projectNotSaved: String {
+        String(localized: "The project could not be saved. Try again.")
     }
 
     /// The line under a list that shows only its newest emails.
@@ -818,7 +823,7 @@ nonisolated enum ProjectsWindowText {
         case .reading(let name): String(localized: "Projects is reading the folder. “\(name)” is chosen once it is read.")
         case .notInFolder(let name): String(localized: "The folder you added does not hold “\(name)”.")
         case .refused(let found): refusal(found)
-        case .projectNotSaved: notice(.projectNotSaved)
+        case .projectNotSaved: Self.projectNotSaved
         case .notSaved: String(localized: "The choice could not be saved. Try again.")
         }
     }

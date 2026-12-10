@@ -225,7 +225,7 @@ nonisolated enum ListEcho {
             let needle = Array(name.lowercased())
             guard !needle.isEmpty, needle.count <= lower.count else { continue }
             let latinEnds = name.first?.isASCIILetterOrDigit == true
-            for start in 0...(lower.count - needle.count) where Array(lower[start..<(start + needle.count)]) == needle {
+            for start in 0...(lower.count - needle.count) where lower[start..<(start + needle.count)].elementsEqual(needle) {
                 let range = start..<(start + needle.count)
                 if latinEnds {
                     if start > 0, text[start - 1].isASCIILetterOrDigit { continue }

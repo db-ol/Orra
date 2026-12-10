@@ -56,8 +56,12 @@ final class ProjectsEmailModel {
         /// Runs a request on the draft as one of the user's, see
         /// ProjectsRuntime.userRequest(_:).
         var userRequest: (@escaping @MainActor () async throws -> Void) async throws -> Void
-        /// An email the store holds, for the source chips and the text of this email.
+        /// An email the store holds, for the text of this email.
         var email: (String) async -> ExplainService.Email?
+        /// An email as a list of the window shows it, for the sender and date on the chip of
+        /// an earlier email, see ProjectsRuntime.listed(_:). Nil when the store does not hold
+        /// it.
+        var listed: (String) async -> MailStore.Listed?
         /// Mail's handle of an email in this Mail session, for a reply or with the flag a
         /// reply to all, once Mail confirmed that the message under it is the email, see
         /// ProjectsRuntime.checkedMailReference(for:all:). Nil when there is none. Throws
@@ -100,12 +104,13 @@ final class ProjectsEmailModel {
                     try await runtime.userRequest(work)
                 },
                 email: { [weak runtime] id in await runtime?.email(id) },
+                listed: { [weak runtime] id in await runtime?.listed(id) },
                 mailReference: { [weak runtime] id, all in try await runtime?.checkedMailReference(for: id, all: all) },
-                handoff: runtime.handoff,
-                userLanguage: runtime.userLanguage,
+                handoff: runtime.dependencies.handoff,
+                userLanguage: runtime.dependencies.language,
                 now: runtime.dependencies.now,
                 highlight: { await ProjectsDraftDiff.highlight(from: $0, to: $1) },
-                projectName: { [weak runtime] id in runtime?.projectList.first { $0.id == id }?.name },
+                projectName: { [weak runtime] id in runtime?.project(id)?.name },
                 folderRoots: { [weak runtime] id in await runtime?.folderRoots(of: id) },
                 chosenFiles: { [weak runtime] id in await runtime?.chosenFiles(of: id) ?? [] },
                 saveChosenFiles: { [weak runtime] id, files in await runtime?.saveChosenFiles(files, for: id) ?? false }
@@ -367,10 +372,17 @@ final class ProjectsEmailModel {
     /// The flags of the newest draft the model made that still hold for the text in the
     /// editor: a date or amount it still holds, and the flag for a question it may decide.
     var flags: [DraftCheck.Flag] {
-        let digits = NumberRules.writingNumbersAsDigits(in: text)
+        // The draft with its numbers as digits, worked out only for a flag whose text the
+        // draft does not hold as written, and once.
+        var digits: String?
         return (draftCheck?.flags ?? []).filter { flag in
             guard case .output(let finding) = flag else { return true }
-            return text.contains(finding.text) || digits.contains(finding.text)
+            if text.contains(finding.text) {
+                return true
+            }
+            let converted = digits ?? NumberRules.writingNumbersAsDigits(in: text)
+            digits = converted
+            return converted.contains(finding.text)
         }
     }
 
@@ -439,9 +451,7 @@ final class ProjectsEmailModel {
         let versions = explanation == nil ? [] : await actions.versions(messageID)
         let edited = explanation == nil ? nil : await actions.editedDraft(messageID)
         let changed = !isLoaded || explanation != self.explanation || versions != self.versions
-        if explanation != self.explanation {
-            self.explanation = explanation
-        }
+        self.explanation = explanation
         await take(versions)
         isLoaded = true
         if changed {
@@ -462,9 +472,7 @@ final class ProjectsEmailModel {
         if let email {
             original = await ProjectsEmailOriginal.Content.reading(email)
         }
-        if original != self.original {
-            self.original = original
-        }
+        self.original = original
         await readSources(email)
         await loadChoice()
     }
@@ -482,9 +490,9 @@ final class ProjectsEmailModel {
             case .message(let messageID) where messageID == explanation.messageID:
                 sources[id] = .thisEmail
             case .message(let messageID):
-                let email = await actions.email(messageID)
-                let sender = email.map { $0.sender.name.isEmpty ? $0.sender.address : $0.sender.name }
-                sources[id] = .mail(messageID: messageID, sender: sender, date: email?.date)
+                let listed = await actions.listed(messageID)
+                let sender = listed.map { $0.sender.name.isEmpty ? $0.sender.address : $0.sender.name }
+                sources[id] = .mail(messageID: messageID, sender: sender, date: listed?.date)
             case .file(let chunk, let origin):
                 // Every file of another project's folders shows that project, a file the
                 // user chose for the email too.
@@ -870,25 +878,14 @@ final class ProjectsEmailModel {
             // Mail was not asked to reply, so the note must not say that the reply may still
             // open.
             if error == .timedOut { error = .failed(code: -1712) }
-            let copied = actions.handoff.copyOnly(text)
-            guard copied == .copied else {
-                handoffNote = .outcome(copied)
-                return
-            }
-            handoffNote = .outcome(error == .mailNotRunning ? .copiedMailNotRunning : .copiedReplyFailed(error))
+            copyDraft(saying: .outcome(error == .mailNotRunning ? .copiedMailNotRunning : .copiedReplyFailed(error)))
             return
         }
         guard !Task.isCancelled else { return }
         guard let reference else {
             // Mail's handles go when it quits, so say that Mail is not open rather than that
             // the email was not found.
-            guard actions.handoff.mail.isRunning() else {
-                let copied = actions.handoff.copyOnly(text)
-                handoffNote = .outcome(copied == .copied ? .copiedMailNotRunning : copied)
-                return
-            }
-            let copied = actions.handoff.copyOnly(text)
-            handoffNote = copied == .copied ? .messageNotFound : .outcome(copied)
+            copyDraft(saying: actions.handoff.mail.isRunning() ? .messageNotFound : .outcome(.copiedMailNotRunning))
             return
         }
         handoffNote = .outcome(await actions.handoff.openReply(text, to: reference, all: all))
@@ -898,7 +895,14 @@ final class ProjectsEmailModel {
     /// runs or an undo puts text back.
     func copy() {
         guard canCopy else { return }
-        handoffNote = .outcome(actions.handoff.copyOnly(text))
+        copyDraft(saying: .outcome(.copied))
+    }
+
+    /// Puts the draft in the editor on the clipboard and says `note`, or what the copy
+    /// found when it did not copy.
+    private func copyDraft(saying note: HandoffNote) {
+        let copied = actions.handoff.copyOnly(text)
+        handoffNote = copied == .copied ? note : .outcome(copied)
     }
 
     // MARK: Helpers
@@ -1021,10 +1025,7 @@ extension ProjectsEmailModel {
     /// Reads the user's choice of files for the email again, as the sheet that chooses files
     /// opens, also for an email whose view never showed.
     func loadChoice() async {
-        let chosen = await actions.chosenFiles(messageID)
-        if chosen != chosenFiles {
-            chosenFiles = chosen
-        }
+        chosenFiles = await actions.chosenFiles(messageID)
     }
 
     /// Saves the user's choice of files for the email, an empty one for Return to Automatic

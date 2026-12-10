@@ -93,7 +93,7 @@ extension FileTranscriptionEngines {
                         language: settings.language
                     )
                     let took = started.duration(to: .now)
-                    return FileSegmentRecognition(text: text, modelSeconds: Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18)
+                    return FileSegmentRecognition(text: text, modelSeconds: took.inSeconds)
                 }
             },
             dictationNoteDue: { turns.dictationNoteDue },
@@ -489,8 +489,7 @@ final class FileTranscription {
     /// spelling and the Latin words it looks for count only within the segment.
     @concurrent
     nonisolated static func text(_ raw: String, seconds: Double, settings: FileTranscriptionSettings) async -> String {
-        let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
-        var text = settings.language.simplifiesCharacters ? ChineseText.simplified(guarded) : guarded
+        var text = RecordingPieces.text(of: raw, seconds: seconds, simplifying: settings.language.simplifiesCharacters)
         let rules = LanguageGuard.rules(for: text, language: settings.language)
         if settings.removesFillers, rules.englishFillers {
             let englishOnly = !rules.chineseAndEnglish

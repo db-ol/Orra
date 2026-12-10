@@ -399,7 +399,7 @@ final class LiveDictation {
     private func takeInterimTurn(now: ContinuousClock.Instant = .now) -> Bool {
         guard waiting.isEmpty, latest.open != nil, latest.isInSpeech, latest.openSilence < settings.interimPauseLimit else { return false }
         let heard = lastInterim.flatMap { $0.number == cutCount ? $0.seconds : nil } ?? 0
-        let interval = max(settings.interimInterval, Self.seconds(lastInterimTook) * 2)
+        let interval = max(settings.interimInterval, lastInterimTook.inSeconds * 2)
         guard latest.openSeconds >= heard + interval else { return false }
         return busy(over: settings.busyWindow, now: now) <= settings.busyWindow * settings.busyShare
     }
@@ -438,7 +438,7 @@ final class LiveDictation {
                 counts.piecePasses += 1
                 joined.append(TranscribedPiece(text: raw, seconds: seconds))
                 joinedCut = piece.range.upperBound
-                shown = RecordingPieces.transcript(of: [TranscribedPiece(text: raw, seconds: seconds)], simplifying: language.simplifiesCharacters).text
+                shown = RecordingPieces.text(of: raw, seconds: seconds, simplifying: language.simplifiesCharacters)
             } else {
                 let samples = await audio.samples(forSentence: piece.sentence, after: piece.range.lowerBound, leadIn: settings.leadIn)
                 // The gate lets a cancelled call in when it can enter at once, so a release
@@ -525,9 +525,5 @@ final class LiveDictation {
         let guarded = TranscriptGuard.clean(raw, audioSeconds: seconds)
         guard !guarded.isEmpty, !LanguageGuard.isForeign(guarded, for: language) else { return nil }
         return language.simplifiesCharacters ? ChineseText.simplified(guarded) : guarded
-    }
-
-    private static func seconds(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
     }
 }

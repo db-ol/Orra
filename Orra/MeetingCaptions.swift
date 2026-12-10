@@ -711,11 +711,7 @@ final class MeetingCaptions {
     func macWillSleep() {
         guard isOn, capturing == .microphone else { return }
         Logger.captions.notice("Meeting captions let go of the microphone while the Mac sleeps")
-        stopCapture()
-        pipeline?.endSentence()
-        capturing = .microphone
-        capture = .starting
-        silence = nil
+        letGoOfTheMicrophone(showing: .starting)
     }
 
     /// The Mac woke from sleep. Captions that listen to the microphone start it again,
@@ -896,6 +892,16 @@ final class MeetingCaptions {
         startCapture()
     }
 
+    /// What a start of either capture hands it for the samples: it brings them to the main
+    /// actor with the run they came from, see `receive(_:run:)`.
+    private func deliverer(run current: Int) -> @Sendable ([Float]) -> Void {
+        { [weak self] samples in
+            DispatchQueue.main.async {
+                self?.receive(samples, run: current)
+            }
+        }
+    }
+
     private func startSystemAudio() {
         let current = run
         capture = .starting
@@ -911,11 +917,7 @@ final class MeetingCaptions {
             }
         }
         let systemAudio = systemAudio
-        let deliver: @Sendable ([Float]) -> Void = { [weak self] samples in
-            DispatchQueue.main.async {
-                self?.receive(samples, run: current)
-            }
-        }
+        let deliver = deliverer(run: current)
         // Creating the tap and the device and starting it can wait for the permission
         // prompt, so it runs off the main actor and the outcome comes back to it.
         captureQueue.async { [weak self] in
@@ -940,14 +942,11 @@ final class MeetingCaptions {
     private func systemAudioStarted(run current: Int, problem: SystemAudioProblem?) {
         guard isOn, current == run else { return }
         if let problem {
-            capture = .unavailable(problem)
             // The window says that the capture failed, which is why no sound comes. So it
             // shows no note about silence, and this run neither checks what plays nor logs
             // about silence anymore. When the start failed after `silenceHint`, the log may
             // already say that nothing plays.
-            self.runState.silenceCheck?.cancel()
-            self.runState.silenceCheck = nil
-            silence = nil
+            showCaptureProblem(.unavailable(problem))
             return
         }
         // Only once the capture runs: the local model is not loaded, nor its download
@@ -1000,11 +999,7 @@ final class MeetingCaptions {
         startMicrophoneSilenceCheck(run: current)
         let microphone = microphone
         let preferred = chosenMicrophone
-        let deliver: @Sendable ([Float]) -> Void = { [weak self] samples in
-            DispatchQueue.main.async {
-                self?.receive(samples, run: current)
-            }
-        }
+        let deliver = deliverer(run: current)
         let moved: @Sendable () -> Void = { [weak self] in
             DispatchQueue.main.async {
                 self?.microphoneMoved(run: current)
@@ -1048,10 +1043,7 @@ final class MeetingCaptions {
     /// silence. Captions start it once access is given, or at the next change of the
     /// devices after none was connected or its start failed.
     private func microphoneUnavailable(_ problem: MicrophoneCaptionProblem) {
-        capture = .microphoneUnavailable(problem)
-        runState.silenceCheck?.cancel()
-        runState.silenceCheck = nil
-        silence = nil
+        showCaptureProblem(.microphoneUnavailable(problem))
         switch problem {
         case .access(let access):
             Logger.captions.notice("Meeting captions cannot use the microphone, access \(String(describing: access), privacy: .public)")
@@ -1063,6 +1055,15 @@ final class MeetingCaptions {
             Logger.captions.error("Meeting captions could not start the microphone: \(step, privacy: .public), \(status, privacy: .public)")
             startAgainWhenTheDevicesChange(.retry)
         }
+    }
+
+    /// Shows why the capture cannot run. The window then says why no sound comes, so it
+    /// shows no note about silence, and this run checks no more for silence.
+    private func showCaptureProblem(_ state: CaptureState) {
+        capture = state
+        runState.silenceCheck?.cancel()
+        runState.silenceCheck = nil
+        silence = nil
     }
 
     /// Starts the microphone again after the next change of Core Audio's devices, such as a
@@ -1153,10 +1154,17 @@ final class MeetingCaptions {
     /// unlock of the screen start it again, and a change of the devices does not.
     private func stopFollowingTheMicrophone() {
         Logger.captions.error("Meeting captions let go of the microphone after \(Self.restartLimit, privacy: .public) starts again within \(self.restartWindow, format: .fixed(precision: 0), privacy: .public) s")
+        letGoOfTheMicrophone(showing: .microphoneUnavailable(.failed(step: "follow the microphone", status: 0)))
+    }
+
+    /// Lets go of the microphone as a stop does, while captions still listen to it: the
+    /// sentence that was open ends, the window shows `state`, and no note about silence
+    /// stays.
+    private func letGoOfTheMicrophone(showing state: CaptureState) {
         stopCapture()
         pipeline?.endSentence()
         capturing = .microphone
-        capture = .microphoneUnavailable(.failed(step: "follow the microphone", status: 0))
+        capture = state
         silence = nil
     }
 

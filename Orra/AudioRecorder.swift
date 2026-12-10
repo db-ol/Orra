@@ -114,41 +114,27 @@ nonisolated enum MicrophoneChannel {
 /// any thread.
 nonisolated enum AudioResampler {
     static func monoAt16kHz(_ recording: AudioRecording) -> [Float] {
-        let target = Double(RecordingLimits.sampleRate)
-        if recording.sampleRate == target {
-            return recording.samples
-        }
-        guard !recording.samples.isEmpty, recording.sampleRate > 0,
-              let inputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: recording.sampleRate, channels: 1, interleaved: false),
-              let outputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: target, channels: 1, interleaved: false),
-              let converter = AVAudioConverter(from: inputFormat, to: outputFormat),
-              let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(recording.samples.count)),
-              let inputChannel = input.floatChannelData?[0] else {
-            return []
-        }
-        input.frameLength = input.frameCapacity
-        recording.samples.withUnsafeBufferPointer { source in
-            if let base = source.baseAddress {
-                inputChannel.update(from: base, count: source.count)
-            }
-        }
-        let expected = (Double(recording.samples.count) * target / recording.sampleRate).rounded(.up)
-        guard let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: AVAudioFrameCount(expected) + 1_024) else {
-            return []
-        }
+        LiveResampler(sampleRate: recording.sampleRate)?.convert(recording.samples, endsStream: true) ?? []
+    }
+}
+
+nonisolated extension AVAudioConverter {
+    /// Converts `buffer` into `output` in one call. The converter gets `buffer` once and
+    /// then hears that no more input is there for now, so it keeps what it holds back for
+    /// the next call. With `endOfStream` it hears that the input ended, so it gives that
+    /// too. The error is not used, since the status is enough.
+    func convert(_ buffer: AVAudioPCMBuffer, into output: AVAudioPCMBuffer, endOfStream: Bool) -> AVAudioConverterOutputStatus {
         var supplied = false
         var error: NSError?
-        let status = converter.convert(to: output, error: &error) { _, inputStatus in
+        return convert(to: output, error: &error) { _, inputStatus in
             if supplied {
-                inputStatus.pointee = .endOfStream
+                inputStatus.pointee = endOfStream ? .endOfStream : .noDataNow
                 return nil
             }
             supplied = true
             inputStatus.pointee = .haveData
-            return input
+            return buffer
         }
-        guard status != .error, let channel = output.floatChannelData?[0] else { return [] }
-        return Array(UnsafeBufferPointer(start: channel, count: Int(output.frameLength)))
     }
 }
 
