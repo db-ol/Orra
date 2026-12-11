@@ -129,7 +129,8 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
 
     /// Builds the contents and writes them away from the main actor, since a long meeting
     /// takes a moment to lay out. Logs the count, the format and whether translations went
-    /// in, never the text or the file's name.
+    /// in, never the text or the file's name. A file written shows as a check mark on the
+    /// window's Copy button and is announced to VoiceOver.
     private func write(_ transcript: CaptionTranscript, droppedBeyond limit: Int?, as kind: FileTranscript.Kind, to url: URL) {
         let count = transcript.sentences.count
         let translated = transcript.sentences.contains { $0.translatedText != nil }
@@ -139,6 +140,7 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
                     try CaptionRecord.write(transcript, droppedBeyond: limit, as: kind, to: url)
                 }.value
                 Logger.captions.notice("Captions saved, \(count, privacy: .public) sentences as \(kind.pathExtension, privacy: .public), \(translated ? "with" : "without", privacy: .public) translations")
+                captions.noteSaved()
                 AccessibilityNotification.Announcement(String(localized: "Saved")).post()
             } catch {
                 Logger.captions.error("Saving the captions failed: \((error as NSError).domain, privacy: .public) \((error as NSError).code, privacy: .public)")
@@ -701,7 +703,8 @@ private struct CaptionTargetMenu: View {
 private struct CaptionCopyButton: View {
     let captions: MeetingCaptions
 
-    @State private var copied = false
+    /// True for a moment after a copy or a save, for the check mark.
+    @State private var done = false
     @State private var reset: Task<Void, Never>?
 
     var body: some View {
@@ -725,7 +728,7 @@ private struct CaptionCopyButton: View {
                 Text("Orra keeps the last \(captions.store.limit) sentences.")
             }
         } label: {
-            Label("Copy All Captions", systemImage: copied ? "checkmark" : "doc.on.doc")
+            Label("Copy All Captions", systemImage: done ? "checkmark" : "doc.on.doc")
                 .labelStyle(.iconOnly)
         } primaryAction: {
             copy(nil)
@@ -736,18 +739,27 @@ private struct CaptionCopyButton: View {
         .fixedSize()
         .help("Copy All Captions")
         .disabled(!captions.store.hasFinalSentences)
+        // A save ends after its panel closes, also one chosen in Orra's menu.
+        .onChange(of: captions.savedFiles) {
+            showCheckMark()
+        }
     }
 
     /// Nil copies the way the window shows the sentences.
     private func copy(_ content: CaptionTranscript.Content?) {
         guard captions.copy(captions.store.transcript, as: content) else { return }
-        copied = true
+        showCheckMark()
         AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+    }
+
+    /// The check mark in place of the icon for a moment.
+    private func showCheckMark() {
+        done = true
         reset?.cancel()
         reset = Task {
             try? await Task.sleep(for: .seconds(1.5))
             if !Task.isCancelled {
-                copied = false
+                done = false
             }
         }
     }

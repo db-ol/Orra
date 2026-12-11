@@ -205,6 +205,18 @@ struct CaptionRecordTests {
         #expect(originals(store.meeting(since: store.meeting)) == ["Next meeting."])
     }
 
+    /// A file written shows as the check mark of the Copy button, as a copy does.
+    @Test @MainActor func aSaveCountsForTheCheckMark() {
+        let captions = MeetingCaptions(
+            systemAudio: SystemAudioSource(start: { _ in }, stop: {}, somethingPlays: { false }),
+            engines: CaptionEngines(isSpeechReady: { true }, transcribe: { _, _ in "" }, canTranslate: { false }, target: { .chinese }, translate: { text, _ in text }, language: { .chinese })
+        )
+        #expect(captions.savedFiles == 0)
+        captions.noteSaved()
+        captions.noteSaved()
+        #expect(captions.savedFiles == 2)
+    }
+
     @Test func theFileIsWrittenAndAFolderThatIsNotThereFails() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CaptionRecordTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

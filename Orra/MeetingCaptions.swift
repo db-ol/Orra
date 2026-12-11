@@ -493,6 +493,9 @@ final class MeetingCaptions {
     /// Shows the save panel for the final sentences of the meeting, Save Captions… in the
     /// window and in the menu. AppDelegate sets it to CaptionWindow's.
     @ObservationIgnored var saveCaptions: () -> Void = {}
+    /// The number of files Save Captions… wrote, so the window's Copy button shows a check
+    /// mark after a save as it does after a copy.
+    private(set) var savedFiles = 0
 
     /// What one start of the capture keeps. Reset at each start: when captions turn on,
     /// when the user chooses what they listen to, and when the microphone starts again.
@@ -831,6 +834,11 @@ final class MeetingCaptions {
         look = changed
         saveLook(changed)
         Logger.captions.notice("Meeting captions now look \(changed.logDescription, privacy: .public)")
+    }
+
+    /// Save Captions… wrote its file. CaptionWindow calls it.
+    func noteSaved() {
+        savedFiles += 1
     }
 
     /// Copies a transcript, such as `store.transcript` or `store.previous`, the way the

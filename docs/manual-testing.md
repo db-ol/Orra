@@ -4978,7 +4978,8 @@ name. Check by hand:
 - [ ] `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "captions"'`
   has "Captions saved" with the count, the format and whether translations went in, and
   no text or file name.
-- [ ] VoiceOver hears "Saved" after a save.
+- [ ] After a save, the Copy button of the window shows a check mark for a moment, also
+  after a save from Orra's menu, and VoiceOver hears "Saved".
 - [ ] One or two older people who are hard of hearing read Large, Largest and High Contrast.
   Note which size is enough.
 
