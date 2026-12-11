@@ -4973,6 +4973,7 @@ name. Check by hand:
   chosen last.
 - [ ] With Fill Screen on, and with the caption window dragged over the middle of the
   screen, Save Captions… shows the whole save panel above the caption window.
+- [ ] VoiceOver reads Format with the menu of formats in the save panel.
 - [ ] After the caption window is closed, Save Captions… in the Orra menu saves too.
 - [ ] Choose Save Captions…, then turn captions off and on in Orra's menu before clicking
   Save: the file holds the meeting from before, not the new one.

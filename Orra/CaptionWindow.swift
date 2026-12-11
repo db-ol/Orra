@@ -344,6 +344,8 @@ final class CaptionSavePanel: NSObject {
         popup.target = self
         popup.action = #selector(formatChosen(_:))
         let label = NSTextField(labelWithString: String(localized: "Format:"))
+        // VoiceOver names the menu by the label in front of it.
+        popup.setAccessibilityTitleUIElement(label)
         let row = NSStackView(views: [label, popup])
         row.orientation = .horizontal
         row.spacing = 8
