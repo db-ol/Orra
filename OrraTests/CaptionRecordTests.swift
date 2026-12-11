@@ -34,16 +34,22 @@ struct CaptionRecordTests {
 
     // MARK: Plain text
 
+    /// Chinese with full width punctuation, mixed Chinese and English, and Japanese are
+    /// written as they were heard.
     @Test func originalsAloneAreOneSentenceALineWithTheirTimes() {
         let transcript = CaptionTranscript([
             Self.sentence(1, 0, 2, "Hello everyone.", heard: Self.at(9, 0, 5)),
             Self.sentence(2, 2, 3, "大家好，我们开始吧。", heard: Self.at(9, 0, 9)),
+            Self.sentence(3, 3, 5, "这个 feature 下周上线（beta 版）。", heard: Self.at(9, 1, 0)),
+            Self.sentence(4, 5, 6, "では、始めましょう。", heard: Self.at(9, 1, 4)),
         ])
         #expect(CaptionRecord.contents(of: transcript, droppedBeyond: nil, as: .text, timeZone: Self.zone) == """
-        Live Captions, 2026-12-10 09:00 to 09:00
+        Live Captions, 2026-12-10 09:00 to 09:01
 
         [09:00:05] Hello everyone.
         [09:00:09] 大家好，我们开始吧。
+        [09:01:00] 这个 feature 下周上线（beta 版）。
+        [09:01:04] では、始めましょう。
 
         """)
     }
