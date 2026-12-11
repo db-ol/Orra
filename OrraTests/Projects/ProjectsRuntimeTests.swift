@@ -913,7 +913,9 @@ struct ProjectsRuntimeTests {
     }
 
     /// A change that ends a run under way leaves nothing out: the next run sorts by both
-    /// changes, so it asks again about what the run it ended was asking.
+    /// changes, so it asks again about what the run it ended was asking. The fake model's
+    /// job would wait for an hour, so if the change did not end it, the wait for the next
+    /// run fails.
     @Test func aChangeThatEndsARunCarriesItsMailToTheNext() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
@@ -938,7 +940,8 @@ struct ProjectsRuntimeTests {
         // A fifth project alone asks nothing, see
         // sortingAgainAsksTheModelOnlyWhereAChangeCanAlterItsAnswer.
         try await runtime.add(Project(name: "Elm"))
-        await runtime.untilResorted()
+        let resorting = Task { await runtime.untilResorted() }
+        try await waitUntilEnded(resorting)
         #expect(model.ended.value == 1)
         #expect(model.jobs.value == 2)
         runtime.windowClosed()
