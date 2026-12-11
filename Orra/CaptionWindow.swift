@@ -323,11 +323,14 @@ final class CaptionSavePanel: NSObject {
     private(set) var format: FileTranscript.Kind
     private let popup = NSPopUpButton(frame: .zero, pullsDown: false)
     private static let formats: [FileTranscript.Kind] = [.text, .subtitles]
+    /// The name offered, which a format chosen while the name field is empty goes back to.
+    private let suggestedName: String
 
     init(format: FileTranscript.Kind, start: Date, timeZone: TimeZone = .current) {
         self.format = format
+        suggestedName = CaptionRecord.suggestedName(start: start, as: format, timeZone: timeZone)
         super.init()
-        panel.nameFieldStringValue = CaptionRecord.suggestedName(start: start, as: format, timeZone: timeZone)
+        panel.nameFieldStringValue = suggestedName
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.message = String(localized: "The file keeps what was said, including other people's words. Ask them before you keep a record.")
@@ -359,7 +362,11 @@ final class CaptionSavePanel: NSObject {
         popup.selectItem(at: Self.formats.firstIndex(of: kind) ?? 0)
         // A subtitle file is text that macOS has no type of its own for.
         panel.allowedContentTypes = [UTType(filenameExtension: kind.pathExtension, conformingTo: .plainText) ?? .plainText]
-        let name = panel.nameFieldStringValue as NSString
+        // Read as a String, which is empty when the panel has no name, as after its
+        // connection to the save panel service of macOS timed out. Read straight as an
+        // NSString, a missing name stopped Orra. An empty name gets the one offered.
+        let typed: String = panel.nameFieldStringValue
+        let name = (typed.trimmingCharacters(in: .whitespaces).isEmpty ? suggestedName : typed) as NSString
         let stem = Self.formats.map(\.pathExtension).contains(name.pathExtension.lowercased()) ? name.deletingPathExtension : name as String
         panel.nameFieldStringValue = stem + "." + kind.pathExtension
     }

@@ -255,6 +255,10 @@ struct CaptionRecordTests {
         save.panel.nameFieldStringValue = "Team call 2.5"
         save.choose(.subtitles)
         #expect(save.panel.nameFieldStringValue == "Team call 2.5.srt")
+        // An empty name gets the one offered, never a hidden file such as ".txt".
+        save.panel.nameFieldStringValue = ""
+        save.choose(.text)
+        #expect(save.panel.nameFieldStringValue == "Captions 2026-12-10 14.03.txt")
     }
 }
 
