@@ -117,7 +117,7 @@ struct MailScanSpeedTests {
     /// once for each of `phases`, since which events fail matters. Notes the events per
     /// message, the time until the first ten emails were saved and until all were, on
     /// SlowMail's clock, the median and the worst of the runs.
-    @Test(.timeLimit(.minutes(5)), arguments: SlowMail.Trouble.allCases)
+    @Test(arguments: SlowMail.Trouble.allCases)
     func theScanOfAnExchangeAccount(trouble: SlowMail.Trouble) async throws {
         defer { cleanUp() }
         var runs: [Run] = []

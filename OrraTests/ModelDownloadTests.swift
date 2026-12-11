@@ -260,8 +260,7 @@ struct ModelDownloadTests {
 
     /// Cancel can land just before a request starts. The task then ends before the fetch
     /// waits for it, and the fetch must still finish instead of waiting for good.
-    @Test(.timeLimit(.minutes(1)))
-    func aRequestThatEndsBeforeTheWaitStillEndsTheFetch() async throws {
+    @Test func aRequestThatEndsBeforeTheWaitStillEndsTheFetch() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("io.github.db-ol.OrraTests.receiver-\(UUID().uuidString)")
         #expect(FileManager.default.createFile(atPath: file.path, contents: nil))
         defer { try? FileManager.default.removeItem(at: file) }
@@ -271,11 +270,13 @@ struct ModelDownloadTests {
         defer { session.invalidateAndCancel() }
         let task = session.dataTask(with: URL(string: "https://example.invalid/")!)
         receiver.urlSession(session, task: task, didCompleteWithError: URLError(.cancelled))
-        await #expect(throws: URLError.self) {
+        let fetch = Task {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
                 receiver.start(continuation)
             }
         }
+        try await waitUntilEnded(fetch)
+        await #expect(throws: URLError.self) { try await fetch.value }
     }
 
     @Test func wrongBytesFetchedFromNextServer() async throws {
@@ -469,11 +470,16 @@ struct ModelDownloadTests {
         let elapsed = started.duration(to: .now)
         let all = reports.withLock { $0 }
         #expect(try Data(contentsOf: destination) == TestModel.weights)
-        // About 46 pieces of 64 KiB arrived, but at most one report per 0.25 s.
+        // About 46 pieces of 64 KiB arrived, but at most one report per 0.25 s, so the nth
+        // report comes at least n times 0.25 s after the start. The fetch reads the clock
+        // before it reports, so a stall between the two can make a report come later than
+        // its time, and the time to the next one look shorter, but never makes one early.
         #expect(!all.isEmpty)
         #expect(Double(all.count) <= elapsed / .milliseconds(250) + 1)
+        for (index, report) in all.enumerated() {
+            #expect(started.duration(to: report.0) >= .milliseconds(250) * (index + 1))
+        }
         for (earlier, later) in zip(all, all.dropFirst()) {
-            #expect(earlier.0.duration(to: later.0) >= .milliseconds(240))
             #expect(earlier.1 < later.1)
         }
     }

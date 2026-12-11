@@ -6,7 +6,6 @@ import Testing
 /// Retention on a store in a temporary root, with the time set by the tests. The people
 /// and mail are made up for these tests, at .example addresses.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct RetentionTests {
     static let harbor = UUID()
     static let work = "bai.lu@lumenhaus.example"

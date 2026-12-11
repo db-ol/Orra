@@ -5,7 +5,6 @@ import Testing
 /// The project list in projects.json, in a temporary root, never the real Application
 /// Support. The people and companies are made up for these tests, at .example addresses.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct ProjectListTests {
     let storage = ProjectsStorage(root: FileManager.default.temporaryDirectory
         .appendingPathComponent("ProjectListTests-\(UUID().uuidString)", isDirectory: true))
@@ -303,7 +302,7 @@ struct ProjectListTests {
         let count = ProjectList.maximumDismissedSuggestions + 2
         // The file holds all but the last three dismissals, so the list fills up and drops
         // the oldest with three writes of the file. A write for every dismissal took close
-        // to the time limit on a busy test runner.
+        // to a minute on a busy test runner.
         try storage.create()
         let stored: [String: Any] = [
             "version": ProjectList.formatVersion,

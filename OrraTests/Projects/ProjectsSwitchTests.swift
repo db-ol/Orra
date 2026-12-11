@@ -258,17 +258,21 @@ struct ProjectsSwitchTests {
     /// A look that a delete overtook drops what it found, so it never brings back the size
     /// from before the delete. The look reads the disk off the main actor, and the delete
     /// begins on the main actor before the look comes back.
-    @Test(.timeLimit(.minutes(1))) func aLookThatADeleteOvertookDropsWhatItFound() async throws {
+    @Test func aLookThatADeleteOvertookDropsWhatItFound() async throws {
         defer { cleanUp() }
         try storeData(bytes: 1_000)
         let projects = makeSwitch()
         projects.turnOn()
         let (released, release) = AsyncStream.makeStream(of: Void.self)
+        defer { release.finish() }
         projects.closeBeforeDelete = {
             for await _ in released { break }
         }
         let look = Task { await projects.measureStorage() }
         let deleting = Task { await projects.deleteAllData() }
+        // The delete waits until the test lets it go after this wait, so if the look waited
+        // for the delete, this wait fails.
+        try await waitUntilEnded(look)
         await look.value
         #expect(projects.isDeleting)
         #expect(projects.storedBytes == nil)

@@ -183,7 +183,9 @@ struct FolderEventsTests {
     }
 
     /// A real folder: a new file, a rename, a removal, and a change made while nothing
-    /// watched, found from the last event ID.
+    /// watched, found from the last event ID. Its waits for FSEvents have no bound of their
+    /// own, so the time limit ends a wait for an event that never comes. It runs only when
+    /// asked, never in CI.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ORRA_FOLDER_EVENTS"] != nil), .timeLimit(.minutes(1)))
     func aRealFolder() async throws {
         let made = FileManager.default.temporaryDirectory.appendingPathComponent("FolderEventsTests-\(UUID().uuidString)", isDirectory: true)

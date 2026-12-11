@@ -939,9 +939,8 @@ struct ProjectsEmailModelTests {
     /// The undo of the newer of two versions stays busy while it works out the highlight of
     /// the older one, which is then the newest. Another undo, a change and the editor wait,
     /// and words said meanwhile change the draft it put back once it is done. A change that
-    /// did not wait would wait for the held highlight, so the time limit ends the test.
-    @Test(.timeLimit(.minutes(1)))
-    func theUndoOfOneOfTwoVersionsWaitsForItsHighlight() async throws {
+    /// did not wait would wait for the held highlight, so the test's wait for it fails.
+    @Test func theUndoOfOneOfTwoVersionsWaitsForItsHighlight() async throws {
         let model = model()
         await model.load()
         let firmer = "Hi Mei,\n\nPlease confirm the lamp order: [to confirm: lamp order]. I will send the floor plan today.\n\nLin"
@@ -961,15 +960,19 @@ struct ProjectsEmailModelTests {
             $0.diffWaits = true
             $0.diffStarted = false
         }
+        defer { fakes.update { $0.diffWaits = false } }
         model.perform { await $0.undo() }
         try await eventually { fakes.value.diffStarted }
         // The store removed the newer version, and the highlight of the older one waits.
         #expect(model.isBusy)
         #expect(fakes.value.versions.count == 1)
         let prompts = fakes.value.prompts.count
-        await model.undo()
+        let undoing = Task { await model.undo() }
+        try await waitUntilEnded(undoing)
         #expect(fakes.value.versions.count == 1)
-        #expect(await model.makeChange(.tone(.warm)) == false)
+        let changing = Task { await model.makeChange(.tone(.warm)) }
+        try await waitUntilEnded(changing)
+        #expect(await changing.value == false)
         #expect(model.takeDictation("Keep the price.", revises: true))
         #expect(fakes.value.prompts.count == prompts)
 

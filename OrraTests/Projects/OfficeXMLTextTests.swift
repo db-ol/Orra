@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Orra
 
@@ -7,8 +8,10 @@ import Testing
 struct OfficeXMLTextTests {
     private typealias Files = OfficeTestFiles
 
-    private func read(_ data: Data, _ format: FileTextExtractor.Format, limits: FileTextExtractor.Limits = .init()) async -> Result<FileTextResult, FileSkipReason> {
-        await FileTextExtractor(limits: limits).text(of: data, format: format, modified: Date(timeIntervalSince1970: 1_760_000_000))
+    /// The reader's time limit runs on the time of the reading thread, see ThreadTime, so a
+    /// stall of the test process cannot make a read too slow.
+    private func read(_ data: Data, _ format: FileTextExtractor.Format, limits: FileTextExtractor.Limits = .init(), now: @escaping @Sendable () -> ContinuousClock.Instant = ThreadTime().now) async -> Result<FileTextResult, FileSkipReason> {
+        await FileTextExtractor(limits: limits, now: now).text(of: data, format: format, modified: Date(timeIntervalSince1970: 1_760_000_000))
     }
 
     private func pages(_ data: Data, _ format: FileTextExtractor.Format) async throws -> [FileTextResult.Page] {
@@ -279,31 +282,32 @@ struct OfficeXMLTextTests {
 
     /// A sheet with many hidden column ranges and many cells is laid out in time, since a
     /// cell's column is looked up among the ranges rather than tested against each, which
-    /// took minutes here.
-    @Test(.timeLimit(.minutes(1))) func manyHiddenColumnRangesAreLookedUpQuickly() async throws {
+    /// took minutes here. The time is the reading thread's, see ThreadTime.
+    @Test func manyHiddenColumnRangesAreLookedUpQuickly() async throws {
         let cols = "<cols>" + String(repeating: #"<col min="1" max="1" hidden="1"/>"#, count: 50_000) + "</cols>"
         let row = Files.row(1, String(repeating: "<c><v>1</v></c>", count: 50_000))
         let data = try Files.xlsx([Files.Sheet("Data", cols + "<sheetData>\(row)</sheetData>")])
-        let started = ContinuousClock.now
-        let result = try await read(data, .xlsx).get()
-        #expect(started.duration(to: .now) < .seconds(20))
+        let time = ThreadTime()
+        let result = try await read(data, .xlsx, now: time.now).get()
+        #expect(time.spent < .seconds(20))
         #expect(result.hiddenRuns == 1)
         #expect(result.pages.first?.text.hasPrefix("# Data\n| 1 | 1 | 1 |") == true)
     }
 
     /// Sheets that name a part the package lacks are passed over quickly, however many the
     /// workbook lists and however many parts the package holds, which took minutes here when
-    /// each lookup compared every part's name.
-    @Test(.timeLimit(.minutes(1))) func manySheetsAndPartsAreLookedUpQuickly() async throws {
+    /// each lookup compared every part's name. The time is the reading thread's, see
+    /// ThreadTime.
+    @Test func manySheetsAndPartsAreLookedUpQuickly() async throws {
         let sheet = #"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"# + Files.row(1, Files.cell("A1", "Lobby lamps"))
             + "</sheetData></worksheet>"
         let data = try Self.workbook(
             list: String(repeating: #"<sheet name="Gone" sheetId="1" r:id="rId1"/>"#, count: 50_000) + #"<sheet name="Lamps" sheetId="2" r:id="rId2"/>"#,
             targets: ["worksheets/missing.xml", "worksheets/sheet1.xml"],
             parts: [("xl/worksheets/sheet1.xml", sheet)] + (1...5_000).map { ("xl/other/part\($0).xml", "<a/>") })
-        let started = ContinuousClock.now
-        let result = try await read(data, .xlsx).get()
-        #expect(started.duration(to: .now) < .seconds(20))
+        let time = ThreadTime()
+        let result = try await read(data, .xlsx, now: time.now).get()
+        #expect(time.spent < .seconds(20))
         #expect(result.pages.map(\.text) == ["# Lamps\n| Lobby lamps |"])
     }
 
@@ -514,5 +518,35 @@ struct OfficeXMLTextTests {
         let workbook = head + #"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="\#(type.dropLast())">"#
             + "<sheets>\(list)</sheets></workbook>"
         return try Files.zip(texts: [("_rels/.rels", package), ("xl/workbook.xml", workbook), ("xl/_rels/workbook.xml.rels", relationships)] + parts, stored: true)
+    }
+}
+
+/// A clock for the reader that runs only while a thread that looks at it runs, so time in
+/// which a busy test runner gives that thread no core counts neither toward the reader's
+/// own limit nor toward a test's bound. The reader reads a file in one call on one thread,
+/// and looks at its clock when it starts, as it goes and when each part ends, see
+/// OfficeXMLText. `spent` is the time each thread ran between its first and its last look,
+/// added up.
+private final class ThreadTime: Sendable {
+    private let base = ContinuousClock.now
+    /// The time of the first and of the last look, by thread.
+    private let looks = Mutex<[UInt64: (first: UInt64, last: UInt64)]>([:])
+
+    var spent: Duration {
+        looks.withLock { Self.spent($0) }
+    }
+
+    func now() -> ContinuousClock.Instant {
+        var thread: UInt64 = 0
+        pthread_threadid_np(nil, &thread)
+        let time = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        return looks.withLock { looks in
+            looks[thread] = (looks[thread]?.first ?? time, time)
+            return base + Self.spent(looks)
+        }
+    }
+
+    private static func spent(_ looks: [UInt64: (first: UInt64, last: UInt64)]) -> Duration {
+        looks.values.reduce(.zero) { $0 + .nanoseconds($1.last - $1.first) }
     }
 }

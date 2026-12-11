@@ -157,12 +157,15 @@ struct SearchTermsTests {
     /// The time limit is a deadline for Explain: once it passes, Explain goes on at once
     /// without terms, and the job is cancelled and ends in the background, here only once
     /// the test lets it, as the queue ends a cancelled job only after a dictation.
-    @Test(.timeLimit(.minutes(1))) func noAnswerWithinTheTimeLimitGivesNoTermsAndEndsTheJob() async throws {
+    @Test func noAnswerWithinTheTimeLimitGivesNoTermsAndEndsTheJob() async throws {
         let model = FakeModel(answer: #"lamp"]}"#, holds: true)
         let deadline = Gate()
         let asking = Task { try await SearchTerms.ask(for: Self.email, run: model.run, sleep: { _ in await deadline.wait() }) }
         try await waitUntil { model.requestList.count == 1 }
         await deadline.open()
+        // The job ends only once the test lets it after this wait, so if Explain waited for
+        // the job, this wait fails.
+        try await waitUntilEnded(asking)
         let terms = try await asking.value
         #expect(terms == nil)
         try await waitUntil { model.wasCancelled }
@@ -183,7 +186,7 @@ struct SearchTermsTests {
 
     /// A closed window ends Explain: the caller's cancel ends the job and waits for its
     /// end, as a cancelled request of the queue does, and throws.
-    @Test(.timeLimit(.minutes(1))) func aCancelledCallerIsCancelled() async throws {
+    @Test func aCancelledCallerIsCancelled() async throws {
         let model = FakeModel(answer: #"lamp"]}"#, holds: true)
         let returned = Flag()
         let asking = Task {

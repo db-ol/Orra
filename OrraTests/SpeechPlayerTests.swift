@@ -99,8 +99,7 @@ struct SpeechPlayerTests {
 
     /// A device that is slow to open leaves the main actor free, where the keyboard tap runs.
     /// No call to the device runs on the main thread.
-    @Test(.timeLimit(.minutes(1)))
-    func aSlowDeviceStartLeavesTheMainActorFree() async throws {
+    @Test func aSlowDeviceStartLeavesTheMainActorFree() async throws {
         let gate = DispatchSemaphore(value: 0)
         let output = FakeSpeechOutput(startGate: gate)
         let player = SpeechPlayer(output: output)
@@ -123,8 +122,7 @@ struct SpeechPlayerTests {
 
     /// A stop while the device opens wins: the device is let go after the start, and
     /// nothing plays.
-    @Test(.timeLimit(.minutes(1)))
-    func aStopDuringASlowStartWins() async throws {
+    @Test func aStopDuringASlowStartWins() async throws {
         let gate = DispatchSemaphore(value: 0)
         let output = FakeSpeechOutput(startGate: gate)
         let player = SpeechPlayer(output: output)
@@ -180,19 +178,19 @@ struct SpeechPlayerTests {
 
     /// A device that goes away while it plays stops the speech, so finish does not wait for
     /// pieces that never report.
-    @Test(.timeLimit(.minutes(1)))
-    func aDeviceThatGoesAwayStopsTheSpeech() async throws {
+    @Test func aDeviceThatGoesAwayStopsTheSpeech() async throws {
         let output = FakeSpeechOutput()
         let player = SpeechPlayer(output: output)
         try await player.start(on: Self.speakers)
         // The watchdog of finish waits the queued seconds plus three, here 40 minutes, so
-        // only the device going away ends the wait within the time limit, however busy the
-        // test runner is.
+        // only the device going away can end finish before the wait for it gives up,
+        // however busy the test runner is.
         player.play(Self.fortyMinutes)
         try await waitUntil { output.calls.last == "schedule 2400" }
         let finishing = Task { await player.finish() }
         try await Task.sleep(for: .milliseconds(20))
         output.deviceGoesAway()
+        try await waitUntilEnded(finishing)
         await finishing.value
         try await waitUntil { output.calls.last == "stop" }
         #expect(output.calls == ["start MacBook Pro Speakers", "started", "schedule 2400", "stop"])

@@ -169,8 +169,7 @@ struct ModelInstallerTests {
         #expect(servers.log.isEmpty)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func cancelReturnsToResumeWithTheBytesKept() async throws {
+    @Test func cancelReturnsToResumeWithTheBytesKept() async throws {
         defer { temporary.remove() }
         // The server stops after 400 KB of the weights and holds the connection open until
         // the cancel or the 30 s idle timeout, so the download cannot finish before the test
@@ -184,9 +183,7 @@ struct ModelInstallerTests {
         // The test waits for the bytes on disk, not for the state: the download reports
         // progress at most every 0.25 s and not again while the server holds, so the state
         // may never show them.
-        while ModelDisk.bytesPresent(temporary.staging, temporary.manifest) < smallFiles + 300_000 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil({ ModelDisk.bytesPresent(temporary.staging, temporary.manifest) >= smallFiles + 300_000 }, every: .milliseconds(10))
         #expect(installer.isKeepingTheMacAwake)
         installer.cancel()
         await installer.waitForDownload()

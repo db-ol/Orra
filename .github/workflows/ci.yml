@@ -89,6 +89,10 @@ jobs:
       # The wired input test in InputUnitTests skips itself without microphone access,
       #   which an unsigned build never has, so it raises no permission prompt here.
       # The tests compare English text, so they run in English.
+      # -test-timeouts-enabled YES with an allowance of 300 s ends a test that hangs after
+      #   five minutes and names it in the log. The tests that run here have no time limits
+      #   of their own, so a stalled runner cannot fail them. The slowest took about two
+      #   minutes on a stalled runner.
       # The step has its own timeout, so a hang fails the step and the result bundle is
       #   still uploaded.
       - name: Build and test
@@ -102,6 +106,7 @@ jobs:
             -resultBundlePath build/Orra.xcresult \
             -skip-testing:OrraTests/RealModelTests \
             -testLanguage en -testRegion US \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO \
             test
 

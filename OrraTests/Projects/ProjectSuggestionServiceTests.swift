@@ -5,7 +5,6 @@ import Testing
 /// Suggested Projects with fake lookups and a fake model: what is asked, when, and what the
 /// window shows. The people, companies and mail are made up for these tests.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct ProjectSuggestionServiceTests {
     static let me = "me@studio.example"
     static let start = Date(timeIntervalSince1970: 1_790_000_000)
