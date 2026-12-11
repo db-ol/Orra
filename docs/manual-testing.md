@@ -4948,9 +4948,10 @@ the addresses and the name the set's README gives the user:
 Caption readability and Save Captions, added on 2026-12-10, not verified yet in the running
 app. CaptionRecordTests cover the plain text with its times and translations, the
 subtitles, a meeting past midnight, the note of dropped sentences, the names offered, the
-save panel without showing it and the write with its error. CaptionLookTests cover the
-saved text size, style and times, the fonts of each size, the time each sentence came in,
-and Fill Screen's frames and frame name. Check by hand:
+meeting a save gets when captions start again meanwhile, the save panel without showing it
+and the write with its error. CaptionLookTests cover the saved text size, style and times,
+the fonts of each size, the time each sentence came in, and Fill Screen's frames and frame
+name. Check by hand:
 - [ ] Standard, Large and Largest read well in the default window, the smallest window and
   with Fill Screen, and the top row fits at each width, with the Fill Screen button hidden
   only in the narrowest row.
@@ -4971,6 +4972,8 @@ and Fill Screen's frames and frame name. Check by hand:
   correctly and bilingual subtitles show both lines. The next save offers the format
   chosen last.
 - [ ] After the caption window is closed, Save Captions… in the Orra menu saves too.
+- [ ] Choose Save Captions…, then turn captions off and on in Orra's menu before clicking
+  Save: the file holds the meeting from before, not the new one.
 - [ ] Saving into a folder without write access shows an alert, and Orra goes on.
 - [ ] `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "captions"'`
   has "Captions saved" with the count, the format and whether translations went in, and

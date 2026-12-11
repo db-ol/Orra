@@ -36,10 +36,34 @@ final class CaptionStore {
     let limit: Int
     /// The time a new sentence comes in. Tests pass a fixed clock.
     @ObservationIgnored private let now: () -> Date
+    /// Counts the starts of captions, so a save can tell the meeting it was asked for from
+    /// the next one, see `meeting(since:)`.
+    @ObservationIgnored private var starts = 0
+
+    /// The final sentences of one meeting, for Save Captions…, and the limit when the oldest
+    /// were dropped to stay within it.
+    nonisolated struct Meeting: Sendable {
+        /// The start of captions the meeting came after.
+        fileprivate let start: Int
+        let transcript: CaptionTranscript
+        let droppedBeyond: Int?
+    }
 
     init(limit: Int = CaptionStore.limit, now: @escaping () -> Date = Date.init) {
         self.limit = limit
         self.now = now
+    }
+
+    /// The meeting under way, as Save Captions… finds it when the user chooses it.
+    var meeting: Meeting {
+        Meeting(start: starts, transcript: transcript, droppedBeyond: droppedOldest ? limit : nil)
+    }
+
+    /// What a save asked for with `asked` gets when the user clicks Save: the meeting as
+    /// it is now, with the sentences heard while the panel was open, or as it was when the
+    /// user asked, if captions started again meanwhile and the window shows the next one.
+    func meeting(since asked: Meeting) -> Meeting {
+        asked.start == starts ? meeting : asked
     }
 
     /// The sentences the window draws, the latest `shownLimit`. An array of its own, so
@@ -95,6 +119,7 @@ final class CaptionStore {
     /// captions reported a final sentence, the previous transcript stays as it is. A line
     /// that was still being heard at the stop alone is not a meeting to keep.
     func startOver() {
+        starts += 1
         if reportedFinal {
             let transcript = transcript
             if !transcript.isEmpty {

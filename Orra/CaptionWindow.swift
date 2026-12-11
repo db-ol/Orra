@@ -103,16 +103,18 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
 
     /// Save Captions…: brings Orra forward, since the caption window never takes the
     /// focus, and shows the save panel on its own, not on the caption window. The file
-    /// gets the final sentences there are when the user clicks Save.
+    /// gets the meeting the user chose Save Captions… for, with the final sentences it has
+    /// when the user clicks Save, also when captions started again meanwhile.
     func saveCaptions() {
         if let saving {
             NSApplication.shared.activate()
             saving.panel.makeKeyAndOrderFront(nil)
             return
         }
-        guard !captions.store.transcript.isEmpty else { return }
-        let start = captions.store.sentences.first(where: { !$0.isInterim })?.heardAt ?? .now
-        let save = CaptionSavePanel(format: CaptionRecord.loadFormat(), start: start)
+        let store = captions.store
+        let asked = store.meeting
+        guard let first = asked.transcript.sentences.first else { return }
+        let save = CaptionSavePanel(format: CaptionRecord.loadFormat(), start: first.heardAt ?? .now)
         saving = save
         NSApplication.shared.activate()
         save.panel.begin { [weak self] response in
@@ -120,8 +122,8 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
             self.saving = nil
             guard response == .OK, let url = save.panel.url else { return }
             CaptionRecord.saveFormat(save.format)
-            let store = self.captions.store
-            self.write(store.transcript, droppedBeyond: store.droppedOldest ? store.limit : nil, as: save.format, to: url)
+            let meeting = store.meeting(since: asked)
+            self.write(meeting.transcript, droppedBeyond: meeting.droppedBeyond, as: save.format, to: url)
         }
     }
 

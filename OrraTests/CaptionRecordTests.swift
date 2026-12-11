@@ -180,6 +180,31 @@ struct CaptionRecordTests {
         }
     }
 
+    /// The save gets the sentences heard while its panel was open, and the note of dropped
+    /// sentences once there is one. When captions started again meanwhile, it gets the
+    /// meeting it was asked for, never the next one.
+    @Test @MainActor func aSaveGetsTheMeetingItWasAskedFor() {
+        let store = CaptionStore(limit: 2)
+        func originals(_ meeting: CaptionStore.Meeting) -> [String] {
+            meeting.transcript.sentences.map(\.original)
+        }
+        store.apply(CaptionSentence(id: 1, start: 0, end: 1, original: "Hello everyone.", translation: .none))
+        let asked = store.meeting
+        #expect(originals(asked) == ["Hello everyone."] && asked.droppedBeyond == nil)
+        store.apply(CaptionSentence(id: 2, start: 1, end: 2, original: "Shall we start?", translation: .none))
+        store.apply(CaptionSentence(id: 3, start: 2, end: 3, original: "Yes.", translation: .none))
+        let saved = store.meeting(since: asked)
+        #expect(originals(saved) == ["Shall we start?", "Yes."])
+        #expect(saved.droppedBeyond == 2)
+
+        store.startOver()
+        store.apply(CaptionSentence(id: 1, start: 0, end: 1, original: "Next meeting.", translation: .none))
+        #expect(originals(store.meeting(since: asked)) == ["Hello everyone."])
+        #expect(originals(store.meeting(since: saved)) == ["Shall we start?", "Yes."])
+        #expect(store.meeting(since: saved).droppedBeyond == 2)
+        #expect(originals(store.meeting(since: store.meeting)) == ["Next meeting."])
+    }
+
     @Test func theFileIsWrittenAndAFolderThatIsNotThereFails() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CaptionRecordTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
