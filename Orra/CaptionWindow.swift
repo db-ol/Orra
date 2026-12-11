@@ -291,9 +291,6 @@ final class CaptionFill {
         isOn = false
     }
 
-    /// The room at each side of the sentences beyond the window's own margin: 5% of the
-    /// width while the window fills the screen, so a line is not too long to follow to the
-    /// next, and none otherwise.
     /// The frame to go back to: the one from before, unless no screen shows any of it
     /// anymore, as after its display was disconnected while the window filled another.
     /// Then that size, within `current`, centered on it, so the window is never put back
@@ -305,6 +302,9 @@ final class CaptionFill {
         return NSRect(x: current.midX - width / 2, y: current.midY - height / 2, width: width, height: height)
     }
 
+    /// The room at each side of the sentences beyond the window's own margin: 5% of the
+    /// width while the window fills the screen, so a line is not too long to follow to the
+    /// next, and none otherwise.
     nonisolated static func extraMargin(width: Double, filling: Bool) -> Double {
         filling ? (width * 0.05).rounded() : 0
     }
