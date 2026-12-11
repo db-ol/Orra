@@ -45,6 +45,7 @@ struct StatusMenuTests {
         #expect(meetingLines(translationOn: true, speakingOn: true, voiceModel: false) == ["Live Captions"])
     }
 
+    /// Save Captions… shows with Copy Captions, for the meeting under way.
     @Test func copyCaptionsAndCopyPreviousCaptionsShowOnlyWithFinalSentences() {
         let store = CaptionStore()
         func shown() -> [String] {
@@ -55,12 +56,12 @@ struct StatusMenuTests {
         store.apply(CaptionSentence(id: 1, start: 0, end: 1, original: "Hello", translation: .none, isInterim: true))
         #expect(shown() == ["Live Captions"])
         store.apply(CaptionSentence(id: 1, start: 0, end: 1, original: "Hello everyone.", translation: .pending))
-        #expect(shown() == ["Live Captions", "Copy Captions"])
+        #expect(shown() == ["Live Captions", "Copy Captions", "Save Captions…"])
         // Captions start again: the meeting is the previous one.
         store.startOver()
         #expect(shown() == ["Live Captions", "Copy Previous Captions"])
         store.apply(CaptionSentence(id: 1, start: 0, end: 1, original: "Next slide please.", translation: .none))
-        #expect(shown() == ["Live Captions", "Copy Captions", "Copy Previous Captions"])
+        #expect(shown() == ["Live Captions", "Copy Captions", "Save Captions…", "Copy Previous Captions"])
     }
 
     /// Transcribe File… stands below Meeting Interpretation with its symbol, also in a build

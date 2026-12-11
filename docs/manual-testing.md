@@ -4945,6 +4945,47 @@ the addresses and the name the set's README gives the user:
   window again: nothing moves. Mail in a project whose chip names another reason stays
   where it is.
 
+Caption readability and Save Captions, added on 2026-12-10, not verified yet in the running
+app. CaptionRecordTests cover the plain text with its times and translations, the
+subtitles, a meeting past midnight, the note of dropped sentences, the names offered, the
+meeting a save gets when captions start again meanwhile, the save panel without showing it
+and the write with its error. CaptionLookTests cover the saved text size, style and times,
+the fonts of each size, the time each sentence came in, and Fill Screen's frames and frame
+name. Check by hand:
+- [ ] Standard, Large and Largest read well in the default window, the smallest window and
+  with Fill Screen, and the top row fits at each width, with the Fill Screen button hidden
+  only in the narrowest row.
+- [ ] Standard looks as it did before. High Contrast shows every line, button and note
+  clearly on black. With Increase Contrast on in System Settings, the grey lines of the
+  standard style turn dark.
+- [ ] With a Zoom or Meet call in front, click Fill Screen: the call goes on, the window
+  covers its screen with the menu bar and the Dock still there, and Esc ends it after a
+  click on the window. The window goes back to where it was, and opens at that size after
+  captions turn off and on. On a second display, Fill Screen covers the display the window
+  is on. Turning captions off and closing the window end it too.
+- [ ] With Largest, new sentences still scroll into view at the bottom.
+- [ ] Show Times shows the time of the system clock, with AM and PM on a Mac set to the 12
+  hour clock, and VoiceOver reads the time with its sentence.
+- [ ] During a meeting, save as plain text and as subtitles from the menu of Copy All
+  Captions. The panel shows the consent message and the Format menu, which changes the
+  extension. Open the files in TextEdit, Quick Look and IINA or VLC: Chinese reads
+  correctly and bilingual subtitles show both lines. The next save offers the format
+  chosen last.
+- [ ] With Fill Screen on, and with the caption window dragged over the middle of the
+  screen, Save Captions… shows the whole save panel above the caption window.
+- [ ] VoiceOver reads Format with the menu of formats in the save panel.
+- [ ] After the caption window is closed, Save Captions… in the Orra menu saves too.
+- [ ] Choose Save Captions…, then turn captions off and on in Orra's menu before clicking
+  Save: the file holds the meeting from before, not the new one.
+- [ ] Saving into a folder without write access shows an alert, and Orra goes on.
+- [ ] `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "captions"'`
+  has "Captions saved" with the count, the format and whether translations went in, and
+  no text or file name.
+- [ ] After a save, the Copy button of the window shows a check mark for a moment, also
+  after a save from Orra's menu, and VoiceOver hears "Saved".
+- [ ] One or two older people who are hard of hearing read Large, Largest and High Contrast.
+  Note which size is enough.
+
 ## Not implemented
 
 - Live Captions of what the Mac plays and of the microphone at once, with Me and Them

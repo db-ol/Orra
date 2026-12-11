@@ -123,10 +123,13 @@ struct StatusMenu: View {
             }
             // The whole meeting the way the window shows it, also after the window is
             // closed, and the meeting before the last start. Each only when it has a
-            // final sentence.
+            // final sentence. Save Captions… saves the meeting to a file the user picks.
             if captions.store.hasFinalSentences {
                 Button("Copy Captions") {
                     captions.copy(captions.store.transcript)
+                }
+                Button("Save Captions…") {
+                    captions.saveCaptions()
                 }
             }
             if !captions.store.previous.isEmpty {

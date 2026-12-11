@@ -1,7 +1,8 @@
 import Foundation
 
-/// The final sentences of a meeting's captions, for copying them as plain text. Lines
-/// still being heard are left out. In memory only, like the captions, and never logged.
+/// The final sentences of a meeting's captions, for copying them as plain text and for
+/// Save Captions…, see CaptionRecord. Lines still being heard are left out. In memory,
+/// like the captions, and never logged.
 nonisolated struct CaptionTranscript: Equatable, Sendable {
     /// What a copy holds of each sentence.
     nonisolated enum Content: Equatable, Sendable {

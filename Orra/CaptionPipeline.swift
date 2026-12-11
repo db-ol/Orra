@@ -2,7 +2,8 @@ import Foundation
 import os
 
 /// One sentence of the meeting captions: what was said and, once the model wrote it, its
-/// translation. Held in memory only, never logged or saved.
+/// translation. Held in memory, never logged, and written only to a file the user saves, see
+/// CaptionRecord.
 nonisolated struct CaptionSentence: Identifiable, Equatable, Sendable {
     nonisolated enum Translation: Equatable, Sendable {
         /// The model is translating it.
@@ -27,6 +28,9 @@ nonisolated struct CaptionSentence: Identifiable, Equatable, Sendable {
     /// How long the speech model and the cleanup model took for it, for the measurement.
     var recognitionSeconds: Double = 0
     var translationSeconds: Double = 0
+    /// When the sentence first showed in the window, set by CaptionStore. Its later
+    /// updates keep it. Nil until the store has it.
+    var heardAt: Date?
 
     var translatedText: String? {
         if case .done(let text) = translation { text } else { nil }

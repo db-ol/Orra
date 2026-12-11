@@ -205,6 +205,41 @@ private struct LiveCaptionRows: View {
         }
         // Original does not translate.
         .disabled(!captions.displayMode.translates)
+        // The same values as the menu of the text size and look in the caption window.
+        Picker(selection: Binding(
+            get: { captions.look.textSize },
+            set: { captions.setTextSize($0) }
+        )) {
+            ForEach(CaptionTextSize.allCases, id: \.self) { size in
+                Text(size.title).tag(size)
+            }
+        } label: {
+            DescribedLabel(
+                title: "Caption text size",
+                detail: "Larger text is easier to read from across a room.",
+                systemImage: "textformat.size"
+            )
+        }
+        Toggle(isOn: Binding(
+            get: { captions.look.style == .highContrast },
+            set: { captions.setStyle($0 ? .highContrast : .standard) }
+        )) {
+            DescribedLabel(
+                title: "High contrast captions",
+                detail: "Yellow and white text on black, easy to read in bright light or from farther away.",
+                systemImage: "circle.lefthalf.filled"
+            )
+        }
+        Toggle(isOn: Binding(
+            get: { captions.look.showsTimes },
+            set: { captions.setShowsTimes($0) }
+        )) {
+            DescribedLabel(
+                title: "Show times",
+                detail: "Shows when each sentence was heard. A saved text file always has the times.",
+                systemImage: "clock"
+            )
+        }
     }
 }
 

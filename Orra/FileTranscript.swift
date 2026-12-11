@@ -72,18 +72,29 @@ nonisolated enum FileTranscript {
     /// SubRip: the subtitles numbered from 1, each with its times as HH:MM:SS,mmm and its
     /// lines, and a blank line between them.
     static func subtitles(of segments: [FileTranscriptSegment]) -> String {
-        subtitleList(of: segments).enumerated().map { index, subtitle in
+        subRip(subtitleList(of: segments))
+    }
+
+    /// SubRip of subtitles in order, as `subtitles(of:)` writes it.
+    static func subRip(_ subtitles: [Subtitle]) -> String {
+        subtitles.enumerated().map { index, subtitle in
             "\(index + 1)\n\(timestamp(subtitle.start)) --> \(timestamp(subtitle.end))\n" + subtitle.lines.joined(separator: "\n") + "\n"
         }
         .joined(separator: "\n")
     }
 
     /// The subtitles of the segments, in order. A segment without text gives none. A
-    /// subtitle shorter than `shortestSubtitle`, such as a short answer, stays up into the
-    /// pause after it, up to that long and never past the start of the next one.
+    /// subtitle shorter than `shortestSubtitle` is lengthened, see `lengthened(_:)`.
     static func subtitleList(of segments: [FileTranscriptSegment]) -> [Subtitle] {
         let words = WordFinder()
-        var subtitles = segments.flatMap { subtitles(of: $0, words: words) }
+        return lengthened(segments.flatMap { subtitles(of: $0, words: words) })
+    }
+
+    /// The subtitles with each one shorter than `shortestSubtitle`, such as a short
+    /// answer, staying up into the pause after it, up to that long and never past the
+    /// start of the next one.
+    static func lengthened(_ subtitles: [Subtitle]) -> [Subtitle] {
+        var subtitles = subtitles
         for index in subtitles.indices where subtitles[index].end - subtitles[index].start < shortestSubtitle {
             let next = index + 1 < subtitles.count ? subtitles[index + 1].start : .infinity
             subtitles[index].end = max(subtitles[index].end, min(subtitles[index].start + shortestSubtitle, next))

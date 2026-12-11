@@ -2843,6 +2843,50 @@
         }
       }
     },
+    "Caption text size" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño del texto de los subtítulos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャプションの文字サイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕字号"
+          }
+        }
+      }
+    },
+    "Captions %@" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャプション%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕 %@"
+          }
+        }
+      }
+    },
     "Captions listen to" : {
       "localizations" : {
         "es-419" : {
@@ -5893,6 +5937,28 @@
         }
       }
     },
+    "Exit Fill Screen" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir de llenar la pantalla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面いっぱいの表示を終了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出铺满屏幕"
+          }
+        }
+      }
+    },
     "Expanded" : {
       "localizations" : {
         "es-419" : {
@@ -6219,6 +6285,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "含文字的文件"
+          }
+        }
+      }
+    },
+    "Fill Screen" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llenar la pantalla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面いっぱいに表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "铺满屏幕"
           }
         }
       }
@@ -6594,6 +6682,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正式"
+          }
+        }
+      }
+    },
+    "Format:" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォーマット:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格式："
           }
         }
       }
@@ -7037,6 +7147,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐藏解释"
+          }
+        }
+      }
+    },
+    "High Contrast" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto contraste"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイコントラスト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高对比度"
+          }
+        }
+      }
+    },
+    "High contrast captions" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos de alto contraste"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイコントラストのキャプション"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高对比度字幕"
           }
         }
       }
@@ -8056,6 +8210,72 @@
         }
       }
     },
+    "Large" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grande"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大"
+          }
+        }
+      }
+    },
+    "Larger text is easier to read from across a room." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto más grande se lee mejor desde lejos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字を大きくすると、離れた場所からでも読みやすくなります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字号越大，隔着房间也越容易看清。"
+          }
+        }
+      }
+    },
+    "Largest" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy grande"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特大"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特大"
+          }
+        }
+      }
+    },
     "Last %lld days" : {
       "localizations" : {
         "es-419" : {
@@ -8761,6 +8981,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "实时字幕快捷键"
+          }
+        }
+      }
+    },
+    "Live Captions, %@ to %@" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos en vivo, de %1$@ a %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブキャプション、%1$@〜%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时字幕，%1$@ 至 %2$@"
           }
         }
       }
@@ -13038,6 +13280,28 @@
         }
       }
     },
+    "Plain Text (%@)" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto sin formato (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレーンテキスト（%@）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "纯文本（%@）"
+          }
+        }
+      }
+    },
     "Play Back" : {
       "localizations" : {
         "es-419" : {
@@ -16014,6 +16278,50 @@
         }
       }
     },
+    "Save Captions…" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar subtítulos…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャプションを保存…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存字幕…"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存"
+          }
+        }
+      }
+    },
     "Saved excerpt" : {
       "localizations" : {
         "es-419" : {
@@ -16807,6 +17115,50 @@
         }
       }
     },
+    "Show times" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la hora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時刻を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示时间"
+          }
+        }
+      }
+    },
+    "Show Times" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la hora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時刻を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示时间"
+          }
+        }
+      }
+    },
     "Showing the newest %lld of %lld emails." : {
       "localizations" : {
         "en" : {
@@ -16964,6 +17316,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只显示说的原话，不翻译。"
+          }
+        }
+      }
+    },
+    "Shows when each sentence was heard. A saved text file always has the times." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra cuándo se escuchó cada oración. Un archivo de texto guardado siempre incluye la hora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各文を聞き取った時刻を表示します。保存したテキストファイルには常に時刻が入ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在每句话前显示听到它的时间。保存的文本文件总是带时间。"
           }
         }
       }
@@ -17475,6 +17849,28 @@
         }
       }
     },
+    "Standard" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estándar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标准"
+          }
+        }
+      }
+    },
     "Start Reading Mail" : {
       "localizations" : {
         "es-419" : {
@@ -17669,6 +18065,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主题："
+          }
+        }
+      }
+    },
+    "Subtitles (%@)" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕（%@）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕（%@）"
           }
         }
       }
@@ -18044,6 +18462,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 Mac 内存不足，文字识别暂停中。"
+          }
+        }
+      }
+    },
+    "Text Size and Look" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño y aspecto del texto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字サイズと表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字号和外观"
           }
         }
       }
@@ -18556,6 +18996,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法解释这封邮件。请再试一次。"
+          }
+        }
+      }
+    },
+    "The file keeps what was said, including other people's words. Ask them before you keep a record." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo guarda lo que se dijo, también las palabras de otras personas. Pídeles permiso antes de guardar un registro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルには、ほかの人の発言も含めて話した内容が保存されます。記録を残す前に相手の了承を得てください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件会保存说过的话，包括别人说的。保存之前，请先征得对方同意。"
           }
         }
       }
@@ -22443,6 +22905,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把数字写成阿拉伯数字"
+          }
+        }
+      }
+    },
+    "Yellow and white text on black, easy to read in bright light or from farther away." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto amarillo y blanco sobre negro, fácil de leer con mucha luz o desde más lejos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黒地に黄色と白の文字で、明るい場所や離れた場所でも読みやすくなります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑底上的黄字和白字，在亮处或离远一点也容易看清。"
           }
         }
       }
