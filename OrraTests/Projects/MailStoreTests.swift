@@ -6,7 +6,6 @@ import Testing
 /// The mail store on a database in a temporary root, never the real Application Support.
 /// The people, companies and mail are made up for these tests, at .example addresses.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct MailStoreTests {
     static let harbor = UUID()
     static let maple = UUID()
@@ -460,7 +459,9 @@ struct MailStoreTests {
     }
 
     /// SortingService with the store's own lookups and saves: a move while the model
-    /// thinks is kept, and a project forgotten meanwhile gets no mail.
+    /// thinks is kept, and a project forgotten meanwhile gets no mail. The model answers
+    /// only once the test lets it, after the move and the forget, so if either waited for
+    /// the model, the wait for it fails.
     @Test func theSortingServiceKeepsTheUsersMoveAndForgetsAGoneProject() async throws {
         defer { cleanUp() }
         let store = try await openStore()
@@ -493,7 +494,9 @@ struct MailStoreTests {
         let moved = try #require(try await store.sortingEmail("moved@test.example"))
         var batch = Task { await sorting.sort([moved]) }
         await model.waitForRequest()
-        #expect(await sorting.move(moved, to: Self.harbor) == nil)
+        let moving = Task { await sorting.move(moved, to: Self.harbor) }
+        try await waitUntilEnded(moving)
+        #expect(await moving.value == nil)
         model.release()
         await batch.value
         #expect(try await store.filed("moved@test.example") == SortingService.Filed(project: Self.harbor, movedByUser: true))
@@ -502,7 +505,9 @@ struct MailStoreTests {
         let forgotten = try #require(try await store.sortingEmail("forgotten@test.example"))
         batch = Task { await sorting.sort([forgotten]) }
         await model.waitForRequest()
-        try await store.forget(project: Self.maple)
+        let forgetting = Task { try await store.forget(project: Self.maple) }
+        try await waitUntilEnded(forgetting)
+        try await forgetting.value
         model.release()
         await batch.value
         #expect(try await store.filed("forgotten@test.example") == nil)
@@ -1498,7 +1503,9 @@ struct MailStoreTests {
     }
 
     /// An explanation that holds a passage of another project ends after that project was
-    /// forgotten: the store refuses it, so none of the project's text comes back.
+    /// forgotten: the store refuses it, so none of the project's text comes back. The model
+    /// answers only once the test lets it, after the forget, so if the forget waited for
+    /// the explanation, the wait for it fails.
     @Test func forgettingAProjectDuringAnExplanationThatHoldsItsPassageSavesNothing() async throws {
         defer { cleanUp() }
         let store = try await openStore()
@@ -1531,7 +1538,9 @@ struct MailStoreTests {
         let email = try #require(try await store.explainEmail(id))
         let explaining = Task { try await service.explain(email) }
         try await waitUntil { model.isAsked }
-        try await store.forget(project: Self.maple)
+        let forgetting = Task { try await store.forget(project: Self.maple) }
+        try await waitUntilEnded(forgetting)
+        try await forgetting.value
         model.letGo("- None\n\nPoints:\n- The floor plan is in Maple's folder. [O1]\n\nBefore you reply:\n- None\n\nDraft reply:\nHi Kim,\n\nI will check.\n\nBai Lu")
         let explanation = try await explaining.value
         #expect(explanation.sources["O1"] != nil)

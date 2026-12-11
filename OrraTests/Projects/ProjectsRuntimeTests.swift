@@ -259,7 +259,7 @@ struct ProjectsRuntimeTests {
 
     /// Delete All Projects Data stops Projects and closes the window while the switch stays
     /// on, so the window cannot open again until Projects runs anew.
-    @Test(.timeLimit(.minutes(1))) func theWindowCannotOpenWhileADeleteRuns() async throws {
+    @Test func theWindowCannotOpenWhileADeleteRuns() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         var windowCloses = 0
@@ -450,8 +450,7 @@ struct ProjectsRuntimeTests {
         try await waitUntil { runtime.phase == .off }
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func whatTheScanSavesIsSorted() async throws {
+    @Test func whatTheScanSavesIsSorted() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         let harbor = Project(name: "Harbor", people: [Project.Person(name: "Mei Tan", address: "mei@harbor.example")])
@@ -481,8 +480,7 @@ struct ProjectsRuntimeTests {
         try await waitUntil { runtime.phase == .off }
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aNewProjectSortsNeedsAProjectAgain() async throws {
+    @Test func aNewProjectSortsNeedsAProjectAgain() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         let store = try #require(runtime.running?.store)
@@ -502,8 +500,7 @@ struct ProjectsRuntimeTests {
     /// Mail the user moved to Needs a Project never takes the place of mail that sorting may
     /// still file: newer moves there, more than a batch and a page, leave the older emails
     /// to sort again when a project comes.
-    @Test(.timeLimit(.minutes(1)))
-    func sortingAgainLooksPastTheUsersMoves() async throws {
+    @Test func sortingAgainLooksPastTheUsersMoves() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         runtime.listPage = 2
@@ -541,8 +538,7 @@ struct ProjectsRuntimeTests {
     /// older ones, which stay as they were unless the rules file them, so they never wait
     /// for the model. With the window closed, the likely filings of the page keep their
     /// place and wait for the model.
-    @Test(.timeLimit(.minutes(1)))
-    func sortingAgainAsksTheModelOnlyAboutTheNewestEmails() async throws {
+    @Test func sortingAgainAsksTheModelOnlyAboutTheNewestEmails() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true))
@@ -633,8 +629,7 @@ struct ProjectsRuntimeTests {
 
     /// Remove Rule on the project page: the rule is gone for good, mail read after it is
     /// sorted without it, and the mail it filed stays in the project.
-    @Test(.timeLimit(.minutes(1)))
-    func aRemovedRuleFilesNoNewMailAndLeavesWhatItFiled() async throws {
+    @Test func aRemovedRuleFilesNoNewMailAndLeavesWhatItFiled() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         let rule = Project.Rule(kind: .sender, value: "ana@kiln.example")
@@ -721,8 +716,7 @@ struct ProjectsRuntimeTests {
     /// Mail read with no project, a first project that takes it as the model's guess, and
     /// later the project it belongs to, as in the round two test. The later project takes
     /// it back, and the guess never counts as people seen in the first.
-    @Test(.timeLimit(.minutes(1)))
-    func aNewProjectTakesBackTheMailTheModelFiledInAnother() async throws {
+    @Test func aNewProjectTakesBackTheMailTheModelFiledInAnother() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true))
@@ -770,8 +764,7 @@ struct ProjectsRuntimeTests {
     /// a thread files it there. Nothing else points to a project, so the mail goes to Needs a
     /// Project without the model, and its own filing no longer counts as people seen in the
     /// project it left.
-    @Test(.timeLimit(.minutes(1)))
-    func removingAPersonSendsTheirMailBackToNeedsAProject() async throws {
+    @Test func removingAPersonSendsTheirMailBackToNeedsAProject() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         try await runtime.add(Project(name: "Alder"))
@@ -797,8 +790,7 @@ struct ProjectsRuntimeTests {
     /// Once the window opens, both go to Needs a Project without the model and get the reply
     /// marks of the rule as it is now, and a later reply to the reply stays out of the
     /// project too.
-    @Test(.timeLimit(.minutes(1)))
-    func anOldGuessAndTheReplyUnderItLeaveTheOnlyProject() async throws {
+    @Test func anOldGuessAndTheReplyUnderItLeaveTheOnlyProject() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true))
@@ -851,8 +843,7 @@ struct ProjectsRuntimeTests {
 
     /// Sorting again never moves mail the user moved, or mail whose explanation holds a
     /// draft, which the user may have changed.
-    @Test(.timeLimit(.minutes(1)))
-    func sortingAgainKeepsTheUsersMovesAndDrafts() async throws {
+    @Test func sortingAgainKeepsTheUsersMovesAndDrafts() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         let alder = Project(name: "Alder")
@@ -884,8 +875,7 @@ struct ProjectsRuntimeTests {
     /// Sorting again asks the model only where a change can alter its answer, here where a
     /// project the prompt shows changed. A fifth project, out of the three the prompt shows,
     /// and a Save with no change ask nothing.
-    @Test(.timeLimit(.minutes(1)))
-    func sortingAgainAsksTheModelOnlyWhereAChangeCanAlterItsAnswer() async throws {
+    @Test func sortingAgainAsksTheModelOnlyWhereAChangeCanAlterItsAnswer() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true))
@@ -923,9 +913,10 @@ struct ProjectsRuntimeTests {
     }
 
     /// A change that ends a run under way leaves nothing out: the next run sorts by both
-    /// changes, so it asks again about what the run it ended was asking.
-    @Test(.timeLimit(.minutes(1)))
-    func aChangeThatEndsARunCarriesItsMailToTheNext() async throws {
+    /// changes, so it asks again about what the run it ended was asking. The fake model's
+    /// job would wait for an hour, so if the change did not end it, the wait for the next
+    /// run fails.
+    @Test func aChangeThatEndsARunCarriesItsMailToTheNext() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true))
@@ -949,7 +940,8 @@ struct ProjectsRuntimeTests {
         // A fifth project alone asks nothing, see
         // sortingAgainAsksTheModelOnlyWhereAChangeCanAlterItsAnswer.
         try await runtime.add(Project(name: "Elm"))
-        await runtime.untilResorted()
+        let resorting = Task { await runtime.untilResorted() }
+        try await waitUntilEnded(resorting)
         #expect(model.ended.value == 1)
         #expect(model.jobs.value == 2)
         runtime.windowClosed()
@@ -959,8 +951,7 @@ struct ProjectsRuntimeTests {
 
     /// Forget Project sorts again the mail the project reached, such as mail that it and
     /// another project, which list the same person, left to the model.
-    @Test(.timeLimit(.minutes(1)))
-    func forgettingAProjectSortsAgainWhatItReached() async throws {
+    @Test func forgettingAProjectSortsAgainWhatItReached() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         let kai = Project.Person(name: "Kai Moss", address: "kai@kiln.example")
@@ -985,8 +976,7 @@ struct ProjectsRuntimeTests {
 
     /// The email the user reads stays in view when sorting moves it to another list, with
     /// its new project, and the list it left no longer holds it.
-    @Test(.timeLimit(.minutes(1)))
-    func theEmailTheUserReadsStaysInViewWhenSortingMovesIt() async throws {
+    @Test func theEmailTheUserReadsStaysInViewWhenSortingMovesIt() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         let alder = Project(name: "Alder", domains: ["kiln.example"])
@@ -1020,8 +1010,7 @@ struct ProjectsRuntimeTests {
 
     /// Each batch the scan saves shows in the window at once, not sorted yet, also while
     /// sorting still waits for the model on mail saved before.
-    @Test(.timeLimit(.minutes(1)))
-    func eachSavedBatchShowsBeforeSortingEnds() async throws {
+    @Test func eachSavedBatchShowsBeforeSortingEnds() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         model.blocks.withLock { $0 = true }
@@ -1392,7 +1381,7 @@ struct ProjectsRuntimeTests {
     /// Projects starts with a saved project whose folder takes long to resolve, such as on
     /// a share that hangs. Turning Projects off does not wait for it, and once it resolves,
     /// the folder is neither read nor watched.
-    @Test(.timeLimit(.minutes(1))) func aStalledFolderResolveDoesNotHoldUpTurningProjectsOff() async throws {
+    @Test func aStalledFolderResolveDoesNotHoldUpTurningProjectsOff() async throws {
         defer { cleanUp() }
         let project = try await savedProjectWithAFolder()
         let folders = StallingFolders()
@@ -1400,7 +1389,10 @@ struct ProjectsRuntimeTests {
         runtime.follow()
         try await waitUntil { folders.isHolding }
 
-        await projects.turnOff(keepingData: true)
+        // The resolve holds until the test lets it go after this wait, so if turning off
+        // waited for it, this wait fails.
+        let turningOff = Task { await projects.turnOff(keepingData: true) }
+        try await waitUntilEnded(turningOff)
         try await waitUntil { runtime.phase == .off }
         folders.letGo()
         try await waitUntil { folders.heldResolveReturned }
@@ -1413,7 +1405,7 @@ struct ProjectsRuntimeTests {
     /// The same for Delete All Projects Data, which stops Projects first: it does not wait
     /// for the folder, and Projects starts again with no data while the folder still
     /// resolves.
-    @Test(.timeLimit(.minutes(1))) func aStalledFolderResolveDoesNotHoldUpDeleteAll() async throws {
+    @Test func aStalledFolderResolveDoesNotHoldUpDeleteAll() async throws {
         defer { cleanUp() }
         let project = try await savedProjectWithAFolder()
         let folders = StallingFolders()
@@ -1444,7 +1436,7 @@ struct ProjectsRuntimeTests {
     /// Turning Projects off and on again while the folder still resolves starts no other
     /// resolve of it, so a share that hangs holds one thread however often the user tries.
     /// Once it resolves, Projects as it runs now indexes the folder.
-    @Test(.timeLimit(.minutes(1))) func aStalledFolderResolveServesTheNextStartsToo() async throws {
+    @Test func aStalledFolderResolveServesTheNextStartsToo() async throws {
         defer { cleanUp() }
         let project = try await savedProjectWithAFolder()
         let folders = StallingFolders()
@@ -1453,7 +1445,9 @@ struct ProjectsRuntimeTests {
         try await waitUntil { folders.isHolding }
 
         for _ in 0..<2 {
-            await projects.turnOff(keepingData: true)
+            // The resolve still holds, so if turning off waited for it, this wait fails.
+            let turningOff = Task { await projects.turnOff(keepingData: true) }
+            try await waitUntilEnded(turningOff)
             try await waitUntil { runtime.phase == .off }
             projects.turnOn()
             try await waitUntil { runtime.phase == .on }
@@ -1516,7 +1510,7 @@ struct ProjectsRuntimeTests {
 
     /// Projects turns off while the email view waits for a project's folder to resolve, such
     /// as on a share that hangs. Once it resolves, nothing reads the folder.
-    @Test(.timeLimit(.minutes(1))) func aFolderIsNotReadOnceProjectsTurnedOffDuringItsResolve() async throws {
+    @Test func aFolderIsNotReadOnceProjectsTurnedOffDuringItsResolve() async throws {
         defer { cleanUp() }
         let folders = StallingFolders()
         let (runtime, projects, _) = try await started(folders: folders)
@@ -1531,7 +1525,10 @@ struct ProjectsRuntimeTests {
 
         let roots = Task { await runtime.folderRoots(of: project.id) }
         try await Task.sleep(for: .milliseconds(100))
-        await projects.turnOff(keepingData: true)
+        // The resolve holds until the test lets it go after this wait, so if turning off
+        // waited for it, this wait fails.
+        let turningOff = Task { await projects.turnOff(keepingData: true) }
+        try await waitUntilEnded(turningOff)
         try await waitUntil { runtime.phase == .off }
         folders.letGo()
         #expect(await roots.value == nil)
@@ -1541,7 +1538,7 @@ struct ProjectsRuntimeTests {
     /// The email view reads the real path of a project's folders one at a time. When the
     /// first takes long, as on a share that hangs, and Projects turns off or the user takes
     /// the second folder out of the project meanwhile, the second is never read.
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    @Test(arguments: [false, true])
     func theNextFolderIsNotReadOnceProjectsChangedDuringARead(_ removesFolder: Bool) async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
@@ -1553,11 +1550,16 @@ struct ProjectsRuntimeTests {
 
         let roots = Task { await runtime.folderRoots(of: project.id) }
         try await waitUntil { reads.isHolding }
+        // The read holds until the test lets it go after these waits, so if the change
+        // waited for it, the wait fails.
         if removesFolder {
             project.folders = [alpha]
-            try await runtime.update(project)
+            let updating = Task { [project] in try await runtime.update(project) }
+            try await waitUntilEnded(updating)
+            try await updating.value
         } else {
-            await projects.turnOff(keepingData: true)
+            let turningOff = Task { await projects.turnOff(keepingData: true) }
+            try await waitUntilEnded(turningOff)
             try await waitUntil { runtime.phase == .off }
         }
         reads.letGo()
@@ -1572,7 +1574,7 @@ struct ProjectsRuntimeTests {
     /// The list closes while the email view reads the real path of a project's first
     /// folder, as on a share that hangs, so the task that asked is cancelled. The second
     /// folder is never read.
-    @Test(.timeLimit(.minutes(1))) func theNextFolderIsNotReadOnceTheListCloses() async throws {
+    @Test func theNextFolderIsNotReadOnceTheListCloses() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         let project = Project(name: "Harbor", folders: [
@@ -1622,7 +1624,7 @@ struct ProjectsRuntimeTests {
     /// The user takes the folder out of the project while the email view waits for it to
     /// resolve. Once it resolves, nothing reads it, and the view gets the folders as they
     /// are now when it asks again.
-    @Test(.timeLimit(.minutes(1))) func aFolderTheProjectNoLongerHoldsIsNotReadOnceItResolves() async throws {
+    @Test func aFolderTheProjectNoLongerHoldsIsNotReadOnceItResolves() async throws {
         defer { cleanUp() }
         let folders = StallingFolders()
         let (runtime, projects, _) = try await started(folders: folders)
@@ -1638,7 +1640,11 @@ struct ProjectsRuntimeTests {
         let roots = Task { await runtime.folderRoots(of: project.id) }
         try await Task.sleep(for: .milliseconds(100))
         project.folders = []
-        try await runtime.update(project)
+        // The resolve holds until the test lets it go after this wait, so if the change
+        // waited for it, this wait fails.
+        let updating = Task { [project] in try await runtime.update(project) }
+        try await waitUntilEnded(updating)
+        try await updating.value
         folders.letGo()
         #expect(await roots.value == nil)
         #expect(reads.started.isEmpty)
@@ -1793,8 +1799,9 @@ struct ProjectsRuntimeTests {
     }
 
     /// Turning Projects off ends an explanation under way, and waits for it before the
-    /// files close. Without that the fake model's job would wait for an hour.
-    @Test(.timeLimit(.minutes(1))) func turningOffEndsARequestOfTheUser() async throws {
+    /// files close. Without that the fake model's job would wait for an hour, so the waits
+    /// for turning off and for the explanation fail.
+    @Test func turningOffEndsARequestOfTheUser() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true), countsTokens: true)
@@ -1810,8 +1817,10 @@ struct ProjectsRuntimeTests {
         try await waitUntil { model.jobs.value == 1 }
         #expect(runtime.userRequestCount == 1)
 
-        await projects.turnOff(keepingData: true)
+        let turningOff = Task { await projects.turnOff(keepingData: true) }
+        try await waitUntilEnded(turningOff)
         try await waitUntil { runtime.phase == .off }
+        try await waitUntilEnded(explaining)
         await #expect(throws: CancellationError.self) {
             _ = try await explaining.value
         }
@@ -1825,7 +1834,7 @@ struct ProjectsRuntimeTests {
     /// The first Explain of an email asks the model for search terms, a request of the user
     /// before the explanation's own, and saves them with the explanation. Explain Again
     /// searches with the saved ones and asks the model for the explanation only.
-    @Test(.timeLimit(.minutes(1))) func explainAsksForTermsOnceAndThenUsesTheSavedOnes() async throws {
+    @Test func explainAsksForTermsOnceAndThenUsesTheSavedOnes() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true), countsTokens: true)
@@ -1854,7 +1863,7 @@ struct ProjectsRuntimeTests {
 
     /// An answer without terms leaves the explanation as before terms: nothing is saved, so
     /// the next Explain asks again.
-    @Test(.timeLimit(.minutes(1))) func anAnswerWithoutTermsLeavesTheExplanationAsBefore() async throws {
+    @Test func anAnswerWithoutTermsLeavesTheExplanationAsBefore() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         model.terms.withLock { $0 = "I cannot find any terms." }
@@ -1877,8 +1886,9 @@ struct ProjectsRuntimeTests {
     }
 
     /// Forget Project ends the explanations under way, since one may hold excerpts of the
-    /// project's files, and the store saves nothing of them.
-    @Test(.timeLimit(.minutes(1))) func forgetProjectEndsAnExplanationUnderWay() async throws {
+    /// project's files, and the store saves nothing of them. The fake model's job would
+    /// wait for an hour, so if the forget did not end it, a wait fails.
+    @Test func forgetProjectEndsAnExplanationUnderWay() async throws {
         defer { cleanUp() }
         model.isThere.withLock { $0 = true }
         let (runtime, projects, _) = try await started(installed: Installed(true), countsTokens: true)
@@ -1896,7 +1906,10 @@ struct ProjectsRuntimeTests {
         let explaining = Task { try await runtime.explain("e@harbor.example") }
         try await waitUntil { model.jobs.value == jobs + 1 }
         #expect(runtime.userRequestCount == 1)
-        try await runtime.forget(maple.id)
+        let forgetting = Task { try await runtime.forget(maple.id) }
+        try await waitUntilEnded(forgetting)
+        try await forgetting.value
+        try await waitUntilEnded(explaining)
         await #expect(throws: CancellationError.self) {
             _ = try await explaining.value
         }
@@ -1935,7 +1948,7 @@ struct ProjectsRuntimeTests {
 
     /// The explanation's prompt shows the file of Kiln and asks for no draft, and a second
     /// request of the user, whose prompt holds nothing of Kiln, writes the draft.
-    @Test(.timeLimit(.minutes(1))) func anotherProjectsPassageGetsTheDraftFromASecondRequest() async throws {
+    @Test func anotherProjectsPassageGetsTheDraftFromASecondRequest() async throws {
         defer { cleanUp() }
         let (runtime, projects, kiln) = try await harborEmailWithKilnLamps()
         let jobs = model.jobs.value
@@ -1954,8 +1967,9 @@ struct ProjectsRuntimeTests {
 
     /// Forget Project ends both requests of an explanation that shows a file of the
     /// project: while the first one runs, the draft's request is never sent, and while the
-    /// draft's request runs, it ends. Nothing is saved.
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    /// draft's request runs, it ends. Nothing is saved. The fake model's job would wait for
+    /// an hour, so if the forget did not end it, a wait fails.
+    @Test(arguments: [false, true])
     func forgetProjectEndsBothRequestsOfAnExplanation(duringTheDraft: Bool) async throws {
         defer { cleanUp() }
         let (runtime, projects, kiln) = try await harborEmailWithKilnLamps()
@@ -1967,7 +1981,10 @@ struct ProjectsRuntimeTests {
         let started = jobs + (duringTheDraft ? 3 : 2)
         try await waitUntil { model.jobs.value == started }
         #expect(runtime.userRequestCount == 1)
-        try await runtime.forget(kiln.id)
+        let forgetting = Task { try await runtime.forget(kiln.id) }
+        try await waitUntilEnded(forgetting)
+        try await forgetting.value
+        try await waitUntilEnded(explaining)
         await #expect(throws: CancellationError.self) {
             _ = try await explaining.value
         }
@@ -1982,7 +1999,7 @@ struct ProjectsRuntimeTests {
 
     /// A dictation that starts as the first request ends holds the draft's request, which
     /// waits in the queue and runs once the dictation is over.
-    @Test(.timeLimit(.minutes(1))) func aDictationHoldsTheDraftsRequestUntilItEnds() async throws {
+    @Test func aDictationHoldsTheDraftsRequestUntilItEnds() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await harborEmailWithKilnLamps()
         model.dictatesAfter.withLock { $0 = { $0.contains("<other_files>") } }
@@ -2004,7 +2021,7 @@ struct ProjectsRuntimeTests {
     /// holds the model from start to end, so the last holder does not let go between the
     /// request of the explanation and the draft's, which would unload the model and load it
     /// again.
-    @Test(.timeLimit(.minutes(1))) func anExplanationHoldsTheModelBetweenItsRequestsAfterTheWindowCloses() async throws {
+    @Test func anExplanationHoldsTheModelBetweenItsRequestsAfterTheWindowCloses() async throws {
         defer { cleanUp() }
         let (runtime, projects, kiln) = try await harborEmailWithKilnLamps()
         // A dictation starts as the terms job ends, so the explanation's request waits.
@@ -2132,8 +2149,7 @@ struct ProjectsRuntimeTests {
     }
 
     /// The window shows the message in the list sorting files it in, selected.
-    @Test(.timeLimit(.minutes(1)))
-    func explainSelectedMessageShowsTheMessageWhereItIsFiled() async throws {
+    @Test func explainSelectedMessageShowsTheMessageWhereItIsFiled() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         // The window waits until sorting filed the message, however long a busy test runner
@@ -2190,8 +2206,7 @@ struct ProjectsRuntimeTests {
     /// Explain Message Selected in Mail shows and explains the email the store holds only
     /// when the message selected is that email, and keeps no handle of another message
     /// for it.
-    @Test(.timeLimit(.minutes(1)))
-    func explainSelectedMessageShowsNoOtherEmailWithItsMessageID() async throws {
+    @Test func explainSelectedMessageShowsNoOtherEmailWithItsMessageID() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         runtime.sortingWaitLimit = nil
@@ -2236,8 +2251,7 @@ struct ProjectsRuntimeTests {
     }
 
     /// A copy of the email in another mailbox the user chose is the email itself.
-    @Test(.timeLimit(.minutes(1)))
-    func explainSelectedMessageFindsTheEmailInAnotherMailbox() async throws {
+    @Test func explainSelectedMessageFindsTheEmailInAnotherMailbox() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         runtime.sortingWaitLimit = nil
@@ -2263,8 +2277,7 @@ struct ProjectsRuntimeTests {
     /// An email past the first page of its list opens from a source and from Explain Message
     /// Selected in Mail, in a project and in Set Aside. The window finds its list and its
     /// place there in the store, and reads the list down to it.
-    @Test(.timeLimit(.minutes(1)))
-    func anEmailPastTheFirstPageOfItsListOpens() async throws {
+    @Test func anEmailPastTheFirstPageOfItsListOpens() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         runtime.listPage = 3
@@ -2321,7 +2334,7 @@ struct ProjectsRuntimeTests {
 
     /// The email itself is found also when its headers hold an address that is not read
     /// exactly, which the scan left out, or no To, for which the scan took what Mail lists.
-    @Test(.timeLimit(.minutes(1)), arguments: ["Project Team, \(ProjectsRuntimeTests.own)", nil])
+    @Test(arguments: ["Project Team, \(ProjectsRuntimeTests.own)", nil])
     func explainSelectedMessageFindsTheEmailWithRecipientsReadAsTheScanReadThem(to: String?) async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
@@ -2347,8 +2360,7 @@ struct ProjectsRuntimeTests {
 
     /// Mail quits and opens again while Explain Message Selected in Mail reads the message.
     /// The email is found, and the handle from the Mail session that ended is not kept.
-    @Test(.timeLimit(.minutes(1)))
-    func explainSelectedMessageKeepsNoHandleOfAMailSessionThatEnded() async throws {
+    @Test func explainSelectedMessageKeepsNoHandleOfAMailSessionThatEnded() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         runtime.sortingWaitLimit = nil
@@ -2382,8 +2394,7 @@ struct ProjectsRuntimeTests {
 
     /// The window reads a list down to an older email for a few pages at most. An email
     /// older than that shows alone in the email view, and the list keeps what it read.
-    @Test(.timeLimit(.minutes(1)))
-    func anEmailPastThePagesTheWindowReadsDownShowsAlone() async throws {
+    @Test func anEmailPastThePagesTheWindowReadsDownShowsAlone() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         runtime.listPage = 2
@@ -2417,8 +2428,7 @@ struct ProjectsRuntimeTests {
 
     /// The store fails to save the message that the scan reads for Explain Message Selected
     /// in Mail, as on a full disk. The window says so, not that Projects has not read it.
-    @Test(.timeLimit(.minutes(1)))
-    func explainSelectedMessageSaysWhenTheMessageCouldNotBeSaved() async throws {
+    @Test func explainSelectedMessageSaysWhenTheMessageCouldNotBeSaved() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         let store = try #require(runtime.running?.store)
@@ -2442,8 +2452,7 @@ struct ProjectsRuntimeTests {
     /// A list reads its newest page of emails, 1,000 in the app, and says how many it
     /// holds, and Load Older Emails reads a page more. Another list starts again with a
     /// page.
-    @Test(.timeLimit(.minutes(1)))
-    func loadOlderEmailsReadsAPageMore() async throws {
+    @Test func loadOlderEmailsReadsAPageMore() async throws {
         defer { cleanUp() }
         let (runtime, projects, _) = try await started()
         #expect(runtime.listPage == 1_000)
@@ -2753,8 +2762,7 @@ struct ProjectsRuntimeTests {
 
     /// An email the scan found too large to read shows with why it has no text, and is not
     /// explained, since Explain stays off for it.
-    @Test(.timeLimit(.minutes(1)))
-    func explainSelectedMessageShowsAnEmailTooLargeToReadWithoutExplainingIt() async throws {
+    @Test func explainSelectedMessageShowsAnEmailTooLargeToReadWithoutExplainingIt() async throws {
         defer { cleanUp() }
         let (runtime, projects, choice) = try await started()
         runtime.sortingWaitLimit = nil
@@ -3308,13 +3316,9 @@ struct ProjectsRuntimeTests {
     }
 
     /// The list of `place` once it is as `condition` asks, however long sorting takes on a
-    /// busy test runner. The test's time limit bounds the wait.
-    private func listed(_ place: MailStore.Place, _ runtime: ProjectsRuntime, until condition: ([MailStore.Listed]) -> Bool) async throws -> [MailStore.Listed] {
-        while true {
-            let rows = try await runtime.list(place)
-            if condition(rows) { return rows }
-            try await Task.sleep(for: .milliseconds(5))
-        }
+    /// busy test runner, with the bound of `waitUntil(_:satisfies:every:sourceLocation:)`.
+    private func listed(_ place: MailStore.Place, _ runtime: ProjectsRuntime, sourceLocation: SourceLocation = #_sourceLocation, until condition: ([MailStore.Listed]) -> Bool) async throws -> [MailStore.Listed] {
+        try await waitUntil({ try await runtime.list(place) }, satisfies: condition, sourceLocation: sourceLocation)
     }
 
     /// A project with a folder, saved by a run of Projects that ended, so the next start

@@ -181,8 +181,7 @@ struct CorrectionWatcherTests {
         return environment
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aWatchPushedOutByANewPasteReportsWhatItFound() async throws {
+    @Test func aWatchPushedOutByANewPasteReportsWhatItFound() async throws {
         let field = ScriptedField(["我在用克劳德写代码", "我在用Claude写代码"])
         // Held after it read the fix, before the quiet reading that would report it, so
         // only being pushed out can make it report.
@@ -205,7 +204,7 @@ struct CorrectionWatcherTests {
         watcher.stop()
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    @Test(arguments: [true, false])
     func stoppingAlsoCancelsAPushedOutWatch(stopAll: Bool) async throws {
         let pasted = "我在用克劳德写代码"
         let field = ScriptedField([pasted, "我在用Claude写代码"])

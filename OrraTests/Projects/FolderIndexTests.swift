@@ -8,7 +8,6 @@ import Testing
 /// a sleep that only yields. The tests call the timer's tick themselves. No time decides a
 /// result.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct FolderIndexTests {
     /// The names of the files read, in order.
     final class Reads: Sendable {
@@ -1459,7 +1458,10 @@ struct FolderIndexTests {
                     fixture.dictating = false
                 }
             }
-            await fixture.index.waitUntilIdle()
+            // The page holds until it is stopped, so if the key press did not stop it, this
+            // wait fails.
+            let idle = Task { await fixture.index.waitUntilIdle() }
+            try await waitUntilEnded(idle)
             #expect(hold.cancelled == 1)
             #expect(chunksWhileDictating == 0)
             #expect(fixture.jobs.all.withLock { $0.map(\.done) } == [[], []])
@@ -1575,7 +1577,10 @@ struct FolderIndexTests {
             fixture.index.start(project: fixture.alpha, folders: [fixture.folderURL])
             await hold.untilBegun()
             pause.now = .captions
-            await fixture.index.waitUntilIdle()
+            // The page holds until it is stopped, so if the pause did not stop it, this wait
+            // fails.
+            let idle = Task { await fixture.index.waitUntilIdle() }
+            try await waitUntilEnded(idle)
             #expect(hold.cancelled == 1)
             #expect(fixture.jobs.count == 2)
             #expect(try await fixture.search("brass").count == 1)
@@ -1738,7 +1743,11 @@ struct FolderIndexTests {
             try fixture.write("scan.pdf", "x")
             fixture.index.start(project: fixture.alpha, folders: [fixture.folderURL])
             await hold.untilBegun()
-            try await fixture.index.forget(project: fixture.alpha)
+            // The page holds until it is stopped, so if the forget waited for it without
+            // stopping it, this wait fails.
+            let forgetting = Task { try await fixture.index.forget(project: fixture.alpha) }
+            try await waitUntilEnded(forgetting)
+            try await forgetting.value
             #expect(hold.cancelled == 1)
             #expect(try await fixture.count("SELECT count(*) FROM index_files") == 0)
             #expect(try await fixture.count("SELECT count(*) FROM index_recognition_pages") == 0)

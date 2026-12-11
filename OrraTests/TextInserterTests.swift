@@ -53,8 +53,7 @@ final class InserterFixture {
 
 /// Tests that check the restore await `waitForRestore()` rather than a deadline. The
 /// restore runs on the main actor, which the other tests of a full run can keep busy for
-/// many seconds on a CI runner. The time limits only fail a test whose restore is very
-/// late. They cannot end the wait.
+/// many seconds on a CI runner.
 @MainActor
 struct TextInserterTests {
     @Test func pastesWithCommandV() async {
@@ -67,8 +66,7 @@ struct TextInserterTests {
         #expect(fixture.postedKeyCodes == [9])
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func restoresThePreviousPasteboard() async {
+    @Test func restoresThePreviousPasteboard() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")
@@ -79,8 +77,7 @@ struct TextInserterTests {
         #expect(fixture.pasteboard.types?.contains(ConcealedClipboard.concealedType) == false)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func keepsWhatTheUserCopiedAfterwards() async {
+    @Test func keepsWhatTheUserCopiedAfterwards() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")
@@ -91,8 +88,7 @@ struct TextInserterTests {
         #expect(fixture.pasteboard.string(forType: .string) == "copied by the user")
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func secureInputHeldInTheBackgroundStillPastesAndRestores() async {
+    @Test func secureInputHeldInTheBackgroundStillPastesAndRestores() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")
@@ -107,8 +103,7 @@ struct TextInserterTests {
         #expect(fixture.pasteboard.string(forType: .string) == "old")
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aPasswordFieldGetsNothingAndThePasteboardStays() async {
+    @Test func aPasswordFieldGetsNothingAndThePasteboardStays() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")
@@ -172,8 +167,7 @@ struct TextInserterTests {
         #expect(fixture.pasteboard.string(forType: .string) == "old")
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func anAppThatComesToTheFrontWhileTheOldContentsAreReadGetsNothing() async {
+    @Test func anAppThatComesToTheFrontWhileTheOldContentsAreReadGetsNothing() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")
@@ -242,8 +236,7 @@ struct TextInserterTests {
         #expect(fixture.pasteboard.string(forType: .string) == "copied meanwhile")
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aSkippedPasswordFieldLetsAnEarlierRestoreFinish() async {
+    @Test func aSkippedPasswordFieldLetsAnEarlierRestoreFinish() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")
@@ -266,8 +259,7 @@ struct TextInserterTests {
         #expect(fixture.pasteboard.string(forType: .string) == "old")
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func secondDictationBeforeTheRestoreKeepsTheOriginalPasteboard() async {
+    @Test func secondDictationBeforeTheRestoreKeepsTheOriginalPasteboard() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")
@@ -280,8 +272,7 @@ struct TextInserterTests {
         #expect(fixture.postedKeyCodes == [9, 9])
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func restoresEveryTypeOfEveryItem() async {
+    @Test func restoresEveryTypeOfEveryItem() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         let custom = NSPasteboard.PasteboardType("io.github.db-ol.Orra.tests.custom")
@@ -302,8 +293,7 @@ struct TextInserterTests {
         #expect(items.last?.string(forType: .string) == "second item")
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aConcealedCopyGoesBackKeptOnThisMac() async {
+    @Test func aConcealedCopyGoesBackKeptOnThisMac() async {
         let fixture = InserterFixture()
         defer { fixture.release() }
         fixture.put("old")

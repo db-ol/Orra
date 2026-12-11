@@ -218,12 +218,13 @@ struct MailEventsTests {
 
     /// A caller cancelled while an earlier request holds the thread gets CancellationError
     /// at once, and its work never runs. The work here sends nothing. A thread that made the
-    /// caller wait for its turn would hang, and the time limit stops it.
-    @Test(.timeLimit(.minutes(1)))
-    func aCancelledRequestNeverRuns() async throws {
+    /// caller wait for its turn would keep it waiting until the earlier request ends, which
+    /// the test lets happen only after its wait for the caller, so that wait fails.
+    @Test func aCancelledRequestNeverRuns() async throws {
         let thread = MailEvents.SendThread()
         let (started, starting) = AsyncStream<Void>.makeStream()
         let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
         let ran = Ran()
         let first = Task {
             try await thread.run {
@@ -242,6 +243,7 @@ struct MailEventsTests {
             }
         }
         second.cancel()
+        try await waitUntilEnded(second)
         await #expect(throws: CancellationError.self) { try await second.value }
 
         release.signal()

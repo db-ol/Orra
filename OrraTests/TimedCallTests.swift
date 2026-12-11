@@ -3,15 +3,6 @@ import Synchronization
 import Testing
 @testable import Orra
 
-/// Waits until `condition` holds, with no bound of its own. A hang ends at the test's
-/// time limit.
-@MainActor
-private func waitWithoutBound(until condition: () -> Bool) async throws {
-    while !condition() {
-        try await Task.sleep(for: .milliseconds(2))
-    }
-}
-
 /// What happened, in order.
 private final class Events: Sendable {
     private let events = Mutex<[String]>([])
@@ -33,28 +24,33 @@ private final class Events: Sendable {
 struct TimedCallTests {
     /// At the limit the caller gets the time out at once, while the call still runs. The
     /// call is cancelled, and its answer is dropped when it comes.
-    @Test(.timeLimit(.minutes(1)))
-    func theLimitReturnsWhileTheCallStillRuns() async throws {
+    @Test func theLimitReturnsWhileTheCallStillRuns() async throws {
         let call = HeldWork()
+        defer { call.release() }
         // Whether the call's task was cancelled when it ended, nil while it runs.
         let ended = Mutex<Bool?>(nil)
-        let (result, timedOut) = await TimedCall.run(within: .milliseconds(20)) {
-            await call.run()
-            ended.withLock { $0 = Task.isCancelled }
-            return "late"
+        let caller = Task {
+            await TimedCall.run(within: .milliseconds(20)) {
+                await call.run()
+                ended.withLock { $0 = Task.isCancelled }
+                return "late"
+            }
         }
+        // Only the limit can end the caller's wait, since the call runs until the test
+        // lets it end.
+        try await waitUntilEnded(caller)
+        let (result, timedOut) = await caller.value
         #expect(timedOut)
         #expect(throws: CancellationError.self) { try result.get() }
         #expect(ended.withLock { $0 } == nil)
         call.release()
-        try await waitWithoutBound { ended.withLock { $0 } != nil }
+        try await eventually { ended.withLock { $0 } != nil }
         #expect(ended.withLock { $0 } == true)
     }
 
     /// A call that ends before the limit gives its answer or its error, as before, and the
     /// caller waits for it.
-    @Test(.timeLimit(.minutes(1)))
-    func aCallThatEndsInTimeGivesItsResult() async throws {
+    @Test func aCallThatEndsInTimeGivesItsResult() async throws {
         let call = HeldWork()
         let waiting = Task {
             await TimedCall.run(within: .seconds(3600)) {
@@ -62,7 +58,7 @@ struct TimedCallTests {
                 return "in time"
             }
         }
-        try await waitWithoutBound { call.began == 1 }
+        try await eventually { call.began == 1 }
         call.release()
         let answered = await waiting.value
         #expect(try answered.result.get() == "in time")
@@ -78,9 +74,9 @@ struct TimedCallTests {
     /// A caller whose task is cancelled stops waiting at once, without a time out, and the
     /// call is cancelled and left to end on its own. A caller cancelled before it asks gets
     /// the same.
-    @Test(.timeLimit(.minutes(1)))
-    func cancellingTheCallerReturnsAtOnce() async throws {
+    @Test func cancellingTheCallerReturnsAtOnce() async throws {
         let call = HeldWork()
+        defer { call.release() }
         let ended = Mutex<Bool?>(nil)
         let caller = Task {
             await TimedCall.run(within: .seconds(3600)) {
@@ -89,14 +85,16 @@ struct TimedCallTests {
                 return "late"
             }
         }
-        try await waitWithoutBound { call.began == 1 }
+        try await eventually { call.began == 1 }
         caller.cancel()
+        // Only the cancel can end the caller's wait within the hour of the limit.
+        try await waitUntilEnded(caller)
         let (result, timedOut) = await caller.value
         #expect(!timedOut)
         #expect(throws: CancellationError.self) { try result.get() }
         #expect(ended.withLock { $0 } == nil)
         call.release()
-        try await waitWithoutBound { ended.withLock { $0 } != nil }
+        try await eventually { ended.withLock { $0 } != nil }
         #expect(ended.withLock { $0 } == true)
 
         // HeldWork ignores cancellation, so this caller asks with its task cancelled.
@@ -137,22 +135,25 @@ struct AbandonedCallTests {
         }).gated(gate)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func theVoiceWaitsForACleanupThatRanOutOfTime() async throws {
+    @Test func theVoiceWaitsForACleanupThatRanOutOfTime() async throws {
         let gate = ModelGate()
         let call = HeldWork()
+        defer { call.release() }
         let events = Events()
         let engine = cleanupModel(at: gate, waitingFor: call, notingIn: events)
         let dictation = gate.reserve()
-        let step = await CleanupStep.run("呃，我们下午两点，哦不对，下午三点开会。", timeout: .milliseconds(20), complete: engine.complete)
+        let cleaning = Task { await CleanupStep.run("呃，我们下午两点，哦不对，下午三点开会。", timeout: .milliseconds(20), complete: engine.complete) }
+        // Only the limit can end the step, since the call runs until the test lets it end.
+        try await waitUntilEnded(cleaning)
+        let step = await cleaning.value
         #expect(step.outcome == .timedOut)
         // The reserved gate lets the call in, also when the limit passed before it began.
-        try await waitWithoutBound { call.began == 1 }
+        try await eventually { call.began == 1 }
         // Pasted: the dictation ends its reservation.
         dictation.end()
         #expect(gate.snapshot == ModelGate.Snapshot(shared: 1))
         let voice = Task { try await gate.run(.exclusive) { events.note("voice") } }
-        try await waitWithoutBound { gate.snapshot.waiting == [.exclusive] }
+        try await eventually { gate.snapshot.waiting == [.exclusive] }
         #expect(events.all.isEmpty)
         call.release()
         try await voice.value
@@ -165,8 +166,7 @@ struct AbandonedCallTests {
     /// notLoaded instead, as one that was not cancelled does. Only the order of the two
     /// checks shows here. A call that waits for its turn behind another one needs the real
     /// model.
-    @Test(.timeLimit(.minutes(1)))
-    func aCancelledCallThrowsBeforeTheModelIsChecked() async throws {
+    @Test func aCancelledCallThrowsBeforeTheModelIsChecked() async throws {
         let engine = RewriteEngine()
         // HeldWork ignores cancellation, so both calls reach the engine cancelled.
         let turn = HeldWork()
@@ -190,8 +190,7 @@ struct AbandonedCallTests {
     /// The whole dictation: the text is pasted without the cleanup at the limit, while the
     /// cleanup call still runs, and a voice request after the paste waits for that call.
     /// The limit is CleanupStep's own, about 2 s for this text.
-    @Test(.timeLimit(.minutes(1)))
-    func aDictationPastesWhileItsCleanupStillHoldsTheGate() async throws {
+    @Test func aDictationPastesWhileItsCleanupStillHoldsTheGate() async throws {
         let gate = ModelGate()
         let call = HeldWork()
         let events = Events()
@@ -213,16 +212,16 @@ struct AbandonedCallTests {
         )
         await controller.loadModel()
         controller.handle(.pressed(isRepeat: false), key: .key(.rightControl))
-        try await waitWithoutBound { mic.calls.contains("start") }
+        try await eventually { mic.calls.contains("start") }
         controller.handle(.released, key: .key(.rightControl))
-        try await waitWithoutBound { controller.state == .idle }
+        try await eventually { controller.state == .idle }
         #expect(inserter.inserted.count == 1)
         #expect(inserter.inserted.first != "我们下午3点开会。")
         #expect(events.all.isEmpty)
-        try await waitWithoutBound { call.began == 1 }
+        try await eventually { call.began == 1 }
         #expect(gate.snapshot == ModelGate.Snapshot(shared: 1))
         let voice = Task { try await gate.run(.exclusive) { events.note("voice") } }
-        try await waitWithoutBound { gate.snapshot.waiting == [.exclusive] }
+        try await eventually { gate.snapshot.waiting == [.exclusive] }
         call.release()
         try await voice.value
         #expect(events.all == ["cleanup ended", "voice"])

@@ -30,8 +30,7 @@ struct ProjectsSuggestedSectionTests {
         message("k3@kiln.example", from: "kai@kiln.example", name: "Kai Moss", subject: "Kiln schedule", day: -4),
     ]
 
-    @Test(.timeLimit(.minutes(1)))
-    func aSuggestionBecomesAProjectOnlyWithTheUsersClick() async throws {
+    @Test func aSuggestionBecomesAProjectOnlyWithTheUsersClick() async throws {
         let fixture = try await Fixture()
         defer { fixture.cleanUp() }
         let runtime = fixture.runtime
@@ -67,12 +66,9 @@ struct ProjectsSuggestedSectionTests {
         #expect(project.domains == ["harbor.example"])
 
         // Created: sorting files its mail, and the suggestion goes. The test waits until it
-        // did, however long sorting takes on a busy test runner, and its time limit bounds
-        // the wait.
+        // did, however long sorting takes on a busy test runner.
         try await runtime.add(project)
-        while try await runtime.list(.project(project.id)).count < 3 {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil({ try await runtime.list(.project(project.id)) }, satisfies: { $0.count >= 3 })
         #expect(Set(try await runtime.list(.project(project.id)).map(\.messageID)) == ["h1@harbor.example", "h2@harbor.example", "h3@harbor.example"])
         await service.refresh()
         #expect(service.suggestions.map(\.name) == ["kiln.example"])
@@ -105,8 +101,7 @@ struct ProjectsSuggestedSectionTests {
     /// more than sorting reads at once, and more than it asks the model about. The emails
     /// were sorted before any project existed, so only the sorting again of Needs a Project
     /// files them.
-    @Test(.timeLimit(.minutes(1)))
-    func aSuggestedProjectTakesEveryEmailItCounted() async throws {
+    @Test func aSuggestedProjectTakesEveryEmailItCounted() async throws {
         let fixture = try await Fixture()
         defer { fixture.cleanUp() }
         let runtime = fixture.runtime

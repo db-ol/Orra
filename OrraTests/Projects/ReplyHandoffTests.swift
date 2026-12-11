@@ -84,12 +84,12 @@ struct ReplyHandoffTests {
 
     /// The reply waits on a real send thread behind an earlier event, and the window goes
     /// away before its turn. The thread never runs it, and the handoff only copied. A
-    /// handoff that hung would hang the test, and the time limit stops it.
-    @Test(.timeLimit(.minutes(1)))
-    func aReplyCancelledBeforeItsTurnOnlyCopies() async throws {
+    /// handoff that hung would fail the test's wait for it.
+    @Test func aReplyCancelledBeforeItsTurnOnlyCopies() async throws {
         let thread = MailEvents.SendThread()
         let (started, starting) = AsyncStream<Void>.makeStream()
         let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
         let earlier = Task {
             try await thread.run {
                 starting.yield()
@@ -102,10 +102,9 @@ struct ReplyHandoffTests {
         let fixture = Fixture(sendThread: thread)
         let handoff = fixture.handoff()
         let reply = Task { await handoff.openReply(Self.draft, to: Self.message, all: false) }
-        while fixture.steps.isEmpty {
-            await Task.yield()
-        }
+        try await waitUntil { !fixture.steps.isEmpty }
         reply.cancel()
+        try await waitUntilEnded(reply)
         #expect(await reply.value == .copied)
 
         release.signal()
@@ -118,20 +117,19 @@ struct ReplyHandoffTests {
 
     /// The window goes away while the reply's event is on its way to Mail, which nothing
     /// can call back. Mail opens the reply window, but the draft is not copied again and
-    /// Mail does not come to the front. A handoff that hung would hang the test, and the
-    /// time limit stops it.
-    @Test(.timeLimit(.minutes(1)))
-    func aReplyCancelledWhileMailMakesItLeavesTheClipboardAndMail() async {
+    /// Mail does not come to the front. A handoff that hung would fail the test's wait for
+    /// it.
+    @Test func aReplyCancelledWhileMailMakesItLeavesTheClipboardAndMail() async throws {
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let fixture = Fixture(sendThread: MailEvents.SendThread(), gate: gate)
         let handoff = fixture.handoff()
         let reply = Task { await handoff.openReply(Self.draft, to: Self.message, all: false) }
         // Once Mail is asked, the send thread holds the reply and a cancel cannot take it back.
-        while !fixture.steps.contains(.send(.reply(to: Self.message.reference, all: false))) {
-            await Task.yield()
-        }
+        try await waitUntil { fixture.steps.contains(.send(.reply(to: Self.message.reference, all: false))) }
         reply.cancel()
         gate.signal()
+        try await waitUntilEnded(reply)
         #expect(await reply.value == .replyOpened)
         #expect(fixture.steps == [.copy(Self.draft), .send(.reply(to: Self.message.reference, all: false))])
         #expect(fixture.activeChecks == 0)

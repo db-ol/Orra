@@ -66,33 +66,41 @@ struct PolishStepTests {
         #expect(result.outcome == .failed)
     }
 
-    /// The model would answer after an hour, so the test ends only if the timeout cuts it
-    /// off. No bound on the time taken, since a busy Mac can be seconds late.
-    @Test(.timeLimit(.minutes(1)))
-    func aSlowModelIsCutOffAtTheTimeout() async {
-        let result = await PolishStep.run("我们下周二开会。", style: .concise, timeout: .milliseconds(200), complete: { _, _ in
-            try await Task.sleep(for: .seconds(3600))
-            return #"{"polished": "下周二开会。"}"#
-        })
+    /// The model would answer after an hour, so only the timeout can end the step before
+    /// the wait for it gives up. No bound on the time taken, since a busy Mac can be seconds
+    /// late.
+    @Test func aSlowModelIsCutOffAtTheTimeout() async throws {
+        let step = Task {
+            await PolishStep.run("我们下周二开会。", style: .concise, timeout: .milliseconds(200), complete: { _, _ in
+                try await Task.sleep(for: .seconds(3600))
+                return #"{"polished": "下周二开会。"}"#
+            })
+        }
+        try await waitUntilEnded(step)
+        let result = await step.value
         #expect(result.text == "我们下周二开会。")
         #expect(result.outcome == .timedOut)
     }
 
     /// A model that ignores cancellation is not waited for, see TimedCall, and its late
     /// answer is never used. The model answers only when the test lets it.
-    @Test(.timeLimit(.minutes(1)))
-    func aLateAnswerIsNotUsed() async {
+    @Test func aLateAnswerIsNotUsed() async throws {
         let call = HeldWork()
+        defer { call.release() }
         let answered = Mutex(false)
-        let result = await PolishStep.run("我们我们下周二开会。", style: .clear, timeout: .milliseconds(50), complete: { _, _ in
-            await call.run()
-            answered.withLock { $0 = true }
-            return #"{"polished": "我们下周二开会。"}"#
-        })
+        let step = Task {
+            await PolishStep.run("我们我们下周二开会。", style: .clear, timeout: .milliseconds(50), complete: { _, _ in
+                await call.run()
+                answered.withLock { $0 = true }
+                return #"{"polished": "我们下周二开会。"}"#
+            })
+        }
+        // Only the timeout can end the step, since the model runs until the test ends.
+        try await waitUntilEnded(step)
+        let result = await step.value
         #expect(!answered.withLock { $0 })
         #expect(result.text == "我们我们下周二开会。")
         #expect(result.outcome == .timedOut)
-        call.release()
     }
 
     @Test func onlyTextWithThreeLettersOrDigitsIsWorthPolishing() {

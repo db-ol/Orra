@@ -15,17 +15,59 @@ import Testing
 /// looks at the condition every `interval`.
 @MainActor
 func waitUntil(_ condition: () -> Bool, every interval: Duration = .milliseconds(5), sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    _ = try await waitUntil({ condition() }, satisfies: { $0 }, every: interval, sourceLocation: sourceLocation)
+}
+
+/// Waits as `waitUntil(_:every:sourceLocation:)` does until `read` gives a value that
+/// `condition` accepts, and returns that value. For a condition that has to await, such as
+/// a read of a store. The gap between two looks runs from the end of one read to the end
+/// of the next, so a read that a stall holds up does not use up the minute either.
+@MainActor
+@discardableResult
+func waitUntil<Value>(_ read: () async throws -> Value, satisfies condition: (Value) -> Bool, every interval: Duration = .milliseconds(5), sourceLocation: SourceLocation = #_sourceLocation) async throws -> Value {
     let started = ContinuousClock.now
     var deadline = started + .seconds(60)
+    var looked = started
     var longestGap = Duration.zero
-    while !condition(), ContinuousClock.now < deadline {
-        let looked = ContinuousClock.now
-        try await Task.sleep(for: interval)
-        let gap = looked.duration(to: .now)
+    while true {
+        let value = try await read()
+        let now = ContinuousClock.now
+        let gap = looked.duration(to: now)
+        looked = now
         longestGap = max(longestGap, gap)
         deadline += max(gap - .seconds(1), .zero)
+        let holds = condition(value)
+        guard !holds, now < deadline else {
+            try #require(holds, "Waited \(started.duration(to: now)). The longest gap between two looks was \(longestGap).", sourceLocation: sourceLocation)
+            return value
+        }
+        try await Task.sleep(for: interval)
     }
-    try #require(condition(), "Waited \(started.duration(to: .now)). The longest gap between two looks was \(longestGap).", sourceLocation: sourceLocation)
+}
+
+/// Waits as `waitUntil(_:every:sourceLocation:)` does until `task` has ended. A task that
+/// does not end fails the test at the caller's line and is cancelled. So a test that holds
+/// some work and checks that a call does not wait for it fails at this wait when the call
+/// does wait, instead of waiting for good. The test awaits the task's value afterwards.
+@MainActor
+func waitUntilEnded<Success: Sendable, Failure: Error>(_ task: Task<Success, Failure>, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    let watch = TaskWatch()
+    Task {
+        _ = await task.result
+        watch.hasEnded = true
+    }
+    do {
+        try await waitUntil({ watch.hasEnded }, sourceLocation: sourceLocation)
+    } catch {
+        task.cancel()
+        throw error
+    }
+}
+
+/// Whether a task `waitUntilEnded(_:sourceLocation:)` watches has ended.
+@MainActor
+private final class TaskWatch {
+    var hasEnded = false
 }
 
 /// Waits as `waitUntil(_:every:sourceLocation:)` does, with a look every 2 ms.
