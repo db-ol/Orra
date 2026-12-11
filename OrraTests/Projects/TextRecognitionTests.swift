@@ -9,7 +9,6 @@ import UniformTypeIdentifiers
 /// pages it reads and how it draws them, the caps it checks before it decodes, the order and
 /// the hidden text of what it reads, the page time and cancellation. Vision itself is never
 /// called here, see VisionTextRecognitionTests.
-@Suite(.timeLimit(.minutes(1)))
 struct TextRecognitionTests {
     // MARK: Stand ins
 
@@ -493,6 +492,9 @@ struct TextRecognitionTests {
         let task = Task { await recognizer.recognize(job, mayGoOn: { true }) }
         await standIn.hold.untilBegun()
         task.cancel()
+        // The read holds until it is cancelled, so if the cancel did not reach it, this wait
+        // fails.
+        try await waitUntilEnded(task)
         let result = try await task.value.get()
         #expect(standIn.hold.cancelled == 1)
         #expect(result.tried == [1: .blank])
@@ -507,15 +509,23 @@ struct TextRecognitionTests {
         let mixed = StandIn([.ink("Lamps"), .hold])
         let scan = try RecognitionTestFiles.image(["Lamps"], width: 850, height: 1_100, points: 60)
         let job = try folder.job("scan.pdf", try RecognitionTestFiles.pdf([.scan(scan), .mark]))
-        // The clock runs out only once a read holds, which only the second page does.
-        let result = try await recognizer(mixed, clock: PageClock(mixed, runsOut: true)).recognize(job, mayGoOn: { true }).get()
+        // The clock runs out only once a read holds, which only the second page does. A held
+        // read ends only when it is cancelled, so if the page time did not cancel it, these
+        // waits fail.
+        let mixedRecognizer = recognizer(mixed, clock: PageClock(mixed, runsOut: true))
+        let reading = Task { await mixedRecognizer.recognize(job, mayGoOn: { true }) }
+        try await waitUntilEnded(reading)
+        let result = try await reading.value.get()
         #expect(result.tried == [1: .text, 2: .timedOut])
         #expect(result.isDone)
         #expect(mixed.hold.cancelled == 1)
 
         let slow = StandIn([.hold])
         let image = try folder.job("sign.png", try RecognitionTestFiles.data([try RecognitionTestFiles.image(["Lamps"])], type: .png))
-        #expect(await recognizer(slow, clock: PageClock(slow, runsOut: true)).recognize(image, mayGoOn: { true }) == .failure(.tooSlow))
+        let slowRecognizer = recognizer(slow, clock: PageClock(slow, runsOut: true))
+        let slowReading = Task { await slowRecognizer.recognize(image, mayGoOn: { true }) }
+        try await waitUntilEnded(slowReading)
+        #expect(await slowReading.value == .failure(.tooSlow))
     }
 
     /// A page's time runs from the start of its drawing, which cannot be stopped, so a page

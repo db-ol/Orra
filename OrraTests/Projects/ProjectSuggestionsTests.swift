@@ -5,7 +5,6 @@ import Testing
 /// The grouping of Suggested Projects in code, and the read of Needs a Project from the
 /// store. The people, companies and mail are made up for these tests, at .example
 /// addresses and at the shared mail providers sorting knows, never named here.
-@Suite(.timeLimit(.minutes(1)))
 struct ProjectSuggestionsTests {
     static let me = "me@studio.example"
     /// Three of the shared mail providers sorting knows.

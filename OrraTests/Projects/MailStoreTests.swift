@@ -6,7 +6,6 @@ import Testing
 /// The mail store on a database in a temporary root, never the real Application Support.
 /// The people, companies and mail are made up for these tests, at .example addresses.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct MailStoreTests {
     static let harbor = UUID()
     static let maple = UUID()

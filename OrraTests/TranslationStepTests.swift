@@ -93,14 +93,18 @@ struct TranslationStepTests {
         #expect(result.outcome == .failed)
     }
 
-    /// The model would answer after an hour, so the test ends only if the timeout cuts it
-    /// off. No bound on the time taken, since a busy Mac can be seconds late.
-    @Test(.timeLimit(.minutes(1)))
-    func aSlowModelIsCutOffAtTheTimeout() async {
-        let result = await TranslationStep.run(Self.source, into: .english, cleansUp: true, timeout: .milliseconds(200), complete: { _, _ in
-            try await Task.sleep(for: .seconds(3600))
-            return Self.good
-        })
+    /// The model would answer after an hour, so only the timeout can end the step before
+    /// the wait for it gives up. No bound on the time taken, since a busy Mac can be seconds
+    /// late.
+    @Test func aSlowModelIsCutOffAtTheTimeout() async throws {
+        let step = Task {
+            await TranslationStep.run(Self.source, into: .english, cleansUp: true, timeout: .milliseconds(200), complete: { _, _ in
+                try await Task.sleep(for: .seconds(3600))
+                return Self.good
+            })
+        }
+        try await waitUntilEnded(step)
+        let result = await step.value
         #expect(result.text == Self.source)
         #expect(result.outcome == .timedOut)
     }
@@ -109,20 +113,24 @@ struct TranslationStepTests {
     /// translation at the timeout while the model still runs, see TimedCall, and the answer
     /// that comes later is never used. The model answers only when the test lets it, so the
     /// test does not depend on how long a busy Mac takes to run the timer.
-    @Test(.timeLimit(.minutes(1)))
-    func aLateAnswerIsNotUsed() async {
+    @Test func aLateAnswerIsNotUsed() async throws {
         let call = HeldWork()
+        defer { call.release() }
         let answered = Mutex(false)
-        let result = await TranslationStep.run(Self.source, into: .english, cleansUp: true, timeout: .milliseconds(50), complete: { _, _ in
-            await call.run()
-            answered.withLock { $0 = true }
-            return Self.good
-        })
+        let step = Task {
+            await TranslationStep.run(Self.source, into: .english, cleansUp: true, timeout: .milliseconds(50), complete: { _, _ in
+                await call.run()
+                answered.withLock { $0 = true }
+                return Self.good
+            })
+        }
+        // Only the timeout can end the step, since the model runs until the test ends.
+        try await waitUntilEnded(step)
+        let result = await step.value
         #expect(!answered.withLock { $0 })
         #expect(result.text == Self.source)
         #expect(result.untranslated == Self.source)
         #expect(result.outcome == .timedOut)
-        call.release()
     }
 
     /// Any Han character or Latin letter is worth translating, even a word, but digits and
