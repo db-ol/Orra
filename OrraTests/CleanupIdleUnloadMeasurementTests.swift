@@ -69,9 +69,7 @@ struct CleanupIdleUnloadMeasurementTests {
         var report = ""
 
         func unload() async throws {
-            for _ in 0..<1_000 where clock.sleeping == 0 {
-                try await Task.sleep(for: .milliseconds(1))
-            }
+            try await waitUntil { clock.sleeping > 0 }
             clock.advance(by: idle)
             try await waitUntil { cleanup.engineState == .unloadedWhileIdle }
             await cleanup.waitForLoad()
@@ -208,9 +206,7 @@ struct CleanupIdleUnloadMeasurementTests {
         var report = ""
         for clip in try EvaluationData.clips(in: "fleurs_zh", count: 3) {
             // The idle unload, then a dictation right away and one after it.
-            for _ in 0..<1_000 where clock.sleeping == 0 {
-                try await Task.sleep(for: .milliseconds(1))
-            }
+            try await waitUntil { clock.sleeping > 0 }
             clock.advance(by: idle)
             try await waitUntil { cleanup.engineState == .unloadedWhileIdle }
             await cleanup.waitForLoad()

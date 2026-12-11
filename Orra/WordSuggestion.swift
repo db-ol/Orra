@@ -77,13 +77,9 @@ nonisolated enum OneCharacterFix {
     /// The suggestion for a fix of the one Han character at `oldIndex` in the pasted text,
     /// `newIndex` in the edited text, when the two sound alike and are neither grammar nor
     /// two numerals, such as 四 and 十, see `CorrectionFinder.changesOnlyNumbers(_:_:)`. The
-    /// guessed word stays within `bounds` of the edited text, the unchanged text around the
-    /// fix, so it never takes in another edit.
-    static func suggestion(paste: [Character], edited: [Character], at oldIndex: Int, _ newIndex: Int, within bounds: Range<Int>) -> WordSuggestion? {
-        located(paste: paste, edited: edited, at: oldIndex, newIndex, within: bounds)?.suggestion
-    }
-
-    /// The suggestion, with the span of the guessed word in the pasted text.
+    /// span of the guessed word in the pasted text comes with it. The guessed word stays
+    /// within `bounds` of the edited text, the unchanged text around the fix, so it never
+    /// takes in another edit.
     static func located(paste: [Character], edited: [Character], at oldIndex: Int, _ newIndex: Int, within bounds: Range<Int>) -> (suggestion: WordSuggestion, span: Range<Int>)? {
         let heard = paste[oldIndex]
         let corrected = edited[newIndex]
@@ -175,9 +171,15 @@ nonisolated enum OneCharacterFix {
         let tokenizer = NLTokenizer(unit: .word)
         tokenizer.setLanguage(.simplifiedChinese)
         tokenizer.string = string
+        // The tokens come in order, so each one's offsets count on from the end of the one
+        // before, and the text is walked once.
+        var previousEnd = string.startIndex
+        var previousOffset = 0
         tokenizer.enumerateTokens(in: string.startIndex..<string.endIndex) { range, _ in
-            let lower = string.distance(from: string.startIndex, to: range.lowerBound)
-            let upper = string.distance(from: string.startIndex, to: range.upperBound)
+            let lower = previousOffset + string.distance(from: previousEnd, to: range.lowerBound)
+            let upper = lower + string.distance(from: range.lowerBound, to: range.upperBound)
+            previousEnd = range.upperBound
+            previousOffset = upper
             for position in lower..<upper where position < ranges.count {
                 ranges[position] = lower..<upper
             }

@@ -24,13 +24,11 @@ struct TranslationTokenizerTests {
     @Test func everyEvaluationPromptStartsWithThePrefix() async throws {
         let tokenizer = try await CleanupTokenizer(folder: #require(RewriteTestModel.folder))
         let encode = { (text: String) in tokenizer.encode(text: text, addSpecialTokens: false) }
-        let tools = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/rewrite-eval")
         var count = 0
         for target in DictationLanguage.chinese.translationTargets {
             let prefix = PromptPrefix.translationPrompt(into: target, encode: encode)
             for file in ["cases.jsonl", "adversarial.jsonl", "translation-probes.jsonl"] {
-                for line in try String(contentsOf: tools.appendingPathComponent(file), encoding: .utf8).split(separator: "\n") {
-                    let object = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+                for object in try RewriteEvalFiles.objects(file) {
                     let input = try #require(object["input"] as? String)
                     let id = object["id"] as? String ?? ""
                     for text in [input, NumberRules.writingNumbersAsDigits(in: FillerRules.removingFillers(from: input))] {

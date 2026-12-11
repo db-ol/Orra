@@ -82,7 +82,7 @@ nonisolated struct VisibleText: Sendable, Equatable {
             reader.output.breakLines(2)
             switch body.format {
             case .markup: reader.read(body.text)
-            case .plain: reader.output.addPlain(body.text)
+            case .plain: reader.output.addPreformatted(body.text, quoteDepth: 0)
             }
         }
         if message.isCut { reader.isCut = true }
@@ -255,19 +255,10 @@ nonisolated extension VisibleText {
         }
 
         mutating func addPreformatted(_ text: String, quoteDepth: Int) {
-            let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-                .split(separator: "\n", omittingEmptySubsequences: false)
+            let lines = MIMEMessage.unixLines(text).split(separator: "\n", omittingEmptySubsequences: false)
             for (number, line) in lines.enumerated() {
                 if number > 0 { forceBreak() }
                 add(String(line), quoteDepth: quoteDepth)
-            }
-        }
-
-        /// A plain text body, kept as it is.
-        mutating func addPlain(_ text: String) {
-            for (number, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-                if number > 0 { forceBreak() }
-                add(String(line), quoteDepth: 0)
             }
         }
 
@@ -1603,22 +1594,22 @@ nonisolated extension VisibleText {
             case .start(let tag):
                 switch tag.name {
                 case "caption":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     active.append(Self.marker)
                     if insertElement(tag) != nil { mode = .inCaption }
                 case "colgroup":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     if insertElement(tag) != nil { mode = .inColumnGroup }
                 case "col":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     guard insertElement(Tag(name: "colgroup")) != nil else { return }
                     mode = .inColumnGroup
                     process(token)
                 case "tbody", "tfoot", "thead":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     if insertElement(tag) != nil { mode = .inTableBody }
                 case "td", "th", "tr":
-                    clearStack(backTo: ["table", "template", "html"])
+                    clearStack(backTo: Self.tableContext)
                     guard insertElement(Tag(name: "tbody")) != nil else { return }
                     mode = .inTableBody
                     process(token)
@@ -1665,16 +1656,16 @@ nonisolated extension VisibleText {
         private mutating func inTableBody(_ token: Token) {
             switch token {
             case .start(let tag) where tag.name == "tr":
-                clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+                clearStack(backTo: Self.tableBodyContext)
                 if insertElement(tag) != nil { mode = .inRow }
             case .start(let tag) where tag.name == "th" || tag.name == "td":
-                clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+                clearStack(backTo: Self.tableBodyContext)
                 guard insertElement(Tag(name: "tr")) != nil else { return }
                 mode = .inRow
                 process(token)
             case .end(let name) where ["tbody", "tfoot", "thead"].contains(name):
                 guard inScope(name, .table) else { return }
-                clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+                clearStack(backTo: Self.tableBodyContext)
                 pop()
                 mode = .inTable
             case .start(let tag) where ["caption", "col", "colgroup", "tbody", "tfoot", "thead"].contains(tag.name):
@@ -1690,7 +1681,7 @@ nonisolated extension VisibleText {
 
         private mutating func endTableBody(then token: Token) {
             guard ["tbody", "thead", "tfoot"].contains(where: { inScope($0, .table) }) else { return }
-            clearStack(backTo: ["tbody", "tfoot", "thead", "template", "html"])
+            clearStack(backTo: Self.tableBodyContext)
             pop()
             mode = .inTable
             process(token)
@@ -1699,13 +1690,13 @@ nonisolated extension VisibleText {
         private mutating func inRow(_ token: Token) {
             switch token {
             case .start(let tag) where tag.name == "th" || tag.name == "td":
-                clearStack(backTo: ["tr", "template", "html"])
+                clearStack(backTo: Self.tableRowContext)
                 guard insertElement(tag) != nil else { return }
                 mode = .inCell
                 active.append(Self.marker)
             case .end("tr"):
                 guard inScope("tr", .table) else { return }
-                clearStack(backTo: ["tr", "template", "html"])
+                clearStack(backTo: Self.tableRowContext)
                 pop()
                 mode = .inTableBody
             case .start(let tag) where ["caption", "col", "colgroup", "tbody", "tfoot", "thead", "tr"].contains(tag.name):
@@ -1724,7 +1715,7 @@ nonisolated extension VisibleText {
 
         private mutating func endRow(then token: Token) {
             guard inScope("tr", .table) else { return }
-            clearStack(backTo: ["tr", "template", "html"])
+            clearStack(backTo: Self.tableRowContext)
             pop()
             mode = .inTableBody
             process(token)
@@ -2340,6 +2331,10 @@ nonisolated extension VisibleText {
         private static let headings: Set<String> = ["h1", "h2", "h3", "h4", "h5", "h6"]
         private static let impliedEndTags: Set<String> = ["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc"]
         private static let scopeBoundaries: Set<String> = ["applet", "caption", "html", "table", "td", "th", "marquee", "object", "template"]
+        /// Where clearing the stack back to a table, table body or table row context stops.
+        private static let tableContext: Set<String> = ["table", "template", "html"]
+        private static let tableBodyContext: Set<String> = ["tbody", "tfoot", "thead", "template", "html"]
+        private static let tableRowContext: Set<String> = ["tr", "template", "html"]
         private static let closesParagraph: Set<String> = [
             "address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset",
             "figcaption", "figure", "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p", "search", "section",
@@ -3218,7 +3213,6 @@ nonisolated extension VisibleText {
         init?(_ text: ArraySlice<UInt8>) {
             guard let colon = text.firstIndex(of: 0x3A) else { return nil }
             let name = CSS.unescaped(CSS.trimmed(text[..<colon]))
-            var value = CSS.unescaped(CSS.trimmed(text[(colon + 1)...]))
             if name.hasPrefix("--") {
                 property = nil
                 self.name = name
@@ -3226,8 +3220,10 @@ nonisolated extension VisibleText {
                 guard let known = Property(rawValue: name.lowercased()) else { return nil }
                 property = known
                 self.name = known.rawValue
-                value = value.lowercased()
             }
+            // Decoded only for a property that is kept, in lowercase when it is a known one.
+            var value = CSS.unescaped(CSS.trimmed(text[(colon + 1)...]))
+            if property != nil { value = value.lowercased() }
             important = false
             if let bang = value.lastIndex(of: "!"),
                value[value.index(after: bang)...].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "important" {
@@ -3235,7 +3231,7 @@ nonisolated extension VisibleText {
                 value = value[..<bang].trimmingCharacters(in: .whitespacesAndNewlines)
             }
             self.value = value
-            hasVariable = value.lowercased().contains("var(")
+            hasVariable = (property == nil ? value.lowercased() : value).contains("var(")
             words = property == nil ? [] : CSS.words(value).map(String.init)
         }
     }
@@ -3315,11 +3311,12 @@ nonisolated extension VisibleText {
         }
 
         /// The rules that may style the element, in the order they apply: by specificity,
-        /// then by their order in the sheets.
-        func candidates(id: String?, classes: [String], tag: String) -> [Int] {
+        /// then by their order in the sheets. The id comes as written, the class names in
+        /// lowercase.
+        func candidates(id: String?, lowercaseClasses: [String], tag: String) -> [Int] {
             var found: [Int] = []
             if let id { found += byID[id.lowercased()] ?? [] }
-            for name in classes { found += byClass[name.lowercased()] ?? [] }
+            for name in lowercaseClasses { found += byClass[name] ?? [] }
             found += byTag[tag] ?? []
             found += universal
             return found
@@ -4118,13 +4115,15 @@ nonisolated extension VisibleText {
             }
         }
 
+        /// The font sizes of the keywords, in CSS pixels.
+        private static let namedFontSizes: [String: Double] = [
+            "xx-small": 9, "x-small": 10, "small": 13, "medium": 16, "large": 18, "x-large": 24, "xx-large": 32, "xxx-large": 48,
+            "initial": 16,
+        ]
+
         /// A font size in CSS pixels: a length, a percentage of the parent's or a keyword.
         static func fontSize(_ text: String, parent: Double) -> Double? {
-            let named: [String: Double] = [
-                "xx-small": 9, "x-small": 10, "small": 13, "medium": 16, "large": 18, "x-large": 24, "xx-large": 32, "xxx-large": 48,
-                "initial": 16,
-            ]
-            if let size = named[text] { return size }
+            if let size = namedFontSizes[text] { return size }
             if text == "smaller" { return parent / 1.2 }
             if text == "larger" { return parent * 1.2 }
             if text == "inherit" || text == "unset" || text == "revert" { return parent }
@@ -4682,11 +4681,12 @@ nonisolated extension VisibleText {
             }
 
             var ordered: [Declaration] = []
+            var important: [Declaration] = []
             var onlyHiding: [(declarations: [Declaration], checksColors: Bool)] = []
             let conditional = element.unknownReferences.contains("style")
                 || (!sheet.isEmpty && (element.unknownReferences.contains("class") || element.unknownReferences.contains("id")))
             if !sheet.isEmpty {
-                let candidates = sheet.candidates(id: element.attributes["id"], classes: element.lowercaseClasses, tag: name)
+                let candidates = sheet.candidates(id: element.attributes["id"], lowercaseClasses: element.lowercaseClasses, tag: name)
                 if !budget.spend(candidates.count * Self.candidateSteps) { isCut = true }
                 var matched: [Rule] = []
                 for index in candidates where !budget.isSpent {
@@ -4694,7 +4694,6 @@ nonisolated extension VisibleText {
                     if matches(rule.selector, part: 0, node) { matched.append(rule) }
                 }
                 matched.sort { ($0.selector.specificity, $0.order) < ($1.selector.specificity, $1.order) }
-                var important: [Declaration] = []
                 for rule in matched {
                     if rule.onlyHides {
                         onlyHiding.append((rule.declarations, rule.checksColors))
@@ -4703,14 +4702,11 @@ nonisolated extension VisibleText {
                         important += rule.declarations.filter(\.important)
                     }
                 }
-                let inline = element.attributes["style"].map { Declaration.list(CSS.withoutComments(Array($0.utf8))[...]) } ?? []
-                ordered += inline.filter { !$0.important }
-                ordered += important
-                ordered += inline.filter(\.important)
-            } else if let style = element.attributes["style"] {
-                let inline = Declaration.list(CSS.withoutComments(Array(style.utf8))[...])
-                ordered = inline.filter { !$0.important } + inline.filter(\.important)
             }
+            let inline = element.attributes["style"].map { Declaration.list(CSS.withoutComments(Array($0.utf8))[...]) } ?? []
+            ordered += inline.filter { !$0.important }
+            ordered += important
+            ordered += inline.filter(\.important)
 
             var custom = parent.custom
             var conditionalCustom = parent.conditionalCustom

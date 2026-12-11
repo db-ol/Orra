@@ -252,6 +252,14 @@ nonisolated struct TalkKeyDetector: Equatable, Sendable {
     /// Whether the current press came within a tap's window, so its quick release is a
     /// double press.
     private var isSecondPress = false
+
+    /// True while the key of a hands free dictation is down on its own, so its release is
+    /// to finish the dictation. A key, modifier or click before the release makes it false
+    /// again, see `otherInput(isEscape:)`.
+    var finishingKeyIsDown: Bool {
+        if case .handsFreeKeyDown(_, finishes: true) = phase { true } else { false }
+    }
+
     /// The regular key whose key down was hidden, so its key up is hidden too.
     private var hiddenKeyCode: Int64?
     /// The key whose next press on its own was meant to finish a dictation that the

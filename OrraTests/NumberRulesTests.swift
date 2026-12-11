@@ -21,10 +21,7 @@ struct NumberRulesTests {
     }
 
     private static func lines(of name: String) -> [Substring] {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Tools/rewrite-eval/\(name)")
+        let url = RewriteEvalFiles.folder.appendingPathComponent(name)
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         return text.split(separator: "\n")
     }

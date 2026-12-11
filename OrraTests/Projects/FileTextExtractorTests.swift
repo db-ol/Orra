@@ -2,7 +2,6 @@ import AppKit
 import CoreText
 import Foundation
 import PDFKit
-import Synchronization
 import Testing
 @testable import Orra
 
@@ -520,21 +519,4 @@ struct FileTextExtractorTests {
     }
 
     private static let html = Data(#"<html><body><p>Hello</p><img src="https://images.example/a.png"></body></html>"#.utf8)
-
-    /// A clock that moves on by `step` each time it is read.
-    private final class SteppingClock: Sendable {
-        private let next = Mutex(ContinuousClock.now)
-        private let step: Duration
-
-        init(step: Duration) {
-            self.step = step
-        }
-
-        func now() -> ContinuousClock.Instant {
-            next.withLock { next in
-                defer { next += step }
-                return next
-            }
-        }
-    }
 }

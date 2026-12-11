@@ -190,10 +190,10 @@ struct MailAttachmentTests {
 
     /// Once the attachments of an email took `maximumTime`, the rest keep their names.
     @Test func theTimeLimitCoversTheWholeEmail() async {
-        let clock = TickingClock()
+        let clock = SteppingClock(step: .seconds(8))
         let parts = (1...3).map { MIMEMessage.Attachment(name: "part-\($0).txt", mimeType: "text/plain", isInline: false, size: 5, content: .data(Data("Part.".utf8))) }
         // Each look at the clock moves it on by 8 seconds.
-        let read = await MailAttachment.read(parts, modified: .distantPast, now: { clock.tick(by: .seconds(8)) })
+        let read = await MailAttachment.read(parts, modified: .distantPast, now: { clock.now() })
         #expect(read.map(\.state) == [.read, .read, .notRead])
     }
 
@@ -269,18 +269,6 @@ struct MailAttachmentTests {
             state.withLock {
                 $0.now = $0.now.advanced(by: duration)
                 $0.waits += 1
-            }
-        }
-    }
-
-    /// A clock for the time limit that moves on each time it is read.
-    private final class TickingClock: Sendable {
-        private let instant = Mutex(ContinuousClock.now)
-
-        func tick(by duration: Duration) -> ContinuousClock.Instant {
-            instant.withLock { now in
-                defer { now = now.advanced(by: duration) }
-                return now
             }
         }
     }

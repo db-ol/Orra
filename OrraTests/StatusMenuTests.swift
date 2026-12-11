@@ -119,9 +119,7 @@ struct StatusMenuTests {
         #expect(StatusMenu.dockMenu(projects: runtime, target: target, action: #selector(DockTarget.open)) == nil)
 
         projects.turnOn()
-        for _ in 0..<2_000 where runtime.phase != .on {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.phase == .on }
         #expect(!StatusMenu.offersProjectsSetup(projects))
         lines = Self.lines(of: menu(translationOn: false, speakingOn: false, projects: runtime))
         let item = try #require(lines.firstIndex(of: "Open Projects Window"))
@@ -146,17 +144,13 @@ struct StatusMenuTests {
             text: "Could you send the plan by Friday?", visibleText: "Could you send the plan by Friday?"
         )], ownAddresses: ["me@studio.example"], at: Date())
         runtime.requestSort()
-        for _ in 0..<2_000 where runtime.replyDueCount == 0 {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.replyDueCount != 0 }
         lines = Self.lines(of: menu(translationOn: false, speakingOn: false, projects: runtime))
         #expect(lines.contains("Open Projects Window (1 to Reply)"))
         #expect(StatusMenu.dockMenu(projects: runtime, target: target, action: #selector(DockTarget.open)).map(Self.lines(of:)) == ["Open Projects Window (1 to Reply)"])
 
         await projects.turnOff(keepingData: false)
-        for _ in 0..<2_000 where runtime.phase != .off {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.phase == .off }
         lines = Self.lines(of: menu(translationOn: false, speakingOn: false, projects: runtime))
         #expect(lines.filter { $0.contains("Projects") } == ["Set Up Projects…"])
         #expect(!zip(lines, lines.dropFirst()).contains { $0 == "---" && $1 == "---" })

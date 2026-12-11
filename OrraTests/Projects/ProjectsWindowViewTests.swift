@@ -112,13 +112,9 @@ struct ProjectsWindowViewTests {
         #expect(try await shown() == edited)
 
         await fixture.projects.turnOff(keepingData: true)
-        for _ in 0..<2_000 where runtime.phase != .off {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.phase == .off }
         fixture.projects.turnOn()
-        for _ in 0..<2_000 where runtime.phase != .on {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.phase == .on }
         #expect(try await shown() == edited)
         await fixture.stop()
     }
@@ -145,13 +141,9 @@ struct ProjectsWindowViewTests {
         email.text = edited
 
         await fixture.projects.turnOff(keepingData: true)
-        for _ in 0..<2_000 where runtime.phase != .off {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.phase == .off }
         fixture.projects.turnOn()
-        for _ in 0..<2_000 where runtime.phase != .on {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { runtime.phase == .on }
         let reopened = ProjectsEmailModel(messageID: explained.messageID, actions: .live(runtime))
         await reopened.load()
         #expect(reopened.text == edited)
@@ -2777,9 +2769,7 @@ struct ProjectsWindowViewTests {
                 sleep: { _ in try await Task.sleep(for: .seconds(3_600)) }
             ))
             runtime.follow()
-            for _ in 0..<2_000 where runtime.phase != .on {
-                try await Task.sleep(for: .milliseconds(5))
-            }
+            try await waitUntil { runtime.phase == .on }
             let folder = root.appendingPathComponent("Harbor lobby", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try "The lobby lamps arrive on 22 November.".write(to: folder.appendingPathComponent("schedule.txt"), atomically: true, encoding: .utf8)
@@ -2794,16 +2784,12 @@ struct ProjectsWindowViewTests {
                 domains: ["harbor.example"],
                 rules: [Project.Rule(kind: .sender, value: "lu@kiln.example")],
                 mailboxes: ["Work/Clients/Harbor"]))
-            for _ in 0..<2_000 where runtime.indexReport(runtime.projectList[0].id).map({ $0.indexed != indexed || $0.isIndexing || $0.recognitionLeft > 0 }) ?? true {
-                try await Task.sleep(for: .milliseconds(5))
-            }
+            try await waitUntil { runtime.indexReport(runtime.projectList[0].id).map { $0.indexed == indexed && !$0.isIndexing && $0.recognitionLeft <= 0 } ?? false }
         }
 
         func stop() async {
             await projects.turnOff(keepingData: false)
-            for _ in 0..<2_000 where runtime.phase != .off {
-                try? await Task.sleep(for: .milliseconds(5))
-            }
+            try? await waitUntil { runtime.phase == .off }
         }
 
         func cleanUp() {

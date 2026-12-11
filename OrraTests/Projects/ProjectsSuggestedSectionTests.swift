@@ -265,16 +265,12 @@ struct ProjectsSuggestedSectionTests {
                 sleep: { _ in try await Task.sleep(for: .seconds(3_600)) }
             ))
             runtime.follow()
-            for _ in 0..<2_000 where runtime.phase != .on {
-                try await Task.sleep(for: .milliseconds(5))
-            }
+            try await waitUntil { runtime.phase == .on }
         }
 
         func stop() async {
             await projects.turnOff(keepingData: false)
-            for _ in 0..<2_000 where runtime.phase != .off {
-                try? await Task.sleep(for: .milliseconds(5))
-            }
+            try? await waitUntil { runtime.phase == .off }
         }
 
         func cleanUp() {

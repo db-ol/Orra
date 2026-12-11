@@ -85,11 +85,9 @@ struct PromptPrefixTokenizerTests {
         let prefix = PromptPrefix.cleanupPrompt(encode: encode)
         // Most of the prompt: its system text and examples.
         #expect(prefix.count > 800)
-        let tools = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/rewrite-eval")
         var count = 0
         for file in ["cases.jsonl", "adversarial.jsonl", "meaning.jsonl", "repeats.jsonl"] {
-            for line in try String(contentsOf: tools.appendingPathComponent(file), encoding: .utf8).split(separator: "\n") {
-                let object = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+            for object in try RewriteEvalFiles.objects(file) {
                 let input = try #require(object["input"] as? String)
                 let id = object["id"] as? String ?? ""
                 for text in [input, NumberRules.writingNumbersAsDigits(in: FillerRules.removingFillers(from: input))] {

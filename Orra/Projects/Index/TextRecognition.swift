@@ -232,7 +232,7 @@ nonisolated struct TextRecognizer: Sendable {
             guard !Task.isCancelled else { return .success(RecognitionResult()) }
             guard started.duration(to: .now) <= limits.pageTime else { return .failure(.tooSlow) }
             let layer = autoreleasepool {
-                (document.page(at: index)?.string ?? "").count { $0.isLetter || $0.isNumber }
+                FileTextExtractor.lettersAndDigits(in: document.page(at: index)?.string ?? "")
             }
             if layer < FileTextExtractor.textLayerCharacters {
                 candidates.append(index + 1)
@@ -393,7 +393,7 @@ nonisolated struct TextRecognizer: Sendable {
                 let read = Self.text(of: observations, ink: drawing.ink)
                 result.hiddenRuns += read.hiddenRuns
                 let text = FileTextExtractor.normalized(read.text)
-                if text.count(where: { $0.isLetter || $0.isNumber }) < Self.fewestCharacters {
+                if FileTextExtractor.lettersAndDigits(in: text) < Self.fewestCharacters {
                     result.tried[page] = .blank
                 } else {
                     result.tried[page] = .text
@@ -537,7 +537,7 @@ nonisolated struct TextRecognizer: Sendable {
     /// box, which a turned line makes taller. Punctuation alone leaves too little ink to
     /// judge, and hides nothing.
     private static func showsInk(_ observation: Observation, on ink: InkMap) -> Bool {
-        let characters = observation.text.count { $0.isLetter || $0.isNumber }
+        let characters = FileTextExtractor.lettersAndDigits(in: observation.text)
         guard characters > 0 else { return true }
         let width = CGFloat(ink.width)
         let height = CGFloat(ink.height)

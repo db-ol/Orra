@@ -385,7 +385,7 @@ final class FolderIndex {
     /// the last walk skipped for a reason worth telling, at most `limit`. Reasons the page
     /// only counts, see `countedSkips`, are left out.
     func skippedFiles(project id: UUID, limit: Int = FolderWalk.maximumListedSkips) async throws -> [SkippedFile] {
-        let counted = "[" + Self.countedSkips.map { "\"\($0.rawValue)\"" }.sorted().joined(separator: ",") + "]"
+        let counted = try MailStore.json(Self.countedSkips.map { $0.rawValue }.sorted())
         let rows = try await database.run(
             "SELECT path, skip, modified FROM index_files WHERE project = ? AND skip IS NOT NULL AND skip NOT IN (SELECT value FROM json_each(?)) ORDER BY path LIMIT ?",
             [.text(id.uuidString), .text(counted), .integer(Int64(limit))])
@@ -402,7 +402,7 @@ final class FolderIndex {
         try await database.run(
             "SELECT path FROM index_files WHERE project = ? AND skip IS NULL AND hidden_runs > 0 ORDER BY path",
             [.text(id.uuidString)]
-        ).compactMap { $0.first?.text.map { URL(fileURLWithPath: $0) } }
+        ).compactMap { $0.first?.text.map { URL(filePath: $0, directoryHint: .notDirectory) } }
     }
 
     /// The names of a project's documents with text in the index, for the attachment names
@@ -414,7 +414,7 @@ final class FolderIndex {
             "SELECT path FROM index_files WHERE project = ? AND skip IS NULL ORDER BY path",
             [.text(id.uuidString)]
         ).compactMap { row in
-            guard let url = row.first?.text.map({ URL(fileURLWithPath: $0) }),
+            guard let url = row.first?.text.map({ URL(filePath: $0, directoryHint: .notDirectory) }),
                   case .text = FileTextExtractor.kind(ofExtension: url.pathExtension) else { return nil }
             return url.lastPathComponent
         }
@@ -462,7 +462,7 @@ final class FolderIndex {
                 EXISTS (SELECT 1 FROM index_chunks c WHERE c.file = f.id)
                     AND NOT EXISTS (SELECT 1 FROM index_chunks c WHERE c.file = f.id AND c.recognized = 0)
             FROM index_files f WHERE f.project IN (SELECT value FROM json_each(?)) ORDER BY f.modified DESC, f.path
-            """, [.text("[" + projects.map { "\"\($0.uuidString)\"" }.joined(separator: ",") + "]")])
+            """, [.text(try MailStore.json(projects.map { $0.uuidString }))])
         return rows.compactMap { row in
             guard row.count == 6, let project = row[0].text.flatMap(UUID.init(uuidString:)), let path = row[1].text,
                   let size = row[2].integer, let modified = row[3].real else { return nil }
@@ -486,7 +486,7 @@ final class FolderIndex {
             """, [.text(id.uuidString)]
         ).compactMap { row in
             guard row.count == 3, let path = row[0].text, let modified = row[1].real else { return nil }
-            return FileVersions.File(url: URL(fileURLWithPath: path), modified: Date(timeIntervalSince1970: modified), head: row[2].text ?? "")
+            return FileVersions.File(url: URL(filePath: path, directoryHint: .notDirectory), modified: Date(timeIntervalSince1970: modified), head: row[2].text ?? "")
         }
     }
 
@@ -777,16 +777,14 @@ final class FolderIndex {
     private func sweep(_ id: UUID, generation: Int) async throws -> Bool {
         guard let folders = projects[id]?.folders else { return false }
         let started = ContinuousClock.now
-        await waitWhileDictating()
-        guard isCurrent(id, generation),
+        guard await isCurrentAfterDictation(id, generation),
               let survey = try await Self.survey(project: id, folders: folders, limits: limits, walk: walk, database: database),
               isCurrent(id, generation)
         else { return false }
         var facts = survey.facts
         var removedText = false
         if !survey.gone.isEmpty {
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { return false }
+            guard await isCurrentAfterDictation(id, generation) else { return false }
             removedText = try await database.transaction { [gone = survey.gone] database in
                 var removed = false
                 for path in gone {
@@ -819,8 +817,7 @@ final class FolderIndex {
                     .map { Unread(file: $0, skip: .overFileLimit) }
                 break
             }
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let result = await readText(file.url)
             if case .failure(.cancelled) = result { break }
             let prepared = await Self.prepare(result, file: file, project: id, chunker: chunker)
@@ -830,8 +827,7 @@ final class FolderIndex {
             if prepared.skip == .waitsForRecognition {
                 waiting += 1
             }
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let removed: Bool
             if let skip = prepared.skip, Self.passingSkips.contains(skip) {
                 facts.skipped[skip, default: 0] += 1
@@ -880,11 +876,9 @@ final class FolderIndex {
         var removedText = false
         for start in stride(from: 0, to: unread.count, by: Self.rowsPerWrite) {
             let batch = Array(unread[start..<min(start + Self.rowsPerWrite, unread.count)])
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let rows = await Self.prepare(batch, project: id)
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let removed = try await database.transaction { database in
                 try rows.reduce(false) { removed, row in try Self.store(row, in: database) || removed }
             }
@@ -1086,6 +1080,14 @@ final class FolderIndex {
         }
     }
 
+    /// Waits while a dictation is under way, as every write does, and then tells whether the
+    /// project still runs as it did, so a write stops for a project that was stopped or
+    /// started again meanwhile.
+    private func isCurrentAfterDictation(_ id: UUID, _ generation: Int) async -> Bool {
+        await waitWhileDictating()
+        return isCurrent(id, generation)
+    }
+
     // MARK: Recognition
 
     /// A row that waits for recognition, as the pass found it.
@@ -1212,7 +1214,7 @@ final class FolderIndex {
             SELECT id, path, size, modified, skip IS NULL FROM index_files
             WHERE project = ?1 AND recognize = 1 AND id NOT IN (SELECT value FROM json_each(?2))
             ORDER BY path LIKE '%.pdf' DESC, modified DESC, id LIMIT 1
-            """, [project, .text(Self.jsonArray(watched.recognitionSkips))]).first,
+            """, [project, .text(try MailStore.json(watched.recognitionSkips.sorted()))]).first,
               row.count == 5, let file = row[0].integer, let path = row[1].text, let size = row[2].integer, let modified = row[3].real
         else { return nil }
         let textBytes = try await database.run("SELECT coalesce(sum(text_bytes), 0) FROM index_files WHERE project = ?", [project]).first?.first?.integer ?? 0
@@ -1261,7 +1263,7 @@ final class FolderIndex {
         }
         let kind: RecognitionJob.Kind = FileTextExtractor.kind(ofExtension: (next.path as NSString).pathExtension) == .text(.pdf) ? .pdf : .image
         let job = RecognitionJob(
-            file: URL(fileURLWithPath: next.path), kind: kind, size: next.size, modified: next.modified, done: next.done,
+            file: URL(filePath: next.path, directoryHint: .notDirectory), kind: kind, size: next.size, modified: next.modified, done: next.done,
             pages: Self.recognitionPages)
         if next.mark == .underWayAgain {
             Logger.projectsIndex.notice("Index gives up the text recognition of a file whose last two jobs did not end")
@@ -1374,8 +1376,7 @@ final class FolderIndex {
         case .success(let success):
             read = success
         case .failure(let reason) where Self.recognitionFailures.contains(reason):
-            await waitWhileDictating()
-            guard isCurrent(id, next.generation) else { return }
+            guard await isCurrentAfterDictation(id, next.generation) else { return }
             do {
                 try await database.transaction { [row = next.row, size = next.size, modified = next.modified] database in
                     // A file with text keeps it, and stops waiting.
@@ -1414,8 +1415,7 @@ final class FolderIndex {
         }
         guard !madeNoProgress else { return }
         let prepared = await Self.recognizedChunks(read, file: job.file, modified: next.modified, chunker: chunker)
-        await waitWhileDictating()
-        guard isCurrent(id, next.generation) else { return }
+        guard await isCurrentAfterDictation(id, next.generation) else { return }
         let isPDF = job.kind == .pdf
         do {
             try await database.transaction { [row = next.row, size = next.size, modified = next.modified] database in
@@ -1502,7 +1502,7 @@ final class FolderIndex {
                 sum(chunks), sum(text_bytes), sum(CASE WHEN skip IS NOT NULL AND skip != ?2 THEN 1 ELSE 0 END),
                 sum(CASE WHEN recognize = 1 AND id NOT IN (SELECT value FROM json_each(?3)) THEN 1 ELSE 0 END)
                 FROM index_files WHERE project = ?1
-                """, [.text(id.uuidString), .text(FileSkipReason.waitsForRecognition.rawValue), .text(Self.jsonArray(skips))]).first,
+                """, [.text(id.uuidString), .text(FileSkipReason.waitsForRecognition.rawValue), .text(try MailStore.json(skips.sorted()))]).first,
               let watched = projects[id], watched.generation == generation, totals.count == 6 else { return }
         let textBytes = totals[3].integer ?? 0
         let waiting = Int(totals[5].integer ?? 0)
@@ -1514,11 +1514,6 @@ final class FolderIndex {
             reachedFileLimit: watched.facts.reachedFileLimit, reachedTextLimit: watched.facts.reachedTextLimit || (isFull && waiting > 0),
             isIndexing: isIndexing, nameOnly: Int(totals[4].integer ?? 0), reachedNameLimit: watched.facts.reachedNameLimit,
             recognitionLeft: left, recognitionPause: left > 0 ? lastingPause : nil)
-    }
-
-    /// A JSON array of row IDs, for json_each.
-    private nonisolated static func jsonArray(_ rows: Set<Int64>) -> String {
-        "[" + rows.sorted().map(String.init).joined(separator: ",") + "]"
     }
 
     /// Writes the name entries that rows lack, those of an index from before names and
@@ -1534,11 +1529,9 @@ final class FolderIndex {
         var written = 0
         for start in stride(from: 0, to: missing.count, by: Self.rowsPerWrite) {
             let batch = Array(missing[start..<min(start + Self.rowsPerWrite, missing.count)])
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             let named = await Self.names(of: batch, roots: roots)
-            await waitWhileDictating()
-            guard isCurrent(id, generation) else { break }
+            guard await isCurrentAfterDictation(id, generation) else { break }
             written += try await database.transaction { database in
                 var count = 0
                 for found in named {
@@ -1654,7 +1647,7 @@ final class FolderIndex {
         private var folders: [String: (words: String, trigrams: String?)] = [:]
 
         mutating func entry(path: String, folder: String) -> NameEntry {
-            let file = URL(fileURLWithPath: path)
+            let file = URL(filePath: path, directoryHint: .notDirectory)
             let name = FolderIndex.searchableName(file)
             let folderWords: (words: String, trigrams: String?)
             if let known = folders[folder] {
@@ -1857,10 +1850,10 @@ final class FolderIndex {
         // What the new place held goes. The moved rows lose their name entries, so text goes
         // either way.
         _ = try removeRows(project: project, under: rename.to, in: database)
-        let name = searchableName(URL(fileURLWithPath: rename.to))
+        let name = ChunkName(URL(filePath: rename.to, directoryHint: .notDirectory))
         let chunks = "SELECT id FROM index_chunks WHERE file IN (SELECT id FROM index_files WHERE project = ?1 AND path = ?2)"
-        try database.run("UPDATE index_chunk_words SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(ChunkSearch.indexedWords(name))])
-        try database.run("UPDATE index_chunk_trigrams SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(ChunkSearch.indexedTrigramText(name))])
+        try database.run("UPDATE index_chunk_words SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(name.words)])
+        try database.run("UPDATE index_chunk_trigrams SET name = ?3 WHERE rowid IN (\(chunks))", old + [.text(name.trigramText)])
         let moved = "SELECT id FROM index_files WHERE project = ?1 AND \(atOrUnder("?2"))"
         try database.run("DELETE FROM index_file_names WHERE rowid IN (\(moved))", old)
         try database.run("DELETE FROM index_file_name_trigrams WHERE rowid IN (\(moved))", old)

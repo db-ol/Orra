@@ -159,9 +159,7 @@ struct HotkeyTapTests {
         let start = ContinuousClock.now
         _ = tap.handle(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: Self.rightControlDown, at: start)
         _ = tap.handle(type: .flagsChanged, keyCode: TalkKey.rightControl.keyCode, flags: [], at: start)
-        for _ in 0..<400 where events.count < 3 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil { events.count >= 3 }
         #expect(events == [.pressed(isRepeat: false), .tapped, .cancelled])
     }
 

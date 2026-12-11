@@ -285,22 +285,6 @@ struct TextRecognitionMeasurementTests {
         Array(text.precomposedStringWithCompatibilityMapping.filter { !$0.isWhitespace })
     }
 
-    /// The edits that turn one text into the other, over characters.
-    nonisolated static func distance(_ a: [Character], _ b: [Character]) -> Int {
-        if a.isEmpty { return b.count }
-        if b.isEmpty { return a.count }
-        var previous = Array(0...b.count)
-        var current = [Int](repeating: 0, count: b.count + 1)
-        for i in 1...a.count {
-            current[0] = i
-            for j in 1...b.count {
-                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
-            }
-            swap(&previous, &current)
-        }
-        return previous[b.count]
-    }
-
     /// Errors and characters of the truth, to add up into a rate.
     struct Errors: Codable {
         var errors = 0
@@ -312,7 +296,7 @@ struct TextRecognitionMeasurementTests {
 
         mutating func add(truth: [String], read: String) {
             let truth = normalized(truth.joined())
-            errors += distance(truth, normalized(read))
+            errors += editDistance(truth, normalized(read))
             characters += truth.count
         }
     }

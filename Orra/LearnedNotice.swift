@@ -77,7 +77,7 @@ final class LearnedNotice {
     @ObservationIgnored private var editing = false
     /// True while the text of a dictation shows where the notice sits, see
     /// `holdForDictation(_:)`.
-    @ObservationIgnored private var dictationHolds = false
+    @ObservationIgnored private(set) var dictationHolds = false
     /// What was left of the countdown when the dictation held the notice.
     @ObservationIgnored private var leftWhenHeld: Duration?
 
@@ -302,9 +302,6 @@ final class LearnedNoticePanel {
     private var keyObservers: [NSObjectProtocol] = []
     /// The app in front when the notice appeared, given the focus back after typing.
     private var previousApp: NSRunningApplication?
-    /// True while the text of a dictation shows where the panel sits, which then steps
-    /// aside, see `dictationShowsText(_:)`.
-    private var hiddenForDictation = false
 
     init(
         notice: LearnedNotice,
@@ -356,13 +353,11 @@ final class LearnedNoticePanel {
             guard panel?.isKeyWindow != true else { return }
             notice.holdForDictation(true)
             panel?.orderOut(nil)
-            hiddenForDictation = true
             // The pointer is no longer over a panel that went, and AppKit may not say so,
             // which would keep the notice from counting down after the dictation.
             notice.release()
         } else {
-            guard hiddenForDictation else { return }
-            hiddenForDictation = false
+            guard notice.dictationHolds else { return }
             if notice.content != nil {
                 panel?.orderFrontRegardless()
             }
@@ -405,7 +400,7 @@ final class LearnedNoticePanel {
         panel.setContentSize(view.fittingSize)
         place(panel)
         // While the text of a dictation shows, it comes once that text goes.
-        if !hiddenForDictation {
+        if !notice.dictationHolds {
             panel.orderFrontRegardless()
         }
     }

@@ -424,7 +424,7 @@ nonisolated struct FileTextExtractor: Sendable {
             if isTiny(attributes) { return true }
             guard let box = page.selection(for: range)?.bounds(for: page) else { return false }
             // Punctuation alone leaves too little ink to judge, and hides nothing.
-            let characters = string.substring(with: range).count { $0.isLetter || $0.isNumber }
+            let characters = lettersAndDigits(in: string.substring(with: range))
             guard characters > 0 else { return false }
             let size = (attributes[.font] as? NSFont)?.pointSize ?? box.height
             return !drawing.showsInk(in: box, characters: characters, size: size)
@@ -432,7 +432,7 @@ nonisolated struct FileTextExtractor: Sendable {
         return (read.text, read.hiddenRuns, layer)
     }
 
-    private static func lettersAndDigits(in text: String) -> Int {
+    static func lettersAndDigits(in text: String) -> Int {
         text.count { $0.isLetter || $0.isNumber }
     }
 

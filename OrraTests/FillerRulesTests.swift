@@ -23,10 +23,7 @@ struct FillerRulesTests {
 
     /// The cases of a file of Tools/rewrite-eval.
     private static func read(_ file: String) -> [Case] {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Tools/rewrite-eval/\(file)")
+        let url = RewriteEvalFiles.folder.appendingPathComponent(file)
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let decoder = JSONDecoder()
         return text.split(separator: "\n").compactMap { line in

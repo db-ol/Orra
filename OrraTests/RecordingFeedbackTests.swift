@@ -355,14 +355,20 @@ struct RecordingFeedbackTests {
         #expect(feedback.presented == .idle)
     }
 
-    /// The opacity of the indicator view's pixel at the bottom center, where the bar is.
-    private func opacityAtTheBar(_ feedback: RecordingFeedback) throws -> CGFloat {
+    /// The indicator view drawn at the panel's size into a bitmap, with the view's bounds.
+    private func indicatorImage(_ feedback: RecordingFeedback, sourceLocation: SourceLocation = #_sourceLocation) throws -> (image: NSBitmapImageRep, bounds: NSRect) {
         let view = NSHostingView(rootView: RecordingIndicatorView(feedback: feedback))
         view.frame = NSRect(origin: .zero, size: RecordingIndicatorView.panelSize)
         view.layoutSubtreeIfNeeded()
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds), sourceLocation: sourceLocation)
         view.cacheDisplay(in: view.bounds, to: image)
-        let scale = CGFloat(image.pixelsWide) / view.bounds.width
+        return (image, view.bounds)
+    }
+
+    /// The opacity of the indicator view's pixel at the bottom center, where the bar is.
+    private func opacityAtTheBar(_ feedback: RecordingFeedback) throws -> CGFloat {
+        let (image, bounds) = try indicatorImage(feedback)
+        let scale = CGFloat(image.pixelsWide) / bounds.width
         // Image rows count from the top. The bar's middle is 3 points above its bottom.
         let fromBottom = RecordingIndicatorView.bottomPadding + RecordingIndicatorView.idleBarSize.height / 2
         let color = try #require(image.colorAt(x: image.pixelsWide / 2, y: image.pixelsHigh - Int(fromBottom * scale)))
@@ -439,11 +445,7 @@ struct RecordingFeedbackTests {
 
     /// The pixels of the indicator that are not clear.
     private func drawnPixels(_ feedback: RecordingFeedback) throws -> Int {
-        let view = NSHostingView(rootView: RecordingIndicatorView(feedback: feedback))
-        view.frame = NSRect(origin: .zero, size: RecordingIndicatorView.panelSize)
-        view.layoutSubtreeIfNeeded()
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
+        let image = try indicatorImage(feedback).image
         var count = 0
         for x in 0..<image.pixelsWide {
             for y in 0..<image.pixelsHigh where (image.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
@@ -486,11 +488,7 @@ struct RecordingFeedbackTests {
 
     /// The columns of the indicator that hold a pixel that is not clear.
     private func drawnColumns(_ feedback: RecordingFeedback) throws -> ClosedRange<Int> {
-        let view = NSHostingView(rootView: RecordingIndicatorView(feedback: feedback))
-        view.frame = NSRect(origin: .zero, size: RecordingIndicatorView.panelSize)
-        view.layoutSubtreeIfNeeded()
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
+        let image = try indicatorImage(feedback).image
         let columns = (0..<image.pixelsWide).filter { x in
             (0..<image.pixelsHigh).contains { y in (image.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 }
         }
@@ -547,12 +545,8 @@ struct RecordingFeedbackTests {
     /// The colors the indicator view draws near the bottom of the panel, where the
     /// indicator sits, in sRGB.
     private func colorsNearTheBottom(_ feedback: RecordingFeedback) throws -> [NSColor] {
-        let view = NSHostingView(rootView: RecordingIndicatorView(feedback: feedback))
-        view.frame = NSRect(origin: .zero, size: RecordingIndicatorView.panelSize)
-        view.layoutSubtreeIfNeeded()
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
-        let scale = CGFloat(image.pixelsWide) / view.bounds.width
+        let (image, bounds) = try indicatorImage(feedback)
+        let scale = CGFloat(image.pixelsWide) / bounds.width
         let rows = Int(60 * scale)
         var colors: [NSColor] = []
         for y in stride(from: image.pixelsHigh - rows, to: image.pixelsHigh, by: 1) {
@@ -642,12 +636,8 @@ struct RecordingFeedbackTests {
     /// The rows of the indicator view that hold a pixel that is not clear, counted from the
     /// bottom in points.
     private func drawnRowsFromTheBottom(_ feedback: RecordingFeedback) throws -> ClosedRange<CGFloat> {
-        let view = NSHostingView(rootView: RecordingIndicatorView(feedback: feedback))
-        view.frame = NSRect(origin: .zero, size: RecordingIndicatorView.panelSize)
-        view.layoutSubtreeIfNeeded()
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
-        let scale = CGFloat(image.pixelsHigh) / view.bounds.height
+        let (image, bounds) = try indicatorImage(feedback)
+        let scale = CGFloat(image.pixelsHigh) / bounds.height
         let rows = (0..<image.pixelsHigh).filter { y in
             stride(from: 0, to: image.pixelsWide, by: 2).contains { x in (image.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 }
         }
@@ -690,11 +680,7 @@ struct RecordingFeedbackTests {
         let feedback = makeFeedback()
         feedback.handle(.listening)
         feedback.showLiveText(LiveText(finished: "We will meet at three.", interim: "Bring the slides"))
-        let view = NSHostingView(rootView: RecordingIndicatorView(feedback: feedback))
-        view.frame = NSRect(origin: .zero, size: RecordingIndicatorView.panelSize)
-        view.layoutSubtreeIfNeeded()
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
+        let image = try indicatorImage(feedback).image
         var visible: [NSColor] = []
         for y in 0..<image.pixelsHigh {
             for x in stride(from: 0, to: image.pixelsWide, by: 2) {

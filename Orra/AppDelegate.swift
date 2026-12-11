@@ -184,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     lazy var clipboard = ClipboardWord(
         isDictating: { [pushToTalk] in pushToTalk.state != .idle },
-        vocabulary: { [pushToTalk] in pushToTalk.vocabulary.map(\.text) }
+        vocabulary: { [pushToTalk] in pushToTalk.vocabulary }
     )
     lazy var learning = CorrectionLearning.live(
         addToVocabulary: { [pushToTalk] word in pushToTalk.addToVocabulary(word, source: .learned) },

@@ -144,7 +144,7 @@ struct VocabularyTests {
 
     @Test func aCopiedWordCanBeAddedButNotALongText() {
         #expect(Vocabulary.candidate(fromClipboard: "  KVLite-Nova \n", in: []) == "KVLite-Nova")
-        #expect(Vocabulary.candidate(fromClipboard: "kvlite-nova", in: ["KVLite-Nova"]) == nil)
+        #expect(Vocabulary.candidate(fromClipboard: "kvlite-nova", in: vocabularyWords("KVLite-Nova")) == nil)
         #expect(Vocabulary.candidate(fromClipboard: "two\nlines", in: []) == nil)
         #expect(Vocabulary.candidate(fromClipboard: String(repeating: "a", count: 41), in: []) == nil)
         #expect(Vocabulary.candidate(fromClipboard: nil, in: []) == nil)
