@@ -244,6 +244,8 @@ struct CaptionRecordTests {
         #expect(save.panel.allowedContentTypes.map(\.preferredFilenameExtension) == ["srt"])
         #expect(!save.panel.isExtensionHidden)
         #expect(save.panel.canCreateDirectories)
+        // The caption window floats, and the panel shows above it.
+        #expect(save.panel.level > NSWindow.Level.floating)
         #expect(save.panel.message == "The file keeps what was said, including other people's words. Ask them before you keep a record.")
         #expect(save.formatTitles == ["Plain Text (.txt)", "Subtitles (.srt)"])
         #expect(save.panel.accessoryView != nil)

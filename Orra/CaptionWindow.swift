@@ -333,6 +333,9 @@ final class CaptionSavePanel: NSObject {
         panel.nameFieldStringValue = suggestedName
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
+        // Above the caption window, which floats over other windows and may fill the
+        // screen, so it never covers the panel.
+        panel.level = .modalPanel
         panel.message = String(localized: "The file keeps what was said, including other people's words. Ask them before you keep a record.")
         for kind in Self.formats {
             let ext = "." + kind.pathExtension
