@@ -269,9 +269,11 @@ struct CaptionRecordTests {
 }
 
 /// A save panel that only keeps what is set on it. Each value starts out different from
-/// the one CaptionSavePanel sets, so a value it forgets to set fails the test.
+/// the one CaptionSavePanel sets, so a value it forgets to set fails the test. The name
+/// starts as Untitled, as in NSSavePanel: an empty name would get the name offered from
+/// choose(_:), and the test would miss a panel that init never names.
 private final class StandInSavePanel: CaptionSavePanelFields {
-    var nameFieldStringValue = ""
+    var nameFieldStringValue = "Untitled"
     var allowedContentTypes: [UTType] = []
     var canCreateDirectories = false
     var isExtensionHidden = true

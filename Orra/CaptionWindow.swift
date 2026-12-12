@@ -315,9 +315,9 @@ final class CaptionFill {
     }
 }
 
-/// What CaptionSavePanel sets on the save panel. NSSavePanel has all of it. Tests give a
-/// stand in, since a real panel needs the save panel service of macOS, and a busy CI
-/// runner may not answer it in time. Then the panel keeps none of what is set on it.
+/// What CaptionSavePanel sets and reads on the save panel. NSSavePanel has all of it.
+/// Tests give a stand in, since a real panel needs the save panel service of macOS, and a
+/// busy CI runner may not answer it in time. Then the panel keeps none of what is set on it.
 protocol CaptionSavePanelFields: AnyObject {
     var nameFieldStringValue: String { get set }
     var allowedContentTypes: [UTType] { get set }
@@ -336,7 +336,7 @@ extension NSSavePanel: CaptionSavePanelFields {}
 /// The caller shows the panel and keeps this while it is open, since the Format menu calls
 /// it. Internal so tests can check it with a stand in for the panel.
 final class CaptionSavePanel: NSObject {
-    let panel: any CaptionSavePanelFields
+    private let panel: any CaptionSavePanelFields
     private(set) var format: FileTranscript.Kind
     private let popup = NSPopUpButton(frame: .zero, pullsDown: false)
     private static let formats: [FileTranscript.Kind] = [.text, .subtitles]
