@@ -237,31 +237,47 @@ struct CaptionRecordTests {
     }
 
     /// The panel offers the name with the format's extension and type, asks for the
-    /// others' consent, and changes both when another format is chosen. It is never shown.
+    /// others' consent, and changes both when another format is chosen. The panel is a
+    /// stand in, since a real one needs the save panel service of macOS, which a busy CI
+    /// runner did not answer in time: that panel kept nothing set on it, and the test
+    /// failed after about 100 s.
     @Test @MainActor func theSavePanelOffersTheFormatAndAsksForConsent() {
-        let save = CaptionSavePanel(format: .subtitles, start: Self.at(14, 3, 12), timeZone: Self.zone)
-        #expect(save.panel.nameFieldStringValue == "Captions 2026-12-10 14.03.srt")
-        #expect(save.panel.allowedContentTypes.map(\.preferredFilenameExtension) == ["srt"])
-        #expect(!save.panel.isExtensionHidden)
-        #expect(save.panel.canCreateDirectories)
+        let panel = StandInSavePanel()
+        let save = CaptionSavePanel(panel: panel, format: .subtitles, start: Self.at(14, 3, 12), timeZone: Self.zone)
+        #expect(panel.nameFieldStringValue == "Captions 2026-12-10 14.03.srt")
+        #expect(panel.allowedContentTypes.map(\.preferredFilenameExtension) == ["srt"])
+        #expect(!panel.isExtensionHidden)
+        #expect(panel.canCreateDirectories)
         // The caption window floats, and the panel shows above it.
-        #expect(save.panel.level > NSWindow.Level.floating)
-        #expect(save.panel.message == "The file keeps what was said, including other people's words. Ask them before you keep a record.")
+        #expect(panel.level > NSWindow.Level.floating)
+        #expect(panel.message == "The file keeps what was said, including other people's words. Ask them before you keep a record.")
         #expect(save.formatTitles == ["Plain Text (.txt)", "Subtitles (.srt)"])
-        #expect(save.panel.accessoryView != nil)
+        #expect(panel.accessoryView != nil)
         save.choose(.text)
         #expect(save.format == .text)
-        #expect(save.panel.nameFieldStringValue == "Captions 2026-12-10 14.03.txt")
-        #expect(save.panel.allowedContentTypes == [.plainText])
+        #expect(panel.nameFieldStringValue == "Captions 2026-12-10 14.03.txt")
+        #expect(panel.allowedContentTypes == [.plainText])
         // A name the user typed without an extension keeps its own dots.
-        save.panel.nameFieldStringValue = "Team call 2.5"
+        panel.nameFieldStringValue = "Team call 2.5"
         save.choose(.subtitles)
-        #expect(save.panel.nameFieldStringValue == "Team call 2.5.srt")
+        #expect(panel.nameFieldStringValue == "Team call 2.5.srt")
         // An empty name gets the one offered, never a hidden file such as ".txt".
-        save.panel.nameFieldStringValue = ""
+        panel.nameFieldStringValue = ""
         save.choose(.text)
-        #expect(save.panel.nameFieldStringValue == "Captions 2026-12-10 14.03.txt")
+        #expect(panel.nameFieldStringValue == "Captions 2026-12-10 14.03.txt")
     }
+}
+
+/// A save panel that only keeps what is set on it. Each value starts out different from
+/// the one CaptionSavePanel sets, so a value it forgets to set fails the test.
+private final class StandInSavePanel: CaptionSavePanelFields {
+    var nameFieldStringValue = ""
+    var allowedContentTypes: [UTType] = []
+    var canCreateDirectories = false
+    var isExtensionHidden = true
+    var level = NSWindow.Level.normal
+    var message: String!
+    var accessoryView: NSView?
 }
 
 /// The text size, the style and the times of the caption window, Fill Screen, and the time

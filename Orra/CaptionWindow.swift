@@ -25,8 +25,8 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
     private var panel: NSPanel?
     /// Fill Screen, and whether the window fills its screen, for the window's buttons.
     let fill: CaptionFill
-    /// The save panel while it is open.
-    private var saving: CaptionSavePanel?
+    /// The save panel while it is open, and what set it up and keeps its Format menu.
+    private var saving: (save: CaptionSavePanel, panel: NSSavePanel)?
     /// True from the note that the displays went to sleep until the note that they woke,
     /// or until the window shows or can be seen again.
     private var displaysAsleep = false
@@ -114,13 +114,14 @@ final class CaptionWindow: NSObject, NSWindowDelegate {
         let store = captions.store
         let asked = store.meeting
         guard let first = asked.transcript.sentences.first else { return }
-        let save = CaptionSavePanel(format: CaptionRecord.loadFormat(), start: first.heardAt ?? .now)
-        saving = save
+        let panel = NSSavePanel()
+        let save = CaptionSavePanel(panel: panel, format: CaptionRecord.loadFormat(), start: first.heardAt ?? .now)
+        saving = (save, panel)
         NSApplication.shared.activate()
-        save.panel.begin { [weak self] response in
+        panel.begin { [weak self] response in
             guard let self else { return }
             self.saving = nil
-            guard response == .OK, let url = save.panel.url else { return }
+            guard response == .OK, let url = panel.url else { return }
             CaptionRecord.saveFormat(save.format)
             let meeting = store.meeting(since: asked)
             self.write(meeting.transcript, droppedBeyond: meeting.droppedBeyond, as: save.format, to: url)
@@ -314,19 +315,36 @@ final class CaptionFill {
     }
 }
 
-/// The save panel of Save Captions…, with a Format menu under it for plain text or
+/// What CaptionSavePanel sets on the save panel. NSSavePanel has all of it. Tests give a
+/// stand in, since a real panel needs the save panel service of macOS, and a busy CI
+/// runner may not answer it in time. Then the panel keeps none of what is set on it.
+protocol CaptionSavePanelFields: AnyObject {
+    var nameFieldStringValue: String { get set }
+    var allowedContentTypes: [UTType] { get set }
+    var canCreateDirectories: Bool { get set }
+    var isExtensionHidden: Bool { get set }
+    var level: NSWindow.Level { get set }
+    var message: String! { get set }
+    var accessoryView: NSView? { get set }
+}
+
+extension NSSavePanel: CaptionSavePanelFields {}
+
+/// Sets up the save panel of Save Captions…: a Format menu under it for plain text or
 /// subtitles, which changes the file's type and the extension of its name, and a line that
 /// asks the user to get the consent of the others. It starts in the folder macOS remembers.
-/// Internal so tests can check it without showing it.
+/// The caller shows the panel and keeps this while it is open, since the Format menu calls
+/// it. Internal so tests can check it with a stand in for the panel.
 final class CaptionSavePanel: NSObject {
-    let panel = NSSavePanel()
+    let panel: any CaptionSavePanelFields
     private(set) var format: FileTranscript.Kind
     private let popup = NSPopUpButton(frame: .zero, pullsDown: false)
     private static let formats: [FileTranscript.Kind] = [.text, .subtitles]
     /// The name offered, which a format chosen while the name field is empty goes back to.
     private let suggestedName: String
 
-    init(format: FileTranscript.Kind, start: Date, timeZone: TimeZone = .current) {
+    init(panel: any CaptionSavePanelFields, format: FileTranscript.Kind, start: Date, timeZone: TimeZone = .current) {
+        self.panel = panel
         self.format = format
         suggestedName = CaptionRecord.suggestedName(start: start, as: format, timeZone: timeZone)
         super.init()
