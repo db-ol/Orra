@@ -130,6 +130,9 @@ actor RewriteEngine {
     func load(from folder: URL) async throws {
         guard context == nil else { return }
         let started = ContinuousClock.now
+        // On a Mac with 16 GB or less, a lower limit for MLX's buffer cache, also when this
+        // model loads before the speech model does, see MemoryBudget.
+        MemoryBudget.current.capCache()
         let loaded = try await LLMModelFactory.shared.load(from: folder, using: CleanupTokenizerLoader())
         context = loaded
         do {

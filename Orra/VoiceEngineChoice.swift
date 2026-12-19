@@ -74,7 +74,8 @@ struct VoiceEngines {
 
     /// The products this build links: Qwen3TTS, CosyVoiceTTS, both or neither. Without
     /// one, Settings says that this build cannot speak. Each runs alone at the model gate,
-    /// see ExclusiveSynthesizer.
+    /// see ExclusiveSynthesizer, and on a Mac with 16 GB or less gives back what it left
+    /// in MLX's cache after each piece, see MemoryBudget.
     static var live: VoiceEngines {
         var available: [VoiceEngineKind] = []
         #if canImport(Qwen3TTS)
@@ -87,13 +88,13 @@ struct VoiceEngines {
             switch kind {
             case .qwen3:
                 #if canImport(Qwen3TTS)
-                return ExclusiveSynthesizer(Qwen3VoiceEngine())
+                return ExclusiveSynthesizer(Qwen3VoiceEngine(), releaseCache: MemoryBudget.current.cacheRelease)
                 #else
                 return nil
                 #endif
             case .cosyVoice:
                 #if canImport(CosyVoiceTTS)
-                return ExclusiveSynthesizer(CosyVoiceEngine())
+                return ExclusiveSynthesizer(CosyVoiceEngine(), releaseCache: MemoryBudget.current.cacheRelease)
                 #else
                 return nil
                 #endif
