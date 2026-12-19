@@ -1928,6 +1928,19 @@ final class PushToTalkController {
         }
     }
 
+    /// Forgets the latest dictation when `text` is what it pasted or its original, so the
+    /// menu offers neither Copy Last Dictation nor Paste Original Text for it, and learning
+    /// stops following it. The welcome window calls this when it closes, for the text its
+    /// try box took, which is to leave nothing behind. A later dictation is left alone.
+    func forgetLastDictation(_ text: String) {
+        guard lastTranscript == text || originalText == text else { return }
+        if let lastTranscript {
+            onPasteOriginal(lastTranscript)
+        }
+        lastTranscript = nil
+        originalText = nil
+    }
+
     /// The translation of a dictation of the translation key and its target language, or
     /// nil when the translation step did not run: not a dictation of the translation key,
     /// the model not ready, also after a bounded wait for a load the press of the key

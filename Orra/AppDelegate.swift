@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             voice: speech.voiceForDictation,
             insert: Self.dictationInsertion(
                 projects: { [weak self] words in self?.projectsWindow.takeDictation(words) ?? false },
+                welcome: { [weak self] text in self?.welcome.takeDictation(text) ?? false },
                 paste: inserter.insert
             ),
             talkKey: talkKey,
@@ -539,10 +540,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Cues can come from inside the keyboard tap's callback, which every key press on
         // the Mac waits for. The indicator and the sounds follow right after it returns,
-        // in the same order.
-        pushToTalk.onCue = { [feedback] cue in
+        // in the same order. The try box of the welcome window follows them too.
+        pushToTalk.onCue = { [feedback, welcome] cue in
             DispatchQueue.main.async {
                 feedback.handle(cue)
+                welcome.handle(cue)
             }
         }
         // After the cues sent before it, in order.
@@ -646,15 +648,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate {
     /// Where a dictation goes: straight into the change box of the Projects window when the
     /// window takes it, with no clipboard and no Command V (decision 13), see
-    /// ProjectsWindow.takeDictation(_:), and into the app in front through `paste`
-    /// otherwise. The translation key's text goes the same way, so in the window's draft it
-    /// is pasted as in any app. Words the change box took count as pasted.
+    /// ProjectsWindow.takeDictation(_:), then into the try box of the welcome window when
+    /// that window takes it, see WelcomeWindow.takeDictation(_:), and into the app in front
+    /// through `paste` otherwise. The translation key's text goes the same way, so in the
+    /// Projects window's draft it is pasted as in any app. Words the change box or the try
+    /// box took count as pasted.
     static func dictationInsertion(
         projects: @escaping @MainActor (String) -> Bool,
+        welcome: @escaping @MainActor (String) -> Bool,
         paste: @escaping @MainActor (String) async -> InsertionResult
     ) -> @MainActor (String) async -> InsertionResult {
         { text in
-            if projects(text) {
+            if projects(text) || welcome(text) {
                 return .pasted
             }
             return await paste(text)

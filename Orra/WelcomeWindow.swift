@@ -94,6 +94,8 @@ final class WelcomeWindow {
     /// The card beside System Settings after a button here opened it. Closed with the
     /// window.
     private let settingsGuide = SettingsGuidePanel()
+    /// What the try box shows. Emptied when the window closes.
+    let tryBox = WelcomeTryBox()
     /// Called after the window closed.
     var onClose: () -> Void = {}
 
@@ -118,9 +120,46 @@ final class WelcomeWindow {
         watchMicrophoneAccess()
     }
 
+    /// Shows the text of a dictation in the try box, while Orra is in front, this window is
+    /// its key window and setup is complete, so the box is there, and returns whether it
+    /// took the text. AppDelegate asks this before it pastes a dictation, after the
+    /// Projects window, so the first sentence a user says with the welcome window in front
+    /// shows right there, with no clipboard and no Command V. In any other case the
+    /// dictation is pasted into the app in front as always.
+    func takeDictation(_ text: String) -> Bool {
+        Self.takeDictation(text, into: tryBox, appIsActive: NSApplication.shared.isActive, windowIsKey: window?.isKeyWindow == true, setupComplete: SetupChecklist(pushToTalk, setup.speech).isComplete)
+    }
+
+    /// The decision of `takeDictation(_:)`, apart from AppKit for tests.
+    static func takeDictation(_ text: String, into tryBox: WelcomeTryBox, appIsActive: Bool, windowIsKey: Bool, setupComplete: Bool) -> Bool {
+        guard takesDictations(appIsActive: appIsActive, windowIsKey: windowIsKey, setupComplete: setupComplete), !text.isEmpty else { return false }
+        tryBox.take(text)
+        return true
+    }
+
+    nonisolated static func takesDictations(appIsActive: Bool, windowIsKey: Bool, setupComplete: Bool) -> Bool {
+        appIsActive && windowIsKey && setupComplete
+    }
+
+    /// Has the try box follow a cue of the controller, see WelcomeTryBox.handle(_:takes:).
+    func handle(_ cue: DictationCue) {
+        // Nothing to follow before the window was ever shown.
+        guard let window else { return }
+        tryBox.handle(cue, takes: Self.takesDictations(appIsActive: NSApplication.shared.isActive, windowIsKey: window.isKeyWindow, setupComplete: SetupChecklist(pushToTalk, setup.speech).isComplete))
+    }
+
+    /// The try box keeps nothing once the window is closed: the box is emptied, and the
+    /// controller forgets the text it took, so Copy Last Dictation and Paste Original Text
+    /// do not offer it afterwards.
+    private func forgetTryBox() {
+        if let text = tryBox.clear() {
+            pushToTalk.forgetLastDictation(text)
+        }
+    }
+
     private func makeWindow() -> NSWindow {
         let language = AppLanguage.load()
-        let view = WelcomeView(pushToTalk: pushToTalk, setup: setup, language: language, projects: projects) { [weak self] in
+        let view = WelcomeView(pushToTalk: pushToTalk, setup: setup, tryBox: tryBox, language: language, projects: projects) { [weak self] in
             self?.window?.close()
         } localizationChanged: { [weak self] localization in
             self?.window?.title = Self.title(in: localization)
@@ -135,6 +174,7 @@ final class WelcomeWindow {
                 self?.refresh?.cancel()
                 self?.refresh = nil
                 self?.settingsGuide.dismiss()
+                self?.forgetTryBox()
                 self?.restartForLanguage()
                 // After the close has finished, so the window no longer counts as visible.
                 DispatchQueue.main.async {

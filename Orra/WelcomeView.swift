@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The welcome window's content: the guide with its line for the step the user is on, the
 /// languages, the three steps that make Orra ready, in any order, the choice of the talk
-/// key, then how to dictate. The download step asks nothing: on a Mac with enough memory
+/// key, then the try box for the first dictation, see WelcomeTryBox. The download step asks nothing: on a Mac with enough memory
 /// a new user's one download includes the cleanup model, see CleanupDefault. The download
 /// comes before the permissions because it takes longest, and it goes on while the user
 /// grants them.
@@ -15,6 +15,9 @@ import SwiftUI
 struct WelcomeView: View {
     let pushToTalk: PushToTalkController
     let setup: SetupDownload
+    /// What the try box under "Orra is ready" shows. The window owns it and empties it
+    /// when it closes.
+    let tryBox: WelcomeTryBox
     let close: () -> Void
     /// Tells the window the localization shown, so its title follows.
     let localizationChanged: (String) -> Void
@@ -36,12 +39,13 @@ struct WelcomeView: View {
     /// Whether the steps scroll on a short screen. Off only to draw the whole window.
     let limitsHeight: Bool
 
-    init(pushToTalk: PushToTalkController, setup: SetupDownload, language: AppLanguage, projects: ProjectsSwitch? = nil, limitsHeight: Bool = true, close: @escaping () -> Void, localizationChanged: @escaping (String) -> Void, languagePicked: @escaping (AppLanguage) -> Void, guideSettings: @escaping (PermissionDemo.Kind) -> Void = { _ in }, openSettings: @escaping @MainActor (SettingsTab) -> Void = WelcomeView.openSettingsWindow) {
+    init(pushToTalk: PushToTalkController, setup: SetupDownload, tryBox: WelcomeTryBox, language: AppLanguage, projects: ProjectsSwitch? = nil, limitsHeight: Bool = true, close: @escaping () -> Void, localizationChanged: @escaping (String) -> Void, languagePicked: @escaping (AppLanguage) -> Void, guideSettings: @escaping (PermissionDemo.Kind) -> Void = { _ in }, openSettings: @escaping @MainActor (SettingsTab) -> Void = WelcomeView.openSettingsWindow) {
         self.projects = projects
         self.limitsHeight = limitsHeight
         initialWindowHeight = Self.windowHeight
         self.pushToTalk = pushToTalk
         self.setup = setup
+        self.tryBox = tryBox
         self.close = close
         self.localizationChanged = localizationChanged
         self.languagePicked = languagePicked
@@ -102,8 +106,23 @@ struct WelcomeView: View {
             .padding(.bottom, 6)
             .padding(.horizontal, 28)
             if limitsHeight {
-                ScrollView {
-                    steps(checklist: checklist, summary: summary, step: step, downloadingCleanup: downloadingCleanup)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        steps(checklist: checklist, summary: summary, step: step, downloadingCleanup: downloadingCleanup)
+                    }
+                    // The try box sits under the four steps, so it may be out of view.
+                    // It is brought into view at two moments only, when it appears and
+                    // when it follows a dictation, and never against the user's scrolling.
+                    .onChange(of: checklist.isComplete) { _, complete in
+                        if complete {
+                            Self.showTryBox(proxy)
+                        }
+                    }
+                    .onChange(of: tryBox.phase) { _, phase in
+                        if phase != .idle {
+                            Self.showTryBox(proxy)
+                        }
+                    }
                 }
                 .frame(maxHeight: .infinity)
             } else {
@@ -135,12 +154,15 @@ struct WelcomeView: View {
         }
     }
 
-    /// The first dictation to try once Orra is ready, in the talk key's mode.
-    private var tryIt: Text {
-        switch pushToTalk.talkMode {
-        case .hold: Text("Try it in any app: hold the talk key, say something, and let go. The text appears where you are typing.")
-        case .toggle: Text("Try it in any app: press the talk key, say something, and press it again. The text appears where you are typing.")
-        case .doubleTap: Text("Try it in any app: press the talk key twice, say something, and press it once more. The text appears where you are typing.")
+    /// The block "Orra is ready" with the try box, for the scroll to it.
+    private static let readyBlock = "ready"
+
+    /// Scrolls the steps so the whole try box shows, once the block is laid out.
+    private static func showTryBox(_ proxy: ScrollViewProxy) {
+        DispatchQueue.main.async {
+            withAnimation {
+                proxy.scrollTo(readyBlock, anchor: .bottom)
+            }
         }
     }
 
@@ -183,8 +205,7 @@ struct WelcomeView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Orra is ready")
                         .font(.headline)
-                    tryIt
-                        .fixedSize(horizontal: false, vertical: true)
+                    TryBoxView(pushToTalk: pushToTalk, tryBox: tryBox)
                     if pushToTalk.handsFreeOn, pushToTalk.talkMode == .hold {
                         Text("For a longer text, press the talk key twice quickly and talk hands free. Press it once more to paste.")
                             .fixedSize(horizontal: false, vertical: true)
@@ -193,6 +214,7 @@ struct WelcomeView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .id(Self.readyBlock)
             }
             if WelcomeSuggestion.shows(checklist: checklist) {
                 SuggestionsBlock(
