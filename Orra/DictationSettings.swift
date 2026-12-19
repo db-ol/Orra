@@ -9,6 +9,7 @@ struct DictationSettings: View {
     let pushToTalk: PushToTalkController
     let cleanup: TextCleanup
     @Bindable var learning: CorrectionLearning
+    @Environment(\.macMemory) private var macMemory
 
     var body: some View {
         Form {
@@ -66,8 +67,15 @@ struct DictationSettings: View {
             } header: {
                 Text("Clean Up Text")
             } footer: {
-                Text("The rules run on every dictation, with or without the local model, and before it.")
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("The rules run on every dictation, with or without the local model, and before it.")
+                    // What the local model costs on a Mac with less than 16 GB.
+                    if let memoryNote = MemoryGuidance.textModel(memory: macMemory) {
+                        Text(verbatim: memoryNote)
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             Section {
                 Toggle(isOn: $learning.isOn) {

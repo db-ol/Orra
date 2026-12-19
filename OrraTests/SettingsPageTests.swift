@@ -232,6 +232,11 @@ struct SettingsPageTests {
         try await render(.translation, translationOn: true, translationMode: .hold, name: "\(language)-2-translation-hold")
         try await render(.meeting, meeting: true, name: "\(language)-3-meeting-interpretation")
         try await render(.meeting, translationOn: true, meeting: true, height: 1200, name: "\(language)-3-meeting-interpretation-full-height")
+        // The memory notes of a Mac with 8 GB and of one with 16 GB, see MemoryGuidance.
+        try await render(.dictation, physicalMemory: 8 << 30, height: 1000, name: "\(language)-1-dictation-8-gb")
+        try await render(.translation, physicalMemory: 8 << 30, name: "\(language)-2-translation-8-gb")
+        try await render(.meeting, translationOn: true, meeting: true, physicalMemory: 8 << 30, height: 1200, name: "\(language)-3-meeting-interpretation-8-gb")
+        try await render(.meeting, translationOn: true, meeting: true, physicalMemory: 16 << 30, height: 1200, name: "\(language)-3-meeting-interpretation-16-gb")
         try await render(.vocabulary, name: "\(language)-4-vocabulary")
         try await render(.projects, name: "\(language)-5-projects")
         try await render(.projects, cleanupInstalled: true, projectsData: 1_500_000, name: "\(language)-5-projects-with-data")
@@ -321,8 +326,8 @@ struct SettingsPageTests {
     /// the Meeting Interpretation page has its parts, with captions that hear nothing and a
     /// voice model that is not downloaded. `dictating` is the dictation language picked,
     /// `talkKey`, `talkMode` and `translationMode` the talk key and the modes of the keys, and
-    /// `section` the part the page scrolls to. The Projects page shows on a Mac with
-    /// `physicalMemory`, with a cleanup model in place when `cleanupInstalled`, and with
+    /// `section` the part the page scrolls to. Every page shows on a Mac with
+    /// `physicalMemory`, the Projects page with a cleanup model in place when `cleanupInstalled`, and with
     /// `projectsData` bytes kept, in folders of its own, and on with `projectsOn`. With
     /// `mail`, it shows Mail access as macOS last answered it, over a stand in Mail with a
     /// few made up mailboxes, one of them ticked and another linked to a project once access
@@ -456,7 +461,7 @@ struct SettingsPageTests {
             Divider()
             view.page(for: tab, scrollingTo: .constant(section))
         }
-        let hosting = NSHostingView(rootView: content.frame(width: size.width, height: size.height))
+        let hosting = NSHostingView(rootView: content.environment(\.macMemory, physicalMemory).frame(width: size.width, height: size.height))
         hosting.frame = NSRect(origin: .zero, size: size)
         // A window that is never ordered front, so the view appears without showing.
         let offscreen = NSWindow(contentRect: hosting.frame, styleMask: [.titled], backing: .buffered, defer: false)
