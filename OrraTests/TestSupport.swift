@@ -171,6 +171,56 @@ enum RewriteEvalFiles {
     }
 }
 
+/// The cases of Tools/rewrite-eval/mixed-english.jsonl: Chinese with English words,
+/// sentences that switch language, Chinese only and rough English, for the translation
+/// key into English. Written by hand, no one's dictation.
+struct MixedEnglishCase {
+    let id: String
+    let category: String
+    let input: String
+    /// The input after the filler and number rules, as the translation step gets it.
+    let source: String
+    /// Strings the English paste must hold, compared without spaces, case and thousands
+    /// commas.
+    let mustKeep: [String]
+    /// Strings the English paste must not hold, compared without case.
+    let mustDrop: [String]
+    /// One fluent English version, for people to read.
+    let reference: String
+
+    /// Without spaces, thousands commas and case, as `mustKeep` is compared.
+    static func squashed(_ text: String) -> String {
+        text.replacing(/(\d),(?=\d{3})/) { String($0.1) }.replacing(/\s+/, with: "").lowercased()
+    }
+
+    /// The strings of `mustKeep` that `text` lacks.
+    func lost(in text: String) -> [String] {
+        mustKeep.filter { !Self.squashed(text).contains(Self.squashed($0)) }
+    }
+
+    /// The strings of `mustDrop` that `text` still holds.
+    func left(in text: String) -> [String] {
+        mustDrop.filter { text.lowercased().contains($0.lowercased()) }
+    }
+}
+
+enum MixedEnglishCases {
+    static func all() throws -> [MixedEnglishCase] {
+        try RewriteEvalFiles.objects("mixed-english.jsonl").map { object in
+            let input = try #require(object["input"] as? String)
+            return MixedEnglishCase(
+                id: try #require(object["id"] as? String),
+                category: try #require(object["category"] as? String),
+                input: input,
+                source: NumberRules.writingNumbersAsDigits(in: FillerRules.removingFillers(from: input)),
+                mustKeep: try #require(object["must_keep"] as? [String]),
+                mustDrop: try #require(object["must_drop"] as? [String]),
+                reference: try #require(object["ref"] as? String)
+            )
+        }
+    }
+}
+
 /// The model call of one cleanup or translation step, for the evaluations that run the
 /// real model. At its time limit a step returns while its call still runs, see TimedCall.
 /// So after a time out `completion(timedOut:)` waits for the call to end. That keeps the
