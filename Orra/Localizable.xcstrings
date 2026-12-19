@@ -678,24 +678,24 @@
         }
       }
     },
-    "%@. Chinese becomes English, and English becomes Chinese." : {
+    "%@. Chinese becomes English, and English becomes Chinese. To get English whatever you say, also when you mix the two, choose English under Translate into." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. El chino pasa a inglés y el inglés, a chino."
+            "value" : "%@. El chino pasa a inglés y el inglés, a chino. Para obtener inglés digas lo que digas, también cuando mezclas los dos, elige Inglés en Traducir a."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。中国語は英語に、英語は中国語になります。"
+            "value" : "%@。中国語は英語に、英語は中国語になります。中国語と英語を混ぜて話すときも含めて、話した内容を常に英語にするには、“翻訳先”で“英語”を選択してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。中文变成英文，英文变成中文。"
+            "value" : "%@。中文变成英文，英文变成中文。想让说的内容都变成英文（中英文混着说也一样），请在“翻译成”中选择“英文”。"
           }
         }
       }
@@ -3525,24 +3525,24 @@
         }
       }
     },
-    "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in." : {
+    "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in. If you only write in English, choose English." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El chino se traduce al inglés y el inglés, al chino. Un texto mixto se traduce según el idioma que predomina."
+            "value" : "El chino se traduce al inglés y el inglés, al chino. Un texto mixto se traduce según el idioma que predomina. Si solo escribes en inglés, elige Inglés."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中国語は英語に、英語は中国語に翻訳されます。中国語と英語が混在したテキストは、多く含まれている方の言語として扱われます。"
+            "value" : "中国語は英語に、英語は中国語に翻訳されます。中国語と英語が混在したテキストは、多く含まれている方の言語として扱われます。英語だけで書く場合は“英語”を選択してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中文翻译成英文，英文翻译成中文。中英混说时，按说得多的那种语言来判断。"
+            "value" : "中文翻译成英文，英文翻译成中文。中英混说时，按说得多的那种语言来判断。如果你只需要写英文，请选择“英文”。"
           }
         }
       }
@@ -5845,6 +5845,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你说的内容都会以中文粘贴。PR、iPhone 这类常用英文词可能保留英文。"
+          }
+        }
+      }
+    },
+    "Everything you say is pasted in English, also when you mix Chinese and English. English words and names stay as you said them, and Chinese names are written in pinyin." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que dices se pega en inglés, también cuando mezclas chino e inglés. Las palabras y los nombres en inglés quedan como los dijiste, y los nombres chinos se escriben en pinyin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話した内容はすべて英語でペーストされます。中国語と英語を混ぜて話したときも同じです。話した英語の単語や名前はそのまま残り、中国語の人名はピンインで書かれます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的内容都会以英文粘贴，中英文混着说也一样。你说的英文词和名字会保持原样，中文人名写成拼音。"
           }
         }
       }
