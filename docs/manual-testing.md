@@ -1705,8 +1705,19 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   never move the box, and a dictation the box follows ends also after the user left the
   window, with its reason when it gave no text and with an empty box when the text was
   pasted into the other app, also through a controller. The window takes a text only when Orra is active, the window is key and setup
-  is complete, in all eight combinations, and never an empty text. AppDelegate's
-  insertion asks the Projects window, then the welcome window, then pastes. Through a
+  is complete, or on a first try with System Settings in front, in all sixteen
+  combinations, and never an empty text. AppDelegate's
+  insertion asks the Projects window, then the welcome window, then pastes, and its cue
+  delivery hands each cue to the indicator, then to the welcome window, one turn of the
+  main queue later. The tests through a controller use a real WelcomeWindow that never
+  makes its NSWindow and is told what is in front, with that insertion and that
+  delivery. When setup turns complete, the window comes to the front only while it is on
+  screen and System Settings is in front, once per opening, and never with another app
+  or the window itself in front or while it is closed. After that moment a dictation
+  with System Settings in front shows "Listening…" in the box and ends there without a
+  paste, also a second one, a dictation with anything else in front ends that, so a
+  later one in System Settings is pasted, and so does closing the window. Without that
+  moment a dictation in System Settings is pasted. Through a
   controller with a fake microphone and a fake speech model, a dictation with the window
   in front ends in the box and is never pasted, one with another app in front is pasted
   and leaves the box alone, closing the window clears the box and has the controller
@@ -1716,9 +1727,11 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   every rule the controller runs. The guide's line is checked in the four languages.
   `TEST_RUNNER_ORRA_TRY_BOX_SNAPSHOTS` set to a folder renders the block in each state
   and language to PNG files. The pictures were read on 2026-12-19. The scroll to the
-  block, the window on screen and VoiceOver are not covered, and neither are the two
-  lines that join the box to the app: AppDelegate passing the cues to the welcome window
-  and the window's close forgetting the text. The checks by hand below cover them.
+  block, the window on screen and VoiceOver are not covered, and neither is whether
+  macOS lets Orra become the active app while System Settings is in front. Three lines
+  that need the real window have no test: the view telling the window that setup turned
+  complete, the window's close observer calling what the tests call, and the call that
+  brings the real window to the front. The checks by hand below cover them.
 
 ## Needs manual verification
 
@@ -2113,6 +2126,25 @@ was read to the real speech model yet:
   the talk key and read the sentence below." The block shows how to talk in the key's
   mode, "Read this aloud, or say anything you like:", the sentence, and an empty box
   that says "What you say appears here."
+- [ ] The usual first run, with Accessibility as the last step: click Open Accessibility
+  Settings… in step 3 and turn Orra on in System Settings. Within a moment the welcome
+  window comes in front of System Settings with the block Orra is ready in view, and
+  its title bar shows that it is the active window. A press of the talk key right then,
+  without a click anywhere, shows "Listening…" in the box, and the sentence lands in
+  the box and nowhere in System Settings. Note whether Orra's name shows next to the
+  Apple menu. If System Settings is still named there, macOS declined the activation,
+  and the sentence must land in the box all the same, and so must a second one.
+- [ ] After that, click into TextEdit and dictate, then click the search field of System
+  Settings and dictate: both texts are pasted where the cursor is, and the box keeps
+  its text.
+- [ ] Prepare a first launch again, give both permissions first, then click into TextEdit
+  and type while the speech model downloads and loads: the welcome window does not come
+  forward when Orra is ready, and the typing is not interrupted.
+- [ ] With the block showing, turn Orra's microphone access off and on again in System
+  Settings: the welcome window does not come forward a second time.
+- [ ] With setup complete, choose Getting Started…, click the search field of System
+  Settings and dictate: the text is pasted there and the box stays empty. The welcome
+  window never comes forward on its own.
 - [ ] With 中文（普通话和粤语）+ English as the dictation language the sentence is 明天的
   meeting 改到下午了，我晚点把 agenda 发给大家。 Switching the dictation language to 日本語 or
   Español changes the sentence at once. The interface language does not change it. On a
