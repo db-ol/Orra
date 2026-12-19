@@ -5804,6 +5804,72 @@
         }
       }
     },
+    "English was translated into Chinese. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al chino. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語は中国語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成中文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
+    "English was translated into Japanese. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al japonés. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語は日本語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成日文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
+    "English was translated into Spanish. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al español. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語はスペイン語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成西班牙文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
     "Enter" : {
       "comment" : "A key name",
       "localizations" : {

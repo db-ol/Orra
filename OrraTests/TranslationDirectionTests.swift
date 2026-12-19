@@ -88,6 +88,24 @@ struct TranslationDirectionTests {
         #expect(intoChinese.filter { !$0.category.hasPrefix("en_") }.map(\.id) == ["mx58", "mx69", "mx71", "mx74"])
     }
 
+    /// The hint about English shows three times for a user who never picked under
+    /// Translate into, and never once a choice is saved, Automatic too.
+    @Test func theHintShowsThreeTimesUntilAChoiceIsSaved() throws {
+        try withTestDefaults("translation-hint") { defaults in
+            #expect(TranslationDirectionHint.take(from: defaults))
+            #expect(TranslationDirectionHint.take(from: defaults))
+            #expect(TranslationDirectionHint.take(from: defaults))
+            #expect(!TranslationDirectionHint.take(from: defaults))
+            #expect(defaults.integer(forKey: TranslationDirectionHint.defaultsKey) == 3)
+        }
+        try withTestDefaults("translation-hint") { defaults in
+            #expect(TranslationDirectionHint.take(from: defaults))
+            TranslationDirection.automatic.save(to: defaults)
+            #expect(!TranslationDirectionHint.take(from: defaults))
+            #expect(defaults.integer(forKey: TranslationDirectionHint.defaultsKey) == 1)
+        }
+    }
+
     @Test func theSettingIsAutomaticUntilSaved() throws {
         try withTestDefaults("translation") { defaults in
             #expect(TranslationDirection.load(from: defaults) == .automatic)
