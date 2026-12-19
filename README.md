@@ -120,7 +120,7 @@ Orra checks for a new version only after you allow it, and installs one only whe
 - Signed with a Developer ID and notarized by Apple, so it opens without a warning.
 - Not in the Mac App Store, because the App Store's sandbox does not let an app notice a key in other apps or paste into them.
 
-When you open Orra, a welcome window walks you through downloading the models, allowing the microphone and Accessibility, and choosing your talk key and how it works. The [user guide](docs/user-guide.md) explains each feature and its settings.
+When you open Orra, a welcome window walks you through downloading the models, allowing the microphone and Accessibility, and choosing your talk key and how it works, and then lets you try your first sentence right there. The [user guide](docs/user-guide.md) explains each feature and its settings.
 
 ## Privacy
 

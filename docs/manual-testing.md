@@ -1697,6 +1697,25 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   and SPI, an Intel MacBook's own keyboard on USB, a mouse that also lists a keyboard
   usage, a headset and a virtual keyboard, the conditions of the keyboard tip, that it
   shows once ever, its text in both languages, and how it waits in the notice queue.
+- WelcomeTryBoxTests cover the try box of the welcome window, added on 2026-12-19, without
+  a microphone, a keyboard tap or a window: the box follows the cues of a dictation from
+  listening to the text, the cue that ends a dictation keeps a text the box took, a
+  second dictation replaces the text, a dictation without speech shows its reason and a
+  short press says that Orra did not catch it, cues of a dictation into another app
+  never move the box, and a dictation the box follows ends also after the user left the
+  window. The window takes a text only when Orra is active, the window is key and setup
+  is complete, in all eight combinations, and never an empty text. AppDelegate's
+  insertion asks the Projects window, then the welcome window, then pastes. Through a
+  controller with a fake microphone and a fake speech model, a dictation with the window
+  in front ends in the box and is never pasted, one with another app in front is pasted
+  and leaves the box alone, closing the window clears the box and has the controller
+  forget the text for Copy Last Dictation and Paste Original Text, and a later dictation
+  into another app is left alone. Each dictation language has its sentence, a Mac with
+  none of the languages gets the English one, and the rules change no sentence, with
+  every rule the controller runs. The guide's line is checked in the four languages.
+  `TEST_RUNNER_ORRA_TRY_BOX_SNAPSHOTS` set to a folder renders the block in each state
+  and language to PNG files. The pictures were read on 2026-12-19. The scroll to the
+  block, the window on screen and VoiceOver are not covered.
 
 ## Needs manual verification
 
@@ -2080,6 +2099,58 @@ remove Orra's Accessibility access while it runs. Undo all of it afterwards:
   relaunch.
 - [ ] Launched as a login item with steps left, the welcome window still comes to the
   front.
+
+Try box in the welcome window, added on 2026-12-19, not verified yet. Prepare a first
+launch as above, with a development build, and quit the installed copy first, since both
+share settings and the permissions follow the signature. None of the example sentences
+was read to the real speech model yet:
+
+- [ ] Go through steps 1 to 4. The moment the model is loaded and both permissions are
+  given, the block Orra is ready scrolls into view, and the guide says "All set! Press
+  the talk key and read the sentence below." The block shows how to talk in the key's
+  mode, "Read this aloud, or say anything you like:", the sentence, and an empty box
+  that says "What you say appears here."
+- [ ] With 中文（普通话和粤语）+ English as the dictation language the sentence is 明天的
+  meeting 改到下午了，我晚点把 agenda 发给大家。 Switching the dictation language to 日本語 or
+  Español changes the sentence at once. The interface language does not change it. On a
+  Mac with none of the three languages and no dictation language picked, the sentence is
+  English.
+- [ ] Each sentence, read aloud by two people, the Chinese one also with an accent,
+  shows in the box as it is written nearly every time, with meeting and agenda in Latin
+  letters.
+- [ ] Press to start and stop: a press of the talk key with the welcome window in front
+  shows "Listening…" and "Press the key again when you are done." in the box, the next
+  press "Transcribing…", then the text and "That is all. In any other app, the text
+  goes where you are typing." The bars at the bottom of the screen behave as in any app.
+- [ ] Hold and Double press, picked in step 4: the first line of the block and the line
+  under "Listening…" follow the mode, "Let go of the key when you are done." in Hold.
+- [ ] A second dictation replaces the text in the box.
+- [ ] Saying nothing shows "No speech was recognized" and "Check that the bars at the
+  bottom of the screen move while you speak, then try again." With the input muted in
+  Sound settings, the box shows the advice about the microphone and Open Sound Settings….
+- [ ] In Hold, a tap of the key shorter than 0.3 s shows "Orra did not catch that."
+- [ ] Copy a word, then dictate into the box: the clipboard still holds the word.
+- [ ] Click into TextEdit and dictate: the text lands in TextEdit and the box does not
+  change. Click the welcome window and dictate: the text lands in the box and not in
+  TextEdit.
+- [ ] With a text in the box, Orra's menu shows Copy Last Dictation. After Done, the menu
+  no longer shows it, and Getting Started… opens the window with an empty box.
+- [ ] While the block shows, turning Orra's microphone access off in System Settings
+  takes the block away within about a second and step 2 asks again.
+- [ ] Right after a launch with setup complete, Setup Guide… shows step 1 loading and no
+  block, and the block appears when the speech model is loaded.
+- [ ] With translation on and the welcome window in front, a dictation of the translation
+  key shows translated in the box.
+- [ ] With Projects on, its window in front and the change box focused, a dictation goes
+  to the change box and not to the welcome window behind it.
+- [ ] In 简体中文, 日本語 and Español every line of the block reads well in each state,
+  and nothing is cut off. A native speaker reads the Japanese and the Spanish.
+- [ ] With VoiceOver on, the box is announced as "Your first dictation" and the text is
+  spoken when it arrives.
+- [ ] On a 13 inch screen at default scaling the whole block is in view after the
+  scroll, with Done below it, and the scroll does not fight the user's own scrolling.
+- [ ] `log show --predicate 'subsystem == "io.github.db-ol.Orra"' --last 5m` holds no
+  word of what was said.
 
 Guide and one download in the welcome window, added on 2026-10-15, not verified yet.
 Prepare a first launch as above. Orra counts as set up while any copy of the speech model
@@ -3102,9 +3173,9 @@ Welcome window above, and also run `defaults delete io.github.db-ol.Orra talkKey
   key, until you press it again." with "Live Captions listen to the microphone only when
   you choose it." under it, the Accessibility step, the menu and the idle bar "Press right
   Control to talk, and again to finish", the guide at step 4 "Pick your talk key and how
-  it works.", and once ready "All set! Press the talk key and say hello." and "Try it in
-  any app: press the talk key, say something, and press it again." No line about double
-  pressing for hands free shows.
+  it works.", and once ready "All set! Press the talk key and read the sentence below."
+  and, in the block Orra is ready, "Press right Control to talk, and again to finish". No
+  line about double pressing for hands free shows.
 - [ ] A press of right Control in TextEdit starts recording, the next press pastes, and
   Escape cancels.
 - [ ] Picking Hold in step 4 changes those texts to Hold at once, the line about double

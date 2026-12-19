@@ -158,6 +158,15 @@ trusted once in Xcode. docs/dependencies.md has the details.
   for Copy Last Dictation, logged or saved. It never shows while On screen hint hides the
   indicator, in Low Power Mode, while the Mac's thermal state is serious or critical, or
   while the app in front holds secure input.
+- The try box of the welcome window takes the text of a dictation in place of the paste
+  only while Orra is the active app, the welcome window is its key window and setup is
+  complete, see WelcomeWindow.takeDictation(_:). In any other case the dictation is
+  pasted as always. The dictation itself is the real one, with the talk key, the
+  microphone, the speech model and the rules. The text stays in memory in WelcomeTryBox
+  until the window closes. The box is emptied then, and the controller forgets the text
+  for Copy Last Dictation and Paste Original Text. It is never logged or saved. The
+  sentences the box offers to read are constants in TryExample that the rule steps leave
+  as they are.
 - Transcribe File reads only the one file the user drops on its window or picks in its open
   panel, through AVFoundation, which may follow no reference to another file or a URL, and
   it refuses a file that is not on this Mac yet instead of having macOS download it. It
