@@ -219,9 +219,43 @@ nonisolated enum VocabularyImport {
             && term.allSatisfy { $0.isLetter || $0.isNumber || $0 == " " || wordMarks.contains($0) }
     }
 
-    /// A link or a mail address, whose parts are no words. Taken out of a document before
-    /// its terms are looked for.
+    /// A link or a mail address, whose parts are no words.
     private static var linksAndAddresses: Regex<Substring> { /[A-Za-z][A-Za-z0-9+.\-]*:\/\/[\x21-\x7E]+|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/ }
+
+    /// A longer run of visible ASCII characters with a link or a mail address in it is
+    /// left out whole.
+    static let longestRunWithLink = 500
+
+    /// The text with a space in place of every link and mail address, which a document
+    /// loses before its terms are looked for. Both are made of visible ASCII characters
+    /// only, so they are looked for in each run of those that holds "://" or "@", and in
+    /// no other text. Looking through the whole text took time with the square of the
+    /// length of a run, 10 s for a line of 20,000 letters in a Debug build on 2026-12-19,
+    /// and Cancel cannot stop that search. Run by run, 100,000 letters take 0.1 s.
+    static func withoutLinksAndAddresses(_ text: String) -> String {
+        var result = ""
+        var run = ""
+        func endRun() {
+            if !run.contains("@"), !run.contains("://") {
+                result += run
+            } else if run.count <= longestRunWithLink {
+                result += run.replacing(linksAndAddresses, with: " ")
+            } else {
+                result += " "
+            }
+            run = ""
+        }
+        for character in text {
+            if let byte = character.asciiValue, byte > 0x20, byte < 0x7F {
+                run.append(character)
+            } else {
+                endRun()
+                result.append(character)
+            }
+        }
+        endRun()
+        return result
+    }
 
     /// The names and the other terms of a document: the names first, then the other terms,
     /// each by how often they occur and then by where they first appear. A term found as a
@@ -243,7 +277,7 @@ nonisolated enum VocabularyImport {
         let hasCommonWords = !common.latin.isEmpty || !common.han.isEmpty
         var terms: [String: Term] = [:]
         var order = 0
-        for block in blocks(of: text.replacing(linksAndAddresses, with: " ")) {
+        for block in blocks(of: withoutLinksAndAddresses(text)) {
             if Task.isCancelled { return nil }
             let found = ScreenNames.rankedTerms(in: ScreenText(beforeCursor: block), common: common, limit: .max)
             // In the order of the block, so the order of first appearance holds over blocks.
