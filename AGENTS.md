@@ -226,6 +226,13 @@ trusted once in Xcode. docs/dependencies.md has the details.
   true and ends it as soon as it is not, and macOS drops it when Orra quits. The activity
   never keeps the Mac awake with its displays off, and never holds back a lock the user
   asks for, Sleep or a closed lid.
+- MacMemory is the one place that reads the Mac's memory for a decision, and its test
+  value, the preference debugMemoryGigabytes, only lowers it. On a Mac with 16 GB of
+  memory or less, Orra lowers MLX's buffer cache limit to 512 MB before a model loads and
+  clears the cache after each spoken translation, inside the voice's hold of the model
+  gate, see MemoryBudget. The limit is one for the process, so code that sets
+  `Memory.cacheLimit` must keep the smaller value. A Mac with more than 16 GB behaves as
+  before, and a change to that needs the maintainer's approval.
 - Orra goes online only for the speech model download the user starts from the menu or the
   welcome window, the cleanup model download the user agrees to in Settings, for Clean Up
   Text, Polish, Translation or Projects, or starts in the welcome window (with the speech model

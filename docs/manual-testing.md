@@ -1697,6 +1697,24 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   and SPI, an Intel MacBook's own keyboard on USB, a mouse that also lists a keyboard
   usage, a headset and a virtual keyboard, the conditions of the keyboard tip, that it
   shows once ever, its text in both languages, and how it waits in the notice queue.
+- MacMemoryTests cover the memory sizes (small under 16 GB, medium at 16 GB, large above),
+  that the test value `debugMemoryGigabytes` only lowers the memory and ignores 0, negative
+  values and values that are no number, and that the copy of Orra that hosts the tests
+  ignores it. MemoryBudgetTests cover that a Mac with more than 16 GB gets no cache limit
+  and no cache clear, that a Mac with 16 GB or less gets 512 MB and the clear, that the
+  limit is only ever lowered and that the voice's own cap keeps it. VoiceCacheReleaseTests
+  cover that the cache is released once after each piece, also one that fails, and after
+  an unload, each time while the gate is still held alone, and never without a release.
+  MemoryGuidanceTests cover the notes of Settings in English for 8 GB and 16 GB and that a
+  Mac with more than 16 GB reads none. VoiceIdleUnloadTests cover the idle unload of the
+  voice model with a clock the test moves: none without the preference, the unload after
+  the delay and not before, the load at the next translation, the delay starting again
+  after each spoken translation, the press of the translation key, the switch turned off
+  and a load that fails. TranslationVoiceDictationTests cover that the voice hears of the
+  translation key only. ProblemReportTests cover the memory line with the test value.
+  No test of the usual run loads a model with the lower cache limit.
+  MemoryBudgetMeasurementTests, opt in, does with the real models, and checks that the
+  limit is still 512 MB after the speech model loaded.
 
 ## Needs manual verification
 
@@ -4985,6 +5003,37 @@ name. Check by hand:
   after a save from Orra's menu, and VoiceOver hears "Saved".
 - [ ] One or two older people who are hard of hearing read Large, Largest and High Contrast.
   Note which size is enough.
+- [ ] Memory on a small Mac, on a large one: quit Orra, run
+  `defaults write io.github.db-ol.Orra debugMemoryGigabytes 16` and start a build of this
+  change. `/usr/bin/log show --last 5m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "launch"'`
+  has "Memory override: 16 GB, detected 48 GB". Settings, Meeting Interpretation shows the
+  note about 9 GB under Speak translations to others, and Dictation and Translation show
+  no note. Projects is still offered.
+- [ ] With the value at 16, the log of the launch category also has "MLX buffer cache
+  limit lowered to 512 MB". Dictate long paragraphs with cleanup on while Activity Monitor
+  shows Orra's memory: it stays near 7 GB or under. Activity Monitor reads too rarely to
+  show the highest value, which MemoryBudgetMeasurementTests measures (7.07 GB in place
+  of 8.34 GB).
+- [ ] With Speak translations to others on, speak a translation: after it, Orra's memory
+  falls back by about 1 GB within a moment, without waiting for the next dictation.
+- [ ] With the value at 8: Dictation and Translation show the note about 7 GB, Meeting
+  Interpretation the one about long waits, and Projects says it needs 16 GB. In a new user
+  account, the welcome window downloads the speech model alone. Each of the four interface
+  languages shows the notes without clipped text.
+- [ ] Choose Report a Problem… with the value set: the memory line names the Mac's memory
+  and the test value.
+- [ ] `defaults write io.github.db-ol.Orra voiceIdleUnloadSeconds 60`, start Orra with
+  Speak translations to others on, speak a translation and wait a minute: the log has
+  "Unloading the voice model after no spoken translation", Orra's memory falls by about
+  2.7 GB, and the next translation is spoken a moment later than usual. Delete the
+  preference after.
+- [ ] `defaults delete io.github.db-ol.Orra debugMemoryGigabytes` and start Orra again: no
+  override line in the log, no note in Settings, and memory during a dictation as before
+  this change.
+- [ ] On a real Mac with 16 GB and one with 8 GB: the same dictations and a meeting with
+  spoken translations, with a browser and a call app open. Note Orra's memory, the memory
+  pressure, and whether a dictation or the first sound got slower than on the release
+  before. Nothing in this change was measured on such a Mac.
 
 ## Not implemented
 
