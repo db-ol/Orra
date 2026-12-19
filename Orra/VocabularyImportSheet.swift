@@ -25,9 +25,9 @@ final class VocabularyImportModel: Identifiable {
     private(set) var step = Step.input
     /// Why the file gave no text, until another file is picked.
     private(set) var readProblem: VocabularyImport.ReadProblem?
-    /// True when the file held more than `VocabularyImport.maximumCharacters` characters,
-    /// of which the text box got the first.
-    private(set) var fileWasCut = false
+    /// The start of the file picked last, when the file held more than
+    /// `VocabularyImport.maximumCharacters` characters and the text box got only that.
+    private var startOfLongFile: String?
     /// What Find Words found, nil before it and when the text holds no word.
     private(set) var found: VocabularyImport.Found?
     /// The ids of the ticked words.
@@ -49,6 +49,12 @@ final class VocabularyImportModel: Identifiable {
         self.common = common
     }
 
+    /// True while the text box holds the start of a file that was longer than Orra reads,
+    /// and not once the user changed that text.
+    var fileWasCut: Bool {
+        startOfLongFile != nil && startOfLongFile == text
+    }
+
     /// Whether the text box holds anything to look in.
     var canFind: Bool {
         text.contains { !$0.isWhitespace }
@@ -65,13 +71,14 @@ final class VocabularyImportModel: Identifiable {
             guard let self, !Task.isCancelled else { return }
             switch result {
             case .success(let read):
-                let shown = String(read.prefix(VocabularyImport.maximumCharacters))
+                // Cut where a pasted text is cut, so the box ends with no half of a word.
+                let shown = VocabularyImport.start(of: read)
                 text = shown
-                fileWasCut = shown.count < read.count
+                startOfLongFile = shown.count < read.count ? shown : nil
                 readProblem = nil
             case .failure(let problem):
                 readProblem = problem
-                fileWasCut = false
+                startOfLongFile = nil
                 Logger.vocabulary.notice("Import could not read the file: \(String(describing: problem), privacy: .public)")
             }
         }
@@ -451,7 +458,7 @@ struct VocabularyImportSheet: View {
         if found.candidatesWereCut {
             note(String(localized: "Orra found many words and shows 500 of them."), symbol: "info.circle")
         }
-        if found.textWasCut {
+        if found.textWasCut || model.fileWasCut {
             note(String(localized: "Orra read the first 100,000 characters."), symbol: "info.circle")
         }
         if found.tooLong > 0 {

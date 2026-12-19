@@ -490,8 +490,9 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     40 characters left out and counted), the names and other terms of English, Chinese and
     mixed documents, with Chinese names from Orra's own rules, counts added up over the
     blocks a document is read in, no number, menu path, quoted sentence, link or mail
-    address among them and a quoted button name as a term and no name, and what stays
-    without common words. It checks that words of the vocabulary are set apart ignoring
+    address among them and a quoted button name as a term and no name, that links and
+    addresses go out one run of ASCII characters at a time, so a line of 100,000 letters
+    costs no more than its length, and what stays without common words. It checks that words of the vocabulary are set apart ignoring
     case, the cut at 500 words and at 100,000 characters, which ends at a line break or a
     space, that a cancelled search gives nothing, the decoding of UTF-8, UTF-16 and
     GB 18030 and the refusal of bytes that are no text, that a file over 1 MB, a folder
@@ -499,8 +500,9 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     one text file and has macOS download nothing. For the sheet it checks that a list comes
     ticked and a document with nothing ticked, that Add takes the ticked words in the order
     of the checklist, the warning past 200 words, the refusal past 5,000, that a file goes
-    into the text box while a file that cannot be read leaves the text alone, and the
-    lines built in code. VocabularyTests checks that an import adds only new words as the
+    into the text box while a file that cannot be read leaves the text alone, that a long
+    file is cut after a whole word and the line about the cut holds until the text changes,
+    and the lines built in code. VocabularyTests checks that an import adds only new words as the
     user's own with one date, stops at the cap, lets the top of a long checklist reach the
     model, and that Undo removes exactly the imported words that are still there.
     PushToTalkControllerTests checks that an import saves once and returns only the words

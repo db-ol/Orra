@@ -24,7 +24,6 @@ Show text while you speak (off until the user turns it on): the recording in pro
 Live Captions (off at every launch): what the Mac plays (SystemAudioTap), or the microphone when the user chooses it (CaptionMicrophone) -> CaptionSegmenter -> speech model -> optional translation -> caption window -> the clipboard or a file the user saves, on the user's click
 Projects (optional, a preview): Mail app (Apple Events) and project folders -> local index -> cleanup model -> Projects window -> Mail's reply window and the clipboard, on the user's click
 Transcribe File: the one file the user drops or picks -> FileAudioSource (16 kHz mono, streamed) -> segments at pauses -> speech model, after dictation -> Transcribe File window -> the clipboard or a file the user saves, on the user's click
-
 Import Words: the text the user pastes into its sheet, or the one text file the user picks -> rules and ScreenNames, no model -> a checklist -> the words the user ticks -> the vocabulary
 
 Keep it simple. Do not add a protocol, layer, or abstraction without a concrete need in the code today.

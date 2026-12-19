@@ -136,6 +136,30 @@ struct VocabularyImportTests {
         #expect(!VocabularyImport.isWord("2026") && !VocabularyImport.isWord("3.05") && !VocabularyImport.isWord("a, b") && !VocabularyImport.isWord("转写文件…"))
     }
 
+    /// Links and mail addresses go out of a document one run of visible ASCII characters
+    /// at a time, so a long line without a space, as a key or a line of hex digits, costs
+    /// no more than its length. Looked for in the whole text, a line of 100,000 letters
+    /// took minutes.
+    @Test func linksAndAddressesAreTakenOutRunByRun() throws {
+        let text = "参见https://example.com/notes?page=2或写信给kirsten@example.com。Ask (teodor.halvik@example.co.uk), not Dana @ home, about gRPC://internal and a://b\nNo link here: 3 @ 4, a:/b, Node.js"
+        #expect(VocabularyImport.withoutLinksAndAddresses(text) == "参见 或写信给 。Ask ( ), not Dana @ home, about   and  \nNo link here: 3 @ 4, a:/b, Node.js")
+        // Text without either stays as it is, whatever its length.
+        let plain = String(repeating: "deadbeef00", count: 10_000)
+        #expect(VocabularyImport.withoutLinksAndAddresses(plain) == plain)
+        #expect(VocabularyImport.withoutLinksAndAddresses("") == "")
+        // A run too long to look through goes whole when it holds a link or an address.
+        let long = String(repeating: "a", count: VocabularyImport.longestRunWithLink)
+        #expect(VocabularyImport.withoutLinksAndAddresses("See \(long)@example.com now") == "See   now")
+        #expect(VocabularyImport.withoutLinksAndAddresses("See \(long.dropLast(12))@example.com now") == "See   now")
+        #expect(VocabularyImport.withoutLinksAndAddresses("See \(long)x now") == "See \(long)x now")
+        // The longest text Orra reads, as one line of letters and as one of dotted pairs.
+        for line in [String(repeating: "a", count: VocabularyImport.maximumCharacters), String(repeating: "ab.", count: VocabularyImport.maximumCharacters / 3)] {
+            let found = try #require(find(line))
+            #expect(found.mode == .document)
+            #expect(found.candidates.count <= 1)
+        }
+    }
+
     @Test func aDocumentWithoutNamesOrTermsGivesNothingToAdd() throws {
         let found = try #require(find("See you there. Thanks for the update."))
         #expect(found.mode == .document)
@@ -433,6 +457,26 @@ struct VocabularyImportTests {
         await model.choose(long).value
         #expect(model.readProblem == nil && model.fileWasCut)
         #expect(model.text.count == VocabularyImport.maximumCharacters)
+
+        // A long file of sentences is cut after a whole word, as a pasted text is, and the
+        // line about the cut holds until the user changes the text.
+        let prose = folder.appendingPathComponent("prose.txt")
+        try Data(String(repeating: "Teodor Halvik met Kirsten Ahlgren. ", count: 3_000).utf8).write(to: prose)
+        await model.choose(prose).value
+        #expect(model.fileWasCut)
+        #expect(model.text.count < VocabularyImport.maximumCharacters && model.text.count > VocabularyImport.maximumCharacters - 200)
+        #expect(model.text.hasSuffix("met Kirsten Ahlgren. "))
+        await model.findWords()?.value
+        #expect(model.found?.textWasCut == false && model.fileWasCut)
+        #expect(model.found?.candidates.map(\.text).contains("Teodo") == false)
+        model.back()
+        model.text = "Quorvia"
+        #expect(!model.fileWasCut)
+        // A file Orra read whole says nothing of a cut.
+        await model.choose(long).value
+        #expect(model.fileWasCut)
+        await model.choose(list).value
+        #expect(!model.fileWasCut)
     }
 
     /// The lines built in code, and the numbers they name, which are the limits.
