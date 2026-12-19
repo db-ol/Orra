@@ -50,6 +50,40 @@ struct VocabularyTests {
         #expect(Vocabulary.removing(["orra"], from: vocabularyWords("Orra", "通义千问")) == vocabularyWords("通义千问"))
     }
 
+    /// Import Words adds many words at once: clean as typed words, never one the list
+    /// holds, marked as added by the user, with one date, and none past the sanity cap.
+    @Test func importingAddsOnlyNewWordsAsTheUsersOwn() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let before = [VocabularyWord("Orra", added: .distantPast, lastUsed: now, source: .learned)]
+        let words = Vocabulary.importing(["  Quorvia ", "orra", "", "甄若岚", "QUORVIA", String(repeating: "a", count: 100)], into: before, at: now)
+        // The word that was there keeps its spelling, dates and source.
+        #expect(words.first == before[0])
+        #expect(Set(words.dropFirst().map(\.text)) == ["Quorvia", "甄若岚", String(repeating: "a", count: Vocabulary.maximumLength)])
+        #expect(words.dropFirst().allSatisfy { $0.added == now && $0.lastUsed == nil && $0.source == .user })
+        #expect(Vocabulary.importing([], into: before, at: now) == before)
+        #expect(Vocabulary.importing(["ORRA", " "], into: before, at: now) == before)
+        // At the cap the first words of the checklist go in and the rest stays out.
+        let nearlyFull = vocabularyWords((1...(Vocabulary.maximumCount - 2)).map { "term\($0)" })
+        let full = Vocabulary.importing(["one", "two", "three"], into: nearlyFull, at: now)
+        #expect(full.count == Vocabulary.maximumCount)
+        #expect(Set(full.suffix(2).map(\.text)) == ["one", "two"])
+        #expect(Vocabulary.importing(["four"], into: full, at: now) == full)
+    }
+
+    /// The words of one import are equally recent, so with more of them than the model
+    /// takes, the ones at the top of the checklist reach it, and every older word drops out.
+    @Test func ofALongImportTheTopOfTheChecklistReachesTheModel() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let old = vocabularyWords("Orra", "通义千问", added: Date(timeIntervalSince1970: 0))
+        let imported = (1...(Vocabulary.modelLimit + 50)).map { "name\($0)" }
+        let words = Vocabulary.importing(imported, into: old, at: now)
+        #expect(words.count == old.count + imported.count)
+        #expect(Set(Vocabulary.forModel(words)) == Set(imported.prefix(Vocabulary.modelLimit)))
+        // A short import leaves the older words with the model.
+        let few = Vocabulary.importing(["Quorvia", "Velloria"], into: old, at: now)
+        #expect(Vocabulary.forModel(few) == ["Orra", "通义千问", "Velloria", "Quorvia"])
+    }
+
     @Test func aShortListReachesTheModelWhole() {
         let words = vocabularyWords("Orra", "通义千问")
         #expect(Vocabulary.forModel(words) == ["Orra", "通义千问"])
@@ -356,6 +390,29 @@ struct VocabularyTests {
         learning.record(Correction(heard: "Aura", corrected: "Orra"))
         #expect(learned.map(\.outcome) == [.added, .added])
         #expect(controller.vocabulary.map(\.text) == ["通义千问", "Orra"])
+    }
+
+    /// Undo after Import Words takes out the words the import added and leaves every word
+    /// that was there before, also one the checklist found in another spelling. A word of
+    /// the import that the user removed since is not counted any more.
+    @MainActor
+    @Test func undoingAnImportRemovesExactlyItsWords() {
+        let controller = PushToTalkController(capture: FakeMicrophone().capture, transcription: FakeSpeech().transcription, insert: { _ in .pasted }, dictationLanguage: .chinese)
+        let learning = CorrectionLearning(isOn: false, store: CorrectionStore(), watcher: CorrectionWatcher(), saveSetting: { _ in }, saveStore: { _ in }, addToVocabulary: { _ in .added }, removeFromVocabulary: { _ in })
+        controller.addToVocabulary("gRPC")
+        controller.addToVocabulary("通义千问")
+        let imported = controller.importIntoVocabulary(["Quorvia", "GRPC", "甄若岚", "Velloria"])
+        #expect(imported == ["Quorvia", "甄若岚", "Velloria"])
+        #expect(controller.vocabulary.count == 5)
+        // The user removes one of them in the table.
+        controller.removeFromVocabulary(["velloria"])
+        let left = VocabularyList.stillThere(imported, in: controller.vocabulary)
+        #expect(left == ["Quorvia", "甄若岚"])
+        #expect(VocabularyImportText.added(left.count) == "Added 2 words.")
+        VocabularyList.undoImport(of: left, pushToTalk: controller, learning: learning)
+        #expect(controller.vocabulary.map(\.text) == ["gRPC", "通义千问"])
+        #expect(VocabularyList.stillThere(left, in: controller.vocabulary).isEmpty)
+        #expect(VocabularyList.stillThere([], in: controller.vocabulary).isEmpty)
     }
 
     @MainActor
