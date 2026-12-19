@@ -58,12 +58,12 @@ final class SetupDownload {
     @ObservationIgnored private let savedChoice: () -> Bool?
 
     /// - Parameters:
-    ///   - physicalMemory: This Mac's memory. Tests pass other sizes.
+    ///   - physicalMemory: This Mac's memory, see MacMemory. Tests pass other sizes.
     ///   - savedChoice: The cleanup setting as saved, nil when the user never chose.
     init(
         speech: ModelInstaller,
         cleanup: TextCleanup,
-        physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory,
+        physicalMemory: UInt64 = MacMemory.physical,
         savedChoice: @escaping () -> Bool? = { CleanupPreference.saved() }
     ) {
         self.speech = speech
