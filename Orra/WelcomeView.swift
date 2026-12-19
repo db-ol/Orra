@@ -26,6 +26,9 @@ struct WelcomeView: View {
     let languagePicked: (AppLanguage) -> Void
     /// Shows the guide beside System Settings after a button here opened it.
     let guideSettings: (PermissionDemo.Kind) -> Void
+    /// Tells the window that setup turned complete while the view shows, see
+    /// WelcomeWindow.setupCompleted().
+    let setupCompleted: () -> Void
     /// Opens Orra's Settings on a tab, for the suggestions once Orra is ready.
     let openSettings: @MainActor (SettingsTab) -> Void
     /// The Projects switch, for its row in Try next, nil where the window is shown without
@@ -39,7 +42,7 @@ struct WelcomeView: View {
     /// Whether the steps scroll on a short screen. Off only to draw the whole window.
     let limitsHeight: Bool
 
-    init(pushToTalk: PushToTalkController, setup: SetupDownload, tryBox: WelcomeTryBox, language: AppLanguage, projects: ProjectsSwitch? = nil, limitsHeight: Bool = true, close: @escaping () -> Void, localizationChanged: @escaping (String) -> Void, languagePicked: @escaping (AppLanguage) -> Void, guideSettings: @escaping (PermissionDemo.Kind) -> Void = { _ in }, openSettings: @escaping @MainActor (SettingsTab) -> Void = WelcomeView.openSettingsWindow) {
+    init(pushToTalk: PushToTalkController, setup: SetupDownload, tryBox: WelcomeTryBox, language: AppLanguage, projects: ProjectsSwitch? = nil, limitsHeight: Bool = true, close: @escaping () -> Void, localizationChanged: @escaping (String) -> Void, languagePicked: @escaping (AppLanguage) -> Void, guideSettings: @escaping (PermissionDemo.Kind) -> Void = { _ in }, setupCompleted: @escaping () -> Void = {}, openSettings: @escaping @MainActor (SettingsTab) -> Void = WelcomeView.openSettingsWindow) {
         self.projects = projects
         self.limitsHeight = limitsHeight
         initialWindowHeight = Self.windowHeight
@@ -50,6 +53,7 @@ struct WelcomeView: View {
         self.localizationChanged = localizationChanged
         self.languagePicked = languagePicked
         self.guideSettings = guideSettings
+        self.setupCompleted = setupCompleted
         self.openSettings = openSettings
         _language = State(initialValue: language)
         _localization = State(initialValue: language.localization())
@@ -66,6 +70,12 @@ struct WelcomeView: View {
             }
             .onChange(of: localization) { _, localization in
                 localizationChanged(localization)
+            }
+            // Only a change while the view shows, never the state the window opens with.
+            .onChange(of: SetupChecklist(pushToTalk, setup.speech).isComplete) { _, complete in
+                if complete {
+                    setupCompleted()
+                }
             }
             // Settings can change the language while the window is open. The vocabulary is
             // saved on another thread, so changes are read on the main one.

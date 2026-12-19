@@ -13,32 +13,73 @@ struct WelcomeTryBoxTests {
     let speech = FakeSpeech()
     let inserter = FakeInserter()
 
-    /// The welcome window as AppDelegate wires it, without AppKit: the cues reach the box
-    /// one turn of the main queue later, as they reach the indicator, and the text comes
-    /// through the insertion AppDelegate builds, before any paste.
+    /// The welcome window as AppDelegate wires it, a real WelcomeWindow that never makes
+    /// its NSWindow: what is in front comes from here in place of AppKit. The cues reach
+    /// it through the delivery AppDelegate builds, one turn of the main queue later, as
+    /// they reach the indicator, and the text through the insertion AppDelegate builds,
+    /// before any paste.
     @MainActor
     final class Wiring {
-        let box = WelcomeTryBox()
         /// Whether the welcome window is the key window of the active app.
         var inFront = true
         var setupComplete = true
+        var windowIsVisible = true
+        /// Whether System Settings is the app in front.
+        var settingsInFront = false
+        /// How often the window brought itself to the front.
+        var cameForward = 0
+        private let suite: TestDefaults
+        /// The window, made once the controller is, as AppDelegate's lazy one.
+        private(set) var window: WelcomeWindow!
+
+        init() throws {
+            suite = try TestDefaults("welcome-try-box")
+        }
+
+        var box: WelcomeTryBox { window.tryBox }
+
+        func open(for controller: PushToTalkController) {
+            func installer() -> ModelInstaller {
+                let folders = TemporaryModelFolders()
+                let environment = ModelDownload.Environment(
+                    fetch: FileFetch { _, _, _, _, _, _ in throw URLError(.notConnectedToInternet) },
+                    freeSpace: { _ in 100_000_000_000 },
+                    sleep: { _ in }
+                )
+                return ModelInstaller(manifest: folders.manifest, folders: folders.folders, environment: environment)
+            }
+            let cleanup = TextCleanup(isOn: false, save: { _ in }, models: installer(), engine: CleanupEngine(load: { _ in }, unload: {}, complete: { $0 }))
+            window = WelcomeWindow(
+                pushToTalk: controller,
+                setup: SetupDownload(speech: installer(), cleanup: cleanup, physicalMemory: 16 << 30, savedChoice: { false }),
+                projects: ProjectsSwitch(defaults: suite.defaults, isVisible: false),
+                surroundings: { [weak self] in
+                    WelcomeWindow.Surroundings(
+                        appIsActive: self?.inFront == true,
+                        windowIsKey: self?.inFront == true,
+                        windowIsVisible: self?.windowIsVisible == true,
+                        settingsInFront: self?.settingsInFront == true,
+                        setupComplete: self?.setupComplete == true
+                    )
+                },
+                comeForward: { [weak self] in self?.cameForward += 1 },
+                willShow: {}
+            )
+        }
 
         func insertion(paste: @escaping @MainActor (String) async -> InsertionResult) -> @MainActor (String) async -> InsertionResult {
             AppDelegate.dictationInsertion(
                 projects: { _ in false },
-                welcome: { [self] text in
-                    WelcomeWindow.takeDictation(text, into: box, appIsActive: inFront, windowIsKey: inFront, setupComplete: setupComplete)
-                },
+                welcome: { [weak self] text in self?.window?.takeDictation(text) ?? false },
                 paste: paste
             )
         }
 
         func follow(_ controller: PushToTalkController) {
-            controller.onCue = { [self] cue in
-                DispatchQueue.main.async { [self] in
-                    box.handle(cue, takes: WelcomeWindow.takesDictations(appIsActive: inFront, windowIsKey: inFront, setupComplete: setupComplete))
-                }
-            }
+            controller.onCue = AppDelegate.cueDelivery(
+                indicator: { _ in },
+                welcome: { [weak self] cue in self?.window?.handle(cue) }
+            )
         }
     }
 
@@ -56,6 +97,7 @@ struct WelcomeTryBoxTests {
             dictationLanguage: language
         )
         wiring.follow(controller)
+        wiring.open(for: controller)
         await controller.loadModel()
         return controller
     }
@@ -193,7 +235,7 @@ struct WelcomeTryBoxTests {
     /// Through the controller: the dictation starts with the window in front, the user
     /// leaves before the release, and the paste goes to the other app.
     @Test func leavingTheWindowDuringADictationPastesAndLeavesTheBoxEmpty() async throws {
-        let wiring = Wiring()
+        let wiring = try Wiring()
         let controller = await controller(wiring)
         let starts = mic.calls.count { $0 == "start" }
         controller.handle(.pressed(isRepeat: false))
@@ -226,12 +268,17 @@ struct WelcomeTryBoxTests {
         for active in [true, false] {
             for key in [true, false] {
                 for complete in [true, false] {
-                    let box = WelcomeTryBox()
-                    let took = WelcomeWindow.takeDictation("Hello.", into: box, appIsActive: active, windowIsKey: key, setupComplete: complete)
-                    let all = active && key && complete
-                    #expect(took == all)
-                    #expect(WelcomeWindow.takesDictations(appIsActive: active, windowIsKey: key, setupComplete: complete) == all)
-                    #expect(box.phase == (all ? .result("Hello.") : .idle))
+                    for firstTry in [true, false] {
+                        let box = WelcomeTryBox()
+                        let took = WelcomeWindow.takeDictation("Hello.", into: box, appIsActive: active, windowIsKey: key, setupComplete: complete, firstTryInSettings: firstTry)
+                        // The first try with System Settings in front needs neither.
+                        let all = complete && (active && key || firstTry)
+                        #expect(took == all)
+                        #expect(WelcomeWindow.takesDictations(appIsActive: active, windowIsKey: key, setupComplete: complete, firstTryInSettings: firstTry) == all)
+                        #expect(box.phase == (all ? .result("Hello.") : .idle))
+                    }
+                    // Left out, there is no first try.
+                    #expect(WelcomeWindow.takesDictations(appIsActive: active, windowIsKey: key, setupComplete: complete) == (active && key && complete))
                 }
             }
         }
@@ -239,6 +286,159 @@ struct WelcomeTryBoxTests {
         let box = WelcomeTryBox()
         #expect(!WelcomeWindow.takeDictation("", into: box, appIsActive: true, windowIsKey: true, setupComplete: true))
         #expect(box.phase == .idle)
+    }
+
+    /// The cues reach the indicator, then the welcome window, one turn of the main queue
+    /// after the controller sent them, since they can come from inside the keyboard tap.
+    @Test func theCuesGoToTheIndicatorThenTheWelcomeWindow() async {
+        var order: [String] = []
+        var cues: [DictationCue] = []
+        let deliver = AppDelegate.cueDelivery(
+            indicator: {
+                order.append("indicator")
+                cues.append($0)
+            },
+            welcome: {
+                order.append("welcome")
+                cues.append($0)
+            }
+        )
+        deliver(.listening)
+        deliver(.transcribing)
+        #expect(order.isEmpty)
+        await cuesArrived()
+        #expect(order == ["indicator", "welcome", "indicator", "welcome"])
+        #expect(cues == [.listening, .listening, .transcribing, .transcribing])
+    }
+
+    // MARK: The moment setup completes
+
+    /// The window comes to the front on its own only when it is on screen and System
+    /// Settings is in front, and only once.
+    @Test func theWindowComesForwardOnlyOnScreenWithSystemSettingsInFrontAndOnce() {
+        for came in [true, false] {
+            for visible in [true, false] {
+                for settings in [true, false] {
+                    #expect(WelcomeWindow.comesForward(cameForward: came, windowIsVisible: visible, settingsInFront: settings) == (!came && visible && settings))
+                }
+            }
+        }
+    }
+
+    /// The usual first run: Accessibility is the last step, so System Settings is in front
+    /// when setup turns complete.
+    @Test func theWindowComesForwardOnceWhenSetupCompletesInSystemSettings() async throws {
+        let wiring = try Wiring()
+        _ = await controller(wiring)
+        wiring.inFront = false
+        wiring.settingsInFront = true
+        wiring.window.setupCompleted()
+        #expect(wiring.cameForward == 1)
+        // A permission turned off and on again later does not bring it forward again.
+        wiring.window.setupCompleted()
+        #expect(wiring.cameForward == 1)
+        // The next opening of the window is a new one.
+        wiring.window.windowClosed()
+        wiring.window.setupCompleted()
+        #expect(wiring.cameForward == 2)
+    }
+
+    /// The user is never interrupted in another app, such as one they went to while the
+    /// model loaded, and a closed window stays closed.
+    @Test func theWindowStaysWhereItIsInAnyOtherCase() async throws {
+        let wiring = try Wiring()
+        let controller = await controller(wiring)
+        // Another app in front.
+        wiring.inFront = false
+        wiring.window.setupCompleted()
+        // The window itself in front.
+        wiring.inFront = true
+        wiring.window.setupCompleted()
+        // System Settings in front and the window closed.
+        wiring.inFront = false
+        wiring.settingsInFront = true
+        wiring.windowIsVisible = false
+        wiring.window.setupCompleted()
+        #expect(wiring.cameForward == 0)
+        #expect(!wiring.window.takesFromSettings)
+        // And a dictation in System Settings is pasted there.
+        wiring.windowIsVisible = true
+        try await dictate(controller)
+        #expect(inserter.inserted == ["你好"])
+        #expect(wiring.box.phase == .idle)
+    }
+
+    /// macOS may decline the activation, so the window is in front without being the key
+    /// window and System Settings is still the app in front. The first sentence lands in
+    /// the box all the same, and so does the next one said there.
+    @Test func theFirstSentenceSaidWithSystemSettingsInFrontLandsInTheBox() async throws {
+        let wiring = try Wiring()
+        let controller = await controller(wiring)
+        wiring.inFront = false
+        wiring.settingsInFront = true
+        wiring.window.setupCompleted()
+        speech.reply = TryExample.chinese
+        let starts = mic.calls.count { $0 == "start" }
+        controller.handle(.pressed(isRepeat: false))
+        try await waitUntil({ mic.calls.count { $0 == "start" } > starts })
+        try await waitUntil({ wiring.box.phase == .listening(handsFree: false) })
+        controller.handle(.released)
+        try await waitUntil({ controller.state == .idle })
+        await cuesArrived()
+        #expect(wiring.box.phase == .result(TryExample.chinese))
+        #expect(inserter.inserted.isEmpty)
+        speech.reply = "第二句。"
+        try await dictate(controller)
+        #expect(wiring.box.phase == .result("第二句。"))
+        #expect(inserter.inserted.isEmpty)
+        // Setup that is no longer complete takes the block away, and the text is pasted.
+        wiring.setupComplete = false
+        try await dictate(controller)
+        #expect(inserter.inserted == ["第二句。"])
+    }
+
+    /// The first try in System Settings ends with a dictation anywhere else, so a later
+    /// dictation in System Settings is pasted there as always.
+    @Test func aDictationAnywhereElseEndsTheFirstTryInSystemSettings() async throws {
+        let wiring = try Wiring()
+        let controller = await controller(wiring)
+        wiring.inFront = false
+        wiring.settingsInFront = true
+        wiring.window.setupCompleted()
+        #expect(wiring.window.takesFromSettings)
+        // The activation worked: the window is the key window of the active app.
+        wiring.inFront = true
+        wiring.settingsInFront = false
+        speech.reply = "第一句。"
+        try await dictate(controller)
+        #expect(wiring.box.phase == .result("第一句。"))
+        #expect(!wiring.window.takesFromSettings)
+        // Back in System Settings, such as in its search field.
+        wiring.inFront = false
+        wiring.settingsInFront = true
+        speech.reply = "辅助功能"
+        try await dictate(controller)
+        #expect(inserter.inserted == ["辅助功能"])
+        #expect(wiring.box.phase == .result("第一句。"))
+    }
+
+    /// A user who opens Getting Started with setup already complete gets no first try in
+    /// System Settings, and neither does one who closed the window after setup completed.
+    @Test func aDictationInSystemSettingsIsPastedWithoutTheMomentSetupCompleted() async throws {
+        let wiring = try Wiring()
+        let controller = await controller(wiring)
+        wiring.inFront = false
+        wiring.settingsInFront = true
+        try await dictate(controller)
+        #expect(inserter.inserted == ["你好"])
+        #expect(wiring.box.phase == .idle)
+        // Setup completes there, then the window is closed and opened again.
+        wiring.window.setupCompleted()
+        wiring.window.windowClosed()
+        #expect(!wiring.window.takesFromSettings)
+        try await dictate(controller)
+        #expect(inserter.inserted == ["你好", "你好"])
+        #expect(wiring.box.phase == .idle)
     }
 
     /// The Projects window is asked first, then the welcome window, and the paste only
@@ -283,7 +483,7 @@ struct WelcomeTryBoxTests {
     /// The real path up to the text: the press, the recording, the speech model and the
     /// rules, then the box in place of the paste.
     @Test func aDictationWithTheWindowInFrontShowsInTheBoxAndIsNotPasted() async throws {
-        let wiring = Wiring()
+        let wiring = try Wiring()
         let controller = await controller(wiring)
         speech.reply = TryExample.chinese
         try await dictate(controller)
@@ -294,7 +494,7 @@ struct WelcomeTryBoxTests {
     }
 
     @Test func aDictationWithAnotherAppInFrontIsPastedAndLeavesTheBoxAlone() async throws {
-        let wiring = Wiring()
+        let wiring = try Wiring()
         wiring.inFront = false
         let controller = await controller(wiring)
         try await dictate(controller)
@@ -309,7 +509,7 @@ struct WelcomeTryBoxTests {
     }
 
     @Test func aDictationWithoutSpeechShowsWhyInTheBox() async throws {
-        let wiring = Wiring()
+        let wiring = try Wiring()
         let controller = await controller(wiring)
         speech.reply = TryExample.english
         try await dictate(controller)
@@ -322,16 +522,15 @@ struct WelcomeTryBoxTests {
 
     /// Paste Original Text in the menu goes through the same insertion.
     @Test func closingTheWindowForgetsTheDictationOfTheBox() async throws {
-        let wiring = Wiring()
+        let wiring = try Wiring()
         let controller = await controller(wiring)
         var stopped: [String] = []
         controller.onPasteOriginal = { stopped.append($0) }
         speech.reply = TryExample.chinese
         try await dictate(controller)
         #expect(controller.lastTranscript == TryExample.chinese)
-        // What the close of the window does.
-        let text = try #require(wiring.box.clear())
-        controller.forgetLastDictation(text)
+        wiring.window.windowClosed()
+        #expect(wiring.box.phase == .idle)
         #expect(controller.lastTranscript == nil)
         #expect(controller.originalText == nil)
         // Learning stops following it.
@@ -341,7 +540,7 @@ struct WelcomeTryBoxTests {
     /// A dictation made after the one in the box, such as into another app, is not the
     /// box's to forget.
     @Test func closingTheWindowLeavesALaterDictationAlone() async throws {
-        let wiring = Wiring()
+        let wiring = try Wiring()
         let controller = await controller(wiring)
         speech.reply = "第一句。"
         try await dictate(controller)
@@ -349,9 +548,8 @@ struct WelcomeTryBoxTests {
         speech.reply = "第二句。"
         try await dictate(controller)
         #expect(inserter.inserted == ["第二句。"])
-        let text = try #require(wiring.box.clear())
-        #expect(text == "第一句。")
-        controller.forgetLastDictation(text)
+        #expect(wiring.box.lastText == "第一句。")
+        wiring.window.windowClosed()
         #expect(controller.lastTranscript == "第二句。")
     }
 
@@ -388,7 +586,7 @@ struct WelcomeTryBoxTests {
         #expect(DictationRules.ruled(sentence, for: language) == sentence)
         #expect(!CleanupStep.hasWorkForModel(sentence))
         // And through the controller, with every rule it runs.
-        let wiring = Wiring()
+        let wiring = try Wiring()
         let controller = await controller(wiring, language: language)
         speech.reply = sentence
         try await dictate(controller)
@@ -426,7 +624,7 @@ struct WelcomeTryBoxTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let languages: [(String, DictationLanguage, TriggerMode)] = [("en", .chinese, .toggle), ("zh-Hans", .chinese, .toggle), ("ja", .japanese, .hold), ("es-419", .spanish, .doubleTap)]
         for (language, dictation, mode) in languages {
-            let controller = await controller(Wiring(), language: dictation)
+            let controller = await controller(try Wiring(), language: dictation)
             controller.setTriggerMode(mode, for: .talk)
             let sentence = TryExample.sentence(language: dictation, ownLanguage: dictation, picked: true)
             let states: [(String, (WelcomeTryBox) -> Void)] = [

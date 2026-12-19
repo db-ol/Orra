@@ -541,12 +541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Cues can come from inside the keyboard tap's callback, which every key press on
         // the Mac waits for. The indicator and the sounds follow right after it returns,
         // in the same order. The try box of the welcome window follows them too.
-        pushToTalk.onCue = { [feedback, welcome] cue in
-            DispatchQueue.main.async {
-                feedback.handle(cue)
-                welcome.handle(cue)
-            }
-        }
+        pushToTalk.onCue = Self.cueDelivery(indicator: feedback.handle, welcome: welcome.handle)
         // After the cues sent before it, in order.
         pushToTalk.onLiveText = { [feedback] text in
             DispatchQueue.main.async {
@@ -646,6 +641,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    /// Where the cues of a dictation go, one turn of the main queue after the controller
+    /// sent them: to the recording indicator with its sounds, then to the try box of the
+    /// welcome window, see WelcomeWindow.handle(_:).
+    static func cueDelivery(
+        indicator: @escaping @MainActor (DictationCue) -> Void,
+        welcome: @escaping @MainActor (DictationCue) -> Void
+    ) -> (DictationCue) -> Void {
+        { cue in
+            DispatchQueue.main.async {
+                indicator(cue)
+                welcome(cue)
+            }
+        }
+    }
+
     /// Where a dictation goes: straight into the change box of the Projects window when the
     /// window takes it, with no clipboard and no Command V (decision 13), see
     /// ProjectsWindow.takeDictation(_:), then into the try box of the welcome window when

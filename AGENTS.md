@@ -161,7 +161,13 @@ trusted once in Xcode. docs/dependencies.md has the details.
 - The try box of the welcome window takes the text of a dictation in place of the paste
   only while Orra is the active app, the welcome window is its key window and setup is
   complete, see WelcomeWindow.takeDictation(_:). In any other case the dictation is
-  pasted as always. The dictation itself is the real one, with the talk key, the
+  pasted as always, with one exception. When setup turns complete while the window is on
+  screen and System Settings is the app in front, as after the last permission, the
+  window comes to the front as the key window once, see WelcomeWindow.setupCompleted(),
+  and until a dictation with anything else in front or the close of the window, the box
+  also takes a dictation made with System Settings in front, since macOS may decline
+  the activation. The window never comes forward on its own in any other case. The
+  dictation itself is the real one, with the talk key, the
   microphone, the speech model and the rules. The text stays in memory in WelcomeTryBox
   until the window closes. The box is emptied then, and the controller forgets the text
   for Copy Last Dictation and Paste Original Text. It is never logged or saved. The

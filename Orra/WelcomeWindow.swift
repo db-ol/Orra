@@ -96,6 +96,16 @@ final class WelcomeWindow {
     private let settingsGuide = SettingsGuidePanel()
     /// What the try box shows. Emptied when the window closes.
     let tryBox = WelcomeTryBox()
+    /// Whether the window came to the front on its own since it was opened, see
+    /// `setupCompleted()`. It does so once.
+    private var cameForward = false
+    /// Whether the try box takes a dictation made with System Settings in front, see
+    /// `setupCompleted()`.
+    private(set) var takesFromSettings = false
+    /// What is in front, read from AppKit. Tests pass their own.
+    private let readSurroundings: (@MainActor () -> Surroundings)?
+    /// Brings the window to the front. Tests pass their own.
+    private let comeForward: (@MainActor () -> Void)?
     /// Called after the window closed.
     var onClose: () -> Void = {}
 
@@ -104,11 +114,39 @@ final class WelcomeWindow {
         window?.isVisible ?? false
     }
 
-    init(pushToTalk: PushToTalkController, setup: SetupDownload, projects: ProjectsSwitch, willShow: @escaping () -> Void) {
+    /// What the window's decisions about the try box depend on.
+    nonisolated struct Surroundings: Equatable, Sendable {
+        /// Orra is the active app.
+        var appIsActive: Bool
+        /// The welcome window is Orra's key window.
+        var windowIsKey: Bool
+        /// The welcome window is on screen.
+        var windowIsVisible: Bool
+        /// System Settings is the app in front.
+        var settingsInFront: Bool
+        var setupComplete: Bool
+    }
+
+    init(pushToTalk: PushToTalkController, setup: SetupDownload, projects: ProjectsSwitch, surroundings: (@MainActor () -> Surroundings)? = nil, comeForward: (@MainActor () -> Void)? = nil, willShow: @escaping () -> Void) {
         self.pushToTalk = pushToTalk
         self.setup = setup
         self.projects = projects
+        readSurroundings = surroundings
+        self.comeForward = comeForward
         self.willShow = willShow
+    }
+
+    private var surroundings: Surroundings {
+        if let readSurroundings {
+            return readSurroundings()
+        }
+        return Surroundings(
+            appIsActive: NSApplication.shared.isActive,
+            windowIsKey: window?.isKeyWindow == true,
+            windowIsVisible: isVisible,
+            settingsInFront: NSWorkspace.shared.frontmostApplication?.bundleIdentifier == SettingsGuidePanel.settingsBundleID,
+            setupComplete: SetupChecklist(pushToTalk, setup.speech).isComplete
+        )
     }
 
     /// Brings the window to the front, from behind the app the user is in too.
@@ -125,36 +163,84 @@ final class WelcomeWindow {
     /// took the text. AppDelegate asks this before it pastes a dictation, after the
     /// Projects window, so the first sentence a user says with the welcome window in front
     /// shows right there, with no clipboard and no Command V. In any other case the
-    /// dictation is pasted into the app in front as always.
+    /// dictation is pasted into the app in front as always, but for the first try with
+    /// System Settings in front, see `setupCompleted()`.
     func takeDictation(_ text: String) -> Bool {
-        Self.takeDictation(text, into: tryBox, appIsActive: NSApplication.shared.isActive, windowIsKey: window?.isKeyWindow == true, setupComplete: SetupChecklist(pushToTalk, setup.speech).isComplete)
+        let around = surroundings
+        return Self.takeDictation(text, into: tryBox, appIsActive: around.appIsActive, windowIsKey: around.windowIsKey, setupComplete: around.setupComplete, firstTryInSettings: firstTryInSettings(around))
     }
 
     /// The decision of `takeDictation(_:)`, apart from AppKit for tests.
-    static func takeDictation(_ text: String, into tryBox: WelcomeTryBox, appIsActive: Bool, windowIsKey: Bool, setupComplete: Bool) -> Bool {
-        guard takesDictations(appIsActive: appIsActive, windowIsKey: windowIsKey, setupComplete: setupComplete), !text.isEmpty else { return false }
+    static func takeDictation(_ text: String, into tryBox: WelcomeTryBox, appIsActive: Bool, windowIsKey: Bool, setupComplete: Bool, firstTryInSettings: Bool = false) -> Bool {
+        guard takesDictations(appIsActive: appIsActive, windowIsKey: windowIsKey, setupComplete: setupComplete, firstTryInSettings: firstTryInSettings), !text.isEmpty else { return false }
         tryBox.take(text)
         return true
     }
 
-    nonisolated static func takesDictations(appIsActive: Bool, windowIsKey: Bool, setupComplete: Bool) -> Bool {
-        appIsActive && windowIsKey && setupComplete
+    /// `firstTryInSettings` is whether setup turned complete in this open window with
+    /// System Settings in front, and System Settings has been in front for every
+    /// dictation since.
+    nonisolated static func takesDictations(appIsActive: Bool, windowIsKey: Bool, setupComplete: Bool, firstTryInSettings: Bool = false) -> Bool {
+        setupComplete && (appIsActive && windowIsKey || firstTryInSettings)
     }
 
     /// Has the try box follow a cue of the controller, see WelcomeTryBox.handle(_:takes:).
     func handle(_ cue: DictationCue) {
-        // Nothing to follow before the window was ever shown.
-        guard let window else { return }
-        tryBox.handle(cue, takes: Self.takesDictations(appIsActive: NSApplication.shared.isActive, windowIsKey: window.isKeyWindow, setupComplete: SetupChecklist(pushToTalk, setup.speech).isComplete))
+        let around = surroundings
+        tryBox.handle(cue, takes: Self.takesDictations(appIsActive: around.appIsActive, windowIsKey: around.windowIsKey, setupComplete: around.setupComplete, firstTryInSettings: firstTryInSettings(around)))
     }
 
-    /// The try box keeps nothing once the window is closed: the box is emptied, and the
-    /// controller forgets the text it took, so Copy Last Dictation and Paste Original Text
-    /// do not offer it afterwards.
-    private func forgetTryBox() {
+    /// The view calls this when setup turns complete while it shows, not when the window
+    /// opens with setup already complete. A new user's last step is most often
+    /// Accessibility, so System Settings is the app in front at that moment, and the
+    /// first press of the talk key would paste there and leave the try box empty. So the
+    /// window comes to the front as the key window of the active app, once per opening,
+    /// and only when it is on screen and System Settings is in front: the user is there
+    /// because this window sent them, and is never interrupted in any other app.
+    ///
+    /// macOS may decline the activation. The window is then in front without being the
+    /// key window, so until the user dictates anywhere but in System Settings, or closes
+    /// the window, the try box also takes a dictation made with System Settings in front.
+    func setupCompleted() {
+        let around = surroundings
+        guard Self.comesForward(cameForward: cameForward, windowIsVisible: around.windowIsVisible, settingsInFront: around.settingsInFront) else { return }
+        cameForward = true
+        takesFromSettings = true
+        if let comeForward {
+            comeForward()
+        } else {
+            window?.bringToFront()
+        }
+    }
+
+    /// The decision of `setupCompleted()`, apart from AppKit for tests.
+    nonisolated static func comesForward(cameForward: Bool, windowIsVisible: Bool, settingsInFront: Bool) -> Bool {
+        !cameForward && windowIsVisible && settingsInFront
+    }
+
+    /// Whether this dictation is a first try with System Settings in front. A dictation
+    /// with anything else in front ends that for good, so a later one in System Settings
+    /// is pasted there as always.
+    private func firstTryInSettings(_ around: Surroundings) -> Bool {
+        if !(around.windowIsVisible && around.settingsInFront) {
+            takesFromSettings = false
+        }
+        return takesFromSettings
+    }
+
+    /// What the close of the window does, before `onClose`. The try box keeps nothing once
+    /// the window is closed: the box is emptied, and the controller forgets the text it
+    /// took, so Copy Last Dictation and Paste Original Text do not offer it afterwards.
+    func windowClosed() {
+        refresh?.cancel()
+        refresh = nil
+        settingsGuide.dismiss()
+        cameForward = false
+        takesFromSettings = false
         if let text = tryBox.clear() {
             pushToTalk.forgetLastDictation(text)
         }
+        restartForLanguage()
     }
 
     private func makeWindow() -> NSWindow {
@@ -167,15 +253,13 @@ final class WelcomeWindow {
             self?.pickedHere = language
         } guideSettings: { [weak self] kind in
             self?.guideSettings(kind)
+        } setupCompleted: { [weak self] in
+            self?.setupCompleted()
         }
         let window = NSWindow.fitting(hosting: view, title: Self.title(in: language.localization()))
         closeObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.refresh?.cancel()
-                self?.refresh = nil
-                self?.settingsGuide.dismiss()
-                self?.forgetTryBox()
-                self?.restartForLanguage()
+                self?.windowClosed()
                 // After the close has finished, so the window no longer counts as visible.
                 DispatchQueue.main.async {
                     self?.onClose()
