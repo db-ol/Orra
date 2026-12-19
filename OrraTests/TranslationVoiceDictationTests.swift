@@ -107,6 +107,29 @@ struct TranslationVoiceDictationTests {
         #expect(voice.prepared == 2)
     }
 
+    /// A press that may still turn out to be a shortcut starts the microphone early. The
+    /// voice hears of it once it counts, and never of one that was dropped.
+    @Test func theVoiceHearsOfAnEarlyPressOnceItCounts() async throws {
+        let voice = Recorder()
+        let controller = await controller(PushToTalkControllerTests.FakeTranslation(), voice: voice)
+        controller.handle(.armed, key: .key(.rightOption))
+        try await waitUntil { mic.calls == ["start"] }
+        #expect(voice.prepared == 0)
+        controller.handle(.cancelled, key: .key(.rightOption))
+        #expect(controller.state == .idle)
+        #expect(voice.prepared == 0)
+        try await waitUntil { mic.calls.count == 2 }
+
+        controller.handle(.armed, key: .key(.rightOption))
+        try await waitUntil { mic.calls.count == 3 }
+        controller.handle(.pressed(isRepeat: false), key: .key(.rightOption))
+        #expect(voice.prepared == 1)
+        controller.handle(.released, key: .key(.rightOption))
+        try await waitUntil { controller.state == .idle }
+        #expect(voice.prepared == 1)
+        #expect(voice.spoken == ["en We have a meeting next Tuesday."])
+    }
+
     /// With Also paste off, the translation is only spoken.
     @Test func theTranslationCanBeSpokenWithoutPasting() async throws {
         let voice = Recorder()

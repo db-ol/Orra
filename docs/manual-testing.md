@@ -1711,7 +1711,8 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   the delay and not before, the load at the next translation, the delay starting again
   after each spoken translation, the press of the translation key, the switch turned off
   and a load that fails. TranslationVoiceDictationTests cover that the voice hears of the
-  translation key only. ProblemReportTests cover the memory line with the test value.
+  translation key only, and of a press that started the microphone early only once it
+  counts. ProblemReportTests cover the memory line with the test value.
   No test of the usual run loads a model with the lower cache limit.
   MemoryBudgetMeasurementTests, opt in, does with the real models, and checks that the
   limit is still 512 MB after the speech model loaded.

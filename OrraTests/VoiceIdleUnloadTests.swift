@@ -48,6 +48,15 @@ struct VoiceIdleUnloadTests {
         try await settle()
     }
 
+    /// Moves the clock to the end of the idle timer and waits for the unload it asks for,
+    /// however long the timer's task takes to get its turn on a busy Mac.
+    private func advanceToUnload(_ speech: TranslationSpeech, by duration: Duration, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await waitUntil({ clock.sleeping > 0 }, sourceLocation: sourceLocation)
+        clock.advance(by: duration)
+        try await waitUntil({ !speech.isLoaded }, sourceLocation: sourceLocation)
+        await speech.waitUntilDone()
+    }
+
     /// Without the preference, as for every user: the model loads once and stays, and no
     /// timer runs.
     @Test func withoutADelayTheVoiceStaysLoaded() async throws {
@@ -77,9 +86,7 @@ struct VoiceIdleUnloadTests {
         await speech.waitUntilDone()
         #expect(speech.isLoaded)
         #expect(unloads == 0)
-        try await advance(by: .seconds(1))
-        await speech.waitUntilDone()
-        #expect(!speech.isLoaded)
+        try await advanceToUnload(speech, by: .seconds(1))
         #expect(unloads == 1)
         #expect(speech.problem == nil)
         // Nothing left to unload, so no timer runs.
@@ -92,17 +99,13 @@ struct VoiceIdleUnloadTests {
         let speech = makeSpeech(idleUnloadDelay: idle)
         speech.prepare()
         await speech.waitUntilDone()
-        try await advance(by: idle)
-        await speech.waitUntilDone()
-        #expect(!speech.isLoaded)
+        try await advanceToUnload(speech, by: idle)
         speech.speak("We met at noon.", in: .english)
         await speech.waitUntilDone()
         #expect(speech.isLoaded)
         #expect(loads == 2)
         #expect(synthesizer.spoken.withLock { $0 } == ["en We met at noon."])
-        try await advance(by: idle)
-        await speech.waitUntilDone()
-        #expect(!speech.isLoaded)
+        try await advanceToUnload(speech, by: idle)
         #expect(unloads == 2)
     }
 
@@ -119,9 +122,7 @@ struct VoiceIdleUnloadTests {
         await speech.waitUntilDone()
         #expect(speech.isLoaded)
         #expect(unloads == 0)
-        try await advance(by: idle)
-        await speech.waitUntilDone()
-        #expect(!speech.isLoaded)
+        try await advanceToUnload(speech, by: idle)
         #expect(loads == 1)
         #expect(unloads == 1)
     }
@@ -145,9 +146,7 @@ struct VoiceIdleUnloadTests {
         dictating = false
         await speech.waitUntilDone()
         // Unloaded while idle, then the key again: loaded once the dictation is over.
-        try await advance(by: idle)
-        await speech.waitUntilDone()
-        #expect(!speech.isLoaded)
+        try await advanceToUnload(speech, by: idle)
         dictating = true
         speech.voiceForDictation.prepare()
         try await settle()
@@ -181,8 +180,7 @@ struct VoiceIdleUnloadTests {
         let speech = makeSpeech(idleUnloadDelay: idle)
         speech.prepare()
         await speech.waitUntilDone()
-        try await advance(by: idle)
-        await speech.waitUntilDone()
+        try await advanceToUnload(speech, by: idle)
         synthesizer.failsLoad.withLock { $0 = true }
         speech.speak("We met at noon.", in: .english)
         await speech.waitUntilDone()
