@@ -40,7 +40,9 @@ final class WelcomeTryBox {
     /// Follows a cue of the controller. `takes` is whether the welcome window takes
     /// dictations right now. A dictation that starts while it does not, such as one into
     /// another app, never moves the box. One the box follows is followed to its end, also
-    /// when the user leaves the window meanwhile, so the box never stays at Listening.
+    /// when the user leaves the window meanwhile, so the box never stays at Listening. It
+    /// then shows the reason when the dictation gave no text, and is empty again when the
+    /// text went into the other app.
     func handle(_ cue: DictationCue, takes: Bool) {
         switch cue {
         case .listening:
@@ -52,7 +54,9 @@ final class WelcomeTryBox {
         case .finished(let message):
             // The cue that follows a text the box took finds a result, which stays.
             if isUnderWay {
-                phase = .missed(message)
+                // Without a reason while the window no longer takes dictations, the text
+                // was pasted into the app the user went to, so nothing was missed.
+                phase = message == nil && !takes ? .idle : .missed(message)
             } else if takes, let message, phase == .idle || isMissed {
                 // A press that never got to record, with its reason.
                 phase = .missed(message)
@@ -138,7 +142,9 @@ struct TryBoxView: View {
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
                 .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.separator))
-                .accessibilityElement(children: .combine)
+                // A group with a name, so VoiceOver still reads the text, the reason and
+                // the button inside it.
+                .accessibilityElement(children: .contain)
                 .accessibilityLabel("Your first dictation")
                 .padding(.top, 2)
             if case .result = tryBox.phase {

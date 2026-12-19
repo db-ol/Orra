@@ -176,6 +176,37 @@ struct WelcomeTryBoxTests {
         #expect(box.phase == .missed("The app in front changed, so nothing was pasted."))
     }
 
+    /// The user went to another app during the dictation and the text was pasted there.
+    /// The cue that ends it has no reason, and the box must not say that Orra missed it.
+    @Test func aDictationPastedIntoAnotherAppLeavesTheBoxEmpty() {
+        let box = WelcomeTryBox()
+        box.handle(.listening, takes: true)
+        box.handle(.transcribing, takes: false)
+        box.handle(.finished(message: nil), takes: false)
+        #expect(box.phase == .idle)
+        // In the window, the same cue is a press too short to count.
+        box.handle(.listening, takes: true)
+        box.handle(.finished(message: nil), takes: true)
+        #expect(box.phase == .missed(nil))
+    }
+
+    /// Through the controller: the dictation starts with the window in front, the user
+    /// leaves before the release, and the paste goes to the other app.
+    @Test func leavingTheWindowDuringADictationPastesAndLeavesTheBoxEmpty() async throws {
+        let wiring = Wiring()
+        let controller = await controller(wiring)
+        let starts = mic.calls.count { $0 == "start" }
+        controller.handle(.pressed(isRepeat: false))
+        try await waitUntil({ mic.calls.count { $0 == "start" } > starts })
+        try await waitUntil({ wiring.box.phase == .listening(handsFree: false) })
+        wiring.inFront = false
+        controller.handle(.released)
+        try await waitUntil({ controller.state == .idle })
+        await cuesArrived()
+        #expect(inserter.inserted == ["你好"])
+        #expect(wiring.box.phase == .idle)
+    }
+
     @Test func closingClearsTheBox() {
         let box = WelcomeTryBox()
         #expect(box.clear() == nil)

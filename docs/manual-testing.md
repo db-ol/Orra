@@ -1703,7 +1703,8 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   second dictation replaces the text, a dictation without speech shows its reason and a
   short press says that Orra did not catch it, cues of a dictation into another app
   never move the box, and a dictation the box follows ends also after the user left the
-  window. The window takes a text only when Orra is active, the window is key and setup
+  window, with its reason when it gave no text and with an empty box when the text was
+  pasted into the other app, also through a controller. The window takes a text only when Orra is active, the window is key and setup
   is complete, in all eight combinations, and never an empty text. AppDelegate's
   insertion asks the Projects window, then the welcome window, then pastes. Through a
   controller with a fake microphone and a fake speech model, a dictation with the window
@@ -2128,7 +2129,11 @@ was read to the real speech model yet:
 - [ ] Saying nothing shows "No speech was recognized" and "Check that the bars at the
   bottom of the screen move while you speak, then try again." With the input muted in
   Sound settings, the box shows the advice about the microphone and Open Sound Settings….
-- [ ] In Hold, a tap of the key shorter than 0.3 s shows "Orra did not catch that."
+- [ ] In Hold, letting go right after "Listening…" shows, before 0.3 s are over, shows
+  "Orra did not catch that." A quicker tap changes nothing in the box.
+- [ ] Start a dictation in the welcome window, click into TextEdit while "Listening…"
+  shows and finish there: the text lands in TextEdit, and the box is empty again and
+  does not say that Orra did not catch it.
 - [ ] Copy a word, then dictate into the box: the clipboard still holds the word.
 - [ ] Click into TextEdit and dictate: the text lands in TextEdit and the box does not
   change. Click the welcome window and dictate: the text lands in the box and not in
