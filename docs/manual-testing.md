@@ -1716,7 +1716,9 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   every rule the controller runs. The guide's line is checked in the four languages.
   `TEST_RUNNER_ORRA_TRY_BOX_SNAPSHOTS` set to a folder renders the block in each state
   and language to PNG files. The pictures were read on 2026-12-19. The scroll to the
-  block, the window on screen and VoiceOver are not covered.
+  block, the window on screen and VoiceOver are not covered, and neither are the two
+  lines that join the box to the app: AppDelegate passing the cues to the welcome window
+  and the window's close forgetting the text. The checks by hand below cover them.
 
 ## Needs manual verification
 
