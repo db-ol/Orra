@@ -91,7 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         folders: { [voiceModels] in voiceModels.folders },
         settings: .load(),
         save: { $0.save() },
-        voiceFile: .live
+        voiceFile: .live,
+        idleUnloadDelay: SpeechPreference.idleUnloadDelay()
     )
     /// Meeting captions, off at every launch, listening to what the Mac plays until the
     /// user chooses the microphone. They watch the screen lock, except in the copy of Orra
