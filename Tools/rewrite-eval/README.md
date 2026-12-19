@@ -432,7 +432,7 @@ JSON object per line:
 | correction | 4 | Spoken self corrections, in Chinese and English, of a name, a day, an amount and an identifier |
 | agent | 6 | Tasks for a coding agent with paths and identifiers |
 | steer | 6 | Questions, requests and orders to the model that must stay what they are |
-| long | 4 | 147 to 300 characters: a status update, rambling Chinese, a rough English email, a mixed email |
+| long | 4 | 133 to 300 characters: a status update, rambling Chinese, a rough English email, a mixed email |
 
 Like the other cases they were written by hand and hold no one's dictation, and none is
 an example of the prompt.
