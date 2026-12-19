@@ -25,6 +25,8 @@ Live Captions (off at every launch): what the Mac plays (SystemAudioTap), or the
 Projects (optional, a preview): Mail app (Apple Events) and project folders -> local index -> cleanup model -> Projects window -> Mail's reply window and the clipboard, on the user's click
 Transcribe File: the one file the user drops or picks -> FileAudioSource (16 kHz mono, streamed) -> segments at pauses -> speech model, after dictation -> Transcribe File window -> the clipboard or a file the user saves, on the user's click
 
+Import Words: the text the user pastes into its sheet, or the one text file the user picks -> rules and ScreenNames, no model -> a checklist -> the words the user ticks -> the vocabulary
+
 Keep it simple. Do not add a protocol, layer, or abstraction without a concrete need in the code today.
 
 ## Out of scope
@@ -170,6 +172,15 @@ trusted once in Xcode. docs/dependencies.md has the details.
   call takes its turn through EngineTurns, as caption calls do, so a press of the talk key
   or the translation key gets the speech model before the next segment, and the file waits
   while Live Captions run. It uses no language model but the speech model.
+- Import Words in Settings, Vocabulary reads only the text the user pastes into its sheet
+  or the one text file the user picks in its open panel, of at most 1 MB, and it refuses a
+  file that is not on this Mac yet instead of having macOS download it. Nothing is read
+  before that paste or that pick, and it never reads the clipboard itself or Contacts. It
+  finds names and terms with its own rules and those of ScreenNames, with no language
+  model. The text stays in memory, in VocabularyImportModel, until the sheet closes, and
+  Orra keeps only the words the user ticks, in the vocabulary. A document comes with no
+  word ticked. It never logs the text, a word or the file name, only counts, the mode and
+  timings, and it goes online for nothing.
 - Orra never writes audio to disk or to the log. The one exception, approved by the maintainer
   on 2026-10-15, is Remember my voice in Settings, off until the user turns it on. It keeps
   the voice sample's audio, never what is said in it, in

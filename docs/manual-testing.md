@@ -484,6 +484,31 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     dictation passes the vocabulary to the model, nil when it is empty, only the 200 most
     recent of a longer list, that a paste dates the words it holds while a text that was not
     pasted dates none, that a change is saved, and that learning is refused only at the cap.
+  - VocabularyImportTests checks Import Words: which text is read as a list and which as a
+    document, the words of a list (trimmed, without bullets, numbers and quotes, once each,
+    in order, without mail addresses, links and items without a letter, with an item over
+    40 characters left out and counted), the names and other terms of English, Chinese and
+    mixed documents, with Chinese names from Orra's own rules, counts added up over the
+    blocks a document is read in, no number, menu path, quoted sentence, link or mail
+    address among them and a quoted button name as a term and no name, and what stays
+    without common words. It checks that words of the vocabulary are set apart ignoring
+    case, the cut at 500 words and at 100,000 characters, which ends at a line break or a
+    space, that a cancelled search gives nothing, the decoding of UTF-8, UTF-16 and
+    GB 18030 and the refusal of bytes that are no text, that a file over 1 MB, a folder
+    and a missing file are refused, and the open panel, made but never shown, which offers
+    one text file and has macOS download nothing. For the sheet it checks that a list comes
+    ticked and a document with nothing ticked, that Add takes the ticked words in the order
+    of the checklist, the warning past 200 words, the refusal past 5,000, that a file goes
+    into the text box while a file that cannot be read leaves the text alone, and the
+    lines built in code. VocabularyTests checks that an import adds only new words as the
+    user's own with one date, stops at the cap, lets the top of a long checklist reach the
+    model, and that Undo removes exactly the imported words that are still there.
+    PushToTalkControllerTests checks that an import saves once and returns only the words
+    it added. `TEST_RUNNER_ORRA_SETTINGS_SNAPSHOTS` set to a folder also renders the sheet
+    in each of its states to PNG files there, in the language of `-testLanguage`.
+    VocabularyImportMeasurementTests, opt in, times long texts and counts what a document
+    gives, and its comment has the command. No test of a file in iCloud Drive that is not
+    on the Mac, of the sheet in the running app or of a dictation after an import.
   - CorrectionFinderTests, SoundAlikeTests and CorrectionStoreTests cover finding a fixed
     word in the pasted text (Chinese, a name across scripts, a whole Latin word), leaving
     out changes of meaning, deletions, additions, rewrites and edits outside the paste,
@@ -4985,6 +5010,51 @@ name. Check by hand:
   after a save from Orra's menu, and VoiceOver hears "Saved".
 - [ ] One or two older people who are hard of hearing read Large, Largest and High Contrast.
   Note which size is enough.
+
+Import Words, added on 2026-12-19, not verified yet in the running app. The unit tests
+above cover the rules, the file reading and the state of the sheet. Measured on
+2026-12-19 on an M5 Pro in a Debug build while other builds ran, with the common words
+of the installed speech model: 100,000 characters of made up Chinese and English prose
+took 0.45 to 0.6 s as a document and 0.02 s as a list, and a real note of 60,000
+characters in Chinese and English took 0.6 to 0.8 s as a document. That note gave 11
+names, 9 of them names or terms one would add, and 489 other terms with many ordinary
+words among them, which is why a document comes with nothing ticked. Check by hand, in a
+build of your own and not next to the installed Orra, since both share the settings:
+- [ ] Settings, Vocabulary shows Import Words… beside the count of words, above the table.
+  With 5,000 words it is dimmed, as Add is. The hint in the field to add a word is not
+  clipped in any language.
+- [ ] Paste five names, one on a line, one of them already in the vocabulary in another
+  case. Find Words shows List, four ticked words and one under Already in your vocabulary.
+  Add 4 Words closes the sheet, the table shows them as Added by you, and a line says
+  Added 4 words. Undo removes those four and nothing else.
+- [ ] Paste `Thornsby Labs, 甄若岚, gRPC, QBR` on one line: four words, all ticked.
+- [ ] Paste a paragraph of an English mail and a Chinese paragraph with English terms.
+  Document is chosen and nothing is ticked. Select All beside Names ticks the names only.
+  Switch Read as to List and back.
+- [ ] Paste "See you tomorrow at ten." The message that nothing was found shows, and Back
+  returns to the text, which is still there.
+- [ ] Choose a UTF-8 .txt file, a .csv file saved by Excel on a Chinese Windows system, a
+  file over 1 MB, a file in iCloud Drive that is not downloaded and a .png renamed to
+  .txt. Each gives its text in the box or its message, and the iCloud file still shows
+  its cloud symbol in Finder afterwards. A .docx, .xlsx, .pdf or .vcf file is dimmed in
+  the panel.
+- [ ] With 190 words in the vocabulary, tick 20: the warning about 200 words shows. Add
+  them, then dictate a sentence with one of the new names.
+- [ ] Paste 100,000 characters or more. The text box stays usable, the line about the
+  first 100,000 characters shows after Find Words, Cancel stops the search, and a
+  dictation started meanwhile pastes as usual.
+- [ ] Try three documents of your own, such as meeting notes, a course syllabus and a
+  mail thread, and read the candidates. Note how many names and how many other terms you
+  would add and how many are noise. This decides whether Document is good enough.
+- [ ] Close the sheet with Escape after pasting and open it again: the box is empty.
+  After quitting, `defaults read io.github.db-ol.Orra` holds nothing of the text, and
+  `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "vocabulary"'`
+  has the counts, the mode and the time, and no text, word or file name.
+- [ ] Dictate sentences with three imported names, in Chinese, in English and mixed: they
+  are written as imported. Hold the talk key in silence: no imported word appears.
+- [ ] Repeat the first checks with the interface in Chinese, Japanese and Spanish: nothing
+  is clipped and no English is left.
+- [ ] VoiceOver reads the text box, each word with its checkbox, and the notes.
 
 ## Not implemented
 
