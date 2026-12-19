@@ -11,7 +11,7 @@
 <p align="center"><sub><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · 日本語 · <a href="README.es.md">Español</a></sub></p>
 
 <p align="center">
-  <strong>Mac用のオープンソース音声入力アプリ。</strong><br>
+  <strong>Mac用の無料のオープンソース音声入力アプリ。</strong><br>
   キーを押して話し、もう一度押すと、入力中のアプリに言葉が入力されます。<br>
   音声はサーバではなく、お使いのMac上でテキストに変換されます。
 </p>
