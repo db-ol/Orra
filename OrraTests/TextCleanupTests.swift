@@ -626,9 +626,6 @@ struct TextCleanupTests {
         #expect(await cleanup.model.waitUntilLoaded() == false)
     }
 
-    /// With the model loaded for cleanup, turning translation on reads the prompts ahead
-    /// at once, a fixed direction only its own, and a change of direction the new one.
-    /// Turning translation off leaves the model to cleanup.
     /// The dictation asks through the translation closures whether it may carry the hint
     /// about English, and without one given there is never a hint.
     @Test func theTranslationClosuresAskForTheHintAboutEnglish() {
@@ -644,6 +641,9 @@ struct TextCleanupTests {
         #expect(!makeCleanup(fetch: FileFetch { _, _, _, _, _, _ in }).translation.takeDirectionHint())
     }
 
+    /// With the model loaded for cleanup, turning translation on reads the prompts ahead
+    /// at once, a fixed direction only its own, and a change of direction the new one.
+    /// Turning translation off leaves the model to cleanup.
     @Test func turningTranslationOnWithTheModelLoadedReadsThePromptAhead() async throws {
         defer { temporary.remove() }
         try temporary.writeAll(to: temporary.installed)
