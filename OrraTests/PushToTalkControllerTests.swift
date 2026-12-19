@@ -1969,6 +1969,39 @@ struct PushToTalkControllerTests {
         #expect(controller.vocabulary.count == Vocabulary.maximumCount)
     }
 
+    /// Import Words adds its words with one save, returns the ones it added in the order
+    /// given, leaves the words that were there as they were, and adds nothing at the cap.
+    @Test func anImportSavesOnceAndReturnsOnlyTheWordsItAdded() {
+        var saved: [[VocabularyWord]] = []
+        let added = Date(timeIntervalSince1970: 1_000)
+        let pasteTime = Date(timeIntervalSince1970: 5_000)
+        let controller = PushToTalkController(
+            capture: mic.capture,
+            transcription: speech.transcription,
+            insert: inserter.insert,
+            vocabulary: vocabularyWords("Orra", added: added),
+            saveVocabulary: { saved.append($0) },
+            dictationLanguage: .chinese,
+            now: { pasteTime }
+        )
+        #expect(controller.importIntoVocabulary(["Quorvia", "ORRA", "甄若岚", "quorvia", "  "]) == ["Quorvia", "甄若岚"])
+        #expect(saved.count == 1)
+        #expect(saved.last == controller.vocabulary)
+        #expect(controller.vocabulary.first == VocabularyWord("Orra", added: added))
+        #expect(Set(controller.vocabulary.dropFirst()) == [
+            VocabularyWord("Quorvia", added: pasteTime, source: .user),
+            VocabularyWord("甄若岚", added: pasteTime, source: .user),
+        ])
+        // Nothing new: no word added and no save.
+        #expect(controller.importIntoVocabulary(["orra", "Quorvia"]).isEmpty)
+        #expect(controller.importIntoVocabulary([]).isEmpty)
+        #expect(saved.count == 1)
+        controller.setVocabulary((0..<(Vocabulary.maximumCount - 1)).map { VocabularyWord("term\($0)", added: .distantPast) })
+        #expect(controller.importIntoVocabulary(["Velloria", "Tessaro"]) == ["Velloria"])
+        #expect(controller.importIntoVocabulary(["Tessaro"]).isEmpty)
+        #expect(controller.vocabulary.count == Vocabulary.maximumCount)
+    }
+
     private func controller(vocabulary: [String]) async -> PushToTalkController {
         await controller(vocabulary: vocabularyWords(vocabulary))
     }
