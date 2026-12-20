@@ -617,6 +617,17 @@ final class PushToTalkController {
         return .added
     }
 
+    /// Adds the words the user ticked in Import Words, dated now, and saves once. Returns
+    /// the words it added, in the order given: not the ones that were already there, and
+    /// none beyond the sanity cap, `Vocabulary.maximumCount`.
+    @discardableResult
+    func importIntoVocabulary(_ terms: [String]) -> [String] {
+        let words = Vocabulary.importing(terms, into: vocabulary, at: now())
+        let added = words.dropFirst(vocabulary.count).reversed().map(\.text)
+        setVocabulary(words)
+        return Array(added)
+    }
+
     /// Takes the words out of the vocabulary, ignoring case.
     func removeFromVocabulary(_ terms: some Sequence<String>) {
         setVocabulary(Vocabulary.removing(terms, from: vocabulary))

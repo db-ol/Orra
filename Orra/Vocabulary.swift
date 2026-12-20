@@ -103,6 +103,24 @@ nonisolated enum Vocabulary {
         return words + [VocabularyWord(term, added: date, source: source)]
     }
 
+    /// The list with the words of an import, see VocabularyImport, each trimmed and cut
+    /// like a typed line, dated `date` and marked as added by the user, since the user
+    /// ticked each one. A word that is empty or already there ignoring case is left out,
+    /// and so are the last ones once the list holds `maximumCount` words. The new words go
+    /// in from the last to the first: they are all equally recent, and of equally recent
+    /// words `forModel(_:limit:)` takes the ones later in the list, so the words at the
+    /// top of the checklist reach the model when there are more than it takes.
+    static func importing(_ terms: [String], into words: [VocabularyWord], at date: Date) -> [VocabularyWord] {
+        var ids = Set(words.map(\.id))
+        var new: [VocabularyWord] = []
+        for term in terms {
+            guard words.count + new.count < maximumCount else { break }
+            guard let term = cleaned(term), ids.insert(term.lowercased()).inserted else { continue }
+            new.append(VocabularyWord(term, added: date, source: .user))
+        }
+        return words + new.reversed()
+    }
+
     /// Whether the list holds the term, ignoring case.
     static func contains(_ term: String, in words: [VocabularyWord]) -> Bool {
         let id = term.lowercased()
