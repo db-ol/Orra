@@ -212,10 +212,10 @@ struct SetupDownloadTests {
         #expect(speechOnly.button == "下载语音模型（2.47 GB）")
         #expect(speechOnly.lines == ["这台 Mac 只有 8 GB 内存，所以整理功能先关着。之后可以在“设置 → 听写”里打开。"])
         #expect(GuideStep.download.line(talkMode: .toggle, locale: chinese) == "你好，我是 Orra。先下载我需要的模型，只需一次。")
-        #expect(GuideStep.ready.line(talkMode: .hold, locale: Locale(identifier: "en")) == "All set! Hold the talk key and say hello.")
-        #expect(GuideStep.ready.line(talkMode: .toggle, locale: Locale(identifier: "en")) == "All set! Press the talk key and say hello.")
-        #expect(GuideStep.ready.line(talkMode: .doubleTap, locale: Locale(identifier: "en")) == "All set! Press the talk key twice and say hello.")
-        #expect(GuideStep.ready.line(talkMode: .toggle, locale: chinese) == "准备好了！按一下说话键，打个招呼吧。")
+        #expect(GuideStep.ready.line(talkMode: .hold, locale: Locale(identifier: "en")) == "All set! Hold the talk key and read the sentence below.")
+        #expect(GuideStep.ready.line(talkMode: .toggle, locale: Locale(identifier: "en")) == "All set! Press the talk key and read the sentence below.")
+        #expect(GuideStep.ready.line(talkMode: .doubleTap, locale: Locale(identifier: "en")) == "All set! Press the talk key twice and read the sentence below.")
+        #expect(GuideStep.ready.line(talkMode: .toggle, locale: chinese) == "准备好了！按一下说话键，读一读下面这句话。")
         #expect(GuideStep.talkKey.line(talkMode: .toggle, locale: chinese) == "选好说话键和它的用法。")
     }
 

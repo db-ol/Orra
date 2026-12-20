@@ -82,6 +82,7 @@ final class TextCleanup {
     @ObservationIgnored private let savePolishStyle: (PolishStyle) -> Void
     @ObservationIgnored private let saveTranslation: (Bool) -> Void
     @ObservationIgnored private let saveDirection: (TranslationDirection) -> Void
+    @ObservationIgnored private let takeDirectionHint: () -> Bool
     @ObservationIgnored private let saveCaptionTarget: (TranslationTarget) -> Void
     /// The caption target while none is picked, read each time, so it follows the user's
     /// own language, see CaptionTargetPreference.defaultTarget(ownLanguage:).
@@ -130,6 +131,8 @@ final class TextCleanup {
     ///   - saveTranslation: Saves that setting after the user changes it.
     ///   - translationDirection: Which way to translate, as saved.
     ///   - saveDirection: Saves the direction after the user changes it.
+    ///   - takeDirectionHint: Whether a dictation may carry the hint about English under
+    ///     Translate into, see TranslationDirectionHint.
     ///   - captionTarget: The language Live Captions translate into, as saved, nil for
     ///     none.
     ///   - saveCaptionTarget: Saves the caption target after the user picks one.
@@ -152,6 +155,7 @@ final class TextCleanup {
         saveTranslation: @escaping (Bool) -> Void = { _ in },
         translationDirection: TranslationDirection = .automatic,
         saveDirection: @escaping (TranslationDirection) -> Void = { _ in },
+        takeDirectionHint: @escaping () -> Bool = { false },
         captionTarget: TranslationTarget? = nil,
         saveCaptionTarget: @escaping (TranslationTarget) -> Void = { _ in },
         defaultCaptionTarget: @escaping () -> TranslationTarget = { CaptionTargetPreference.defaultTarget(ownLanguage: nil) },
@@ -171,6 +175,7 @@ final class TextCleanup {
         self.saveTranslation = saveTranslation
         self.translationDirection = translationDirection
         self.saveDirection = saveDirection
+        self.takeDirectionHint = takeDirectionHint
         pickedCaptionTarget = captionTarget
         self.saveCaptionTarget = saveCaptionTarget
         self.defaultCaptionTarget = defaultCaptionTarget
@@ -198,6 +203,7 @@ final class TextCleanup {
             saveTranslation: { TranslationPreference.save($0) },
             translationDirection: TranslationDirection.load(),
             saveDirection: { $0.save() },
+            takeDirectionHint: { TranslationDirectionHint.take() },
             captionTarget: CaptionTargetPreference.saved(),
             saveCaptionTarget: { CaptionTargetPreference.save($0) },
             // Reads Orra's language as saved, so one picked in the welcome window counts
@@ -382,7 +388,8 @@ final class TextCleanup {
             isReady: { [weak self] in self?.translationIsOn == true && self?.isLoaded == true },
             waitUntilLoaded: { [weak self] in await self?.waitUntilLoadedForTranslation() ?? false },
             direction: { [weak self] in self?.translationDirection ?? .automatic },
-            complete: engine.translate
+            complete: engine.translate,
+            takeDirectionHint: takeDirectionHint
         )
     }
 
@@ -562,7 +569,7 @@ final class TextCleanup {
         captionsOn: @escaping () -> Bool,
         memoryPressure: @escaping () -> ProjectsMemoryPressure.Level,
         voiceLoaded: @escaping () -> Bool,
-        physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
+        physicalMemory: UInt64 = MacMemory.physical
     ) -> ProjectsModelEnvironment {
         ProjectsModelEnvironment(
             startJob: engine.startJob,

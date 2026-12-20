@@ -11,7 +11,7 @@
 <p align="center"><sub><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · Español</sub></p>
 
 <p align="center">
-  <strong>Dictado por voz de código abierto para la Mac.</strong><br>
+  <strong>Dictado por voz gratuito y de código abierto para la Mac.</strong><br>
   Presiona una tecla, habla, vuelve a presionarla y tus palabras aparecen en la app en la que estás escribiendo.<br>
   Tu voz se convierte en texto en tu propia Mac, nunca en un servidor.
 </p>
@@ -120,7 +120,7 @@ Orra solo busca una versión nueva después de que se lo permites, y solo la ins
 - La app está firmada con un Developer ID y notariada por Apple, así que se abre sin advertencias.
 - No está en la Mac App Store, porque el entorno aislado (sandbox) de la App Store no permite que una app detecte una tecla en otras apps ni pegue texto en ellas.
 
-Al abrir Orra, una ventana de bienvenida te guía para descargar los modelos, permitir el acceso al micrófono y a Accesibilidad, y elegir tu tecla para hablar y cómo funciona. La [guía del usuario](docs/user-guide.es.md) explica cada función y su configuración.
+Al abrir Orra, una ventana de bienvenida te guía para descargar los modelos, permitir el acceso al micrófono y a Accesibilidad, y elegir tu tecla para hablar y cómo funciona, y luego te deja probar tu primera oración ahí mismo. La [guía del usuario](docs/user-guide.es.md) explica cada función y su configuración.
 
 ## Privacidad
 

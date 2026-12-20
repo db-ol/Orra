@@ -24,6 +24,7 @@ Show text while you speak (off until the user turns it on): the recording in pro
 Live Captions (off at every launch): what the Mac plays (SystemAudioTap), or the microphone when the user chooses it (CaptionMicrophone) -> CaptionSegmenter -> speech model -> optional translation -> caption window -> the clipboard or a file the user saves, on the user's click
 Projects (optional, a preview): Mail app (Apple Events) and project folders -> local index -> cleanup model -> Projects window -> Mail's reply window and the clipboard, on the user's click
 Transcribe File: the one file the user drops or picks -> FileAudioSource (16 kHz mono, streamed) -> segments at pauses -> speech model, after dictation -> Transcribe File window -> the clipboard or a file the user saves, on the user's click
+Import Words: the text the user pastes into its sheet, or the one text file the user picks -> rules and ScreenNames, no model -> a checklist -> the words the user ticks -> the vocabulary
 
 Keep it simple. Do not add a protocol, layer, or abstraction without a concrete need in the code today.
 
@@ -158,6 +159,21 @@ trusted once in Xcode. docs/dependencies.md has the details.
   for Copy Last Dictation, logged or saved. It never shows while On screen hint hides the
   indicator, in Low Power Mode, while the Mac's thermal state is serious or critical, or
   while the app in front holds secure input.
+- The try box of the welcome window takes the text of a dictation in place of the paste
+  only while Orra is the active app, the welcome window is its key window and setup is
+  complete, see WelcomeWindow.takeDictation(_:). In any other case the dictation is
+  pasted as always, with one exception. When setup turns complete while the window is on
+  screen and System Settings is the app in front, as after the last permission, the
+  window comes to the front as the key window once, see WelcomeWindow.setupCompleted(),
+  and until a dictation with anything else in front or the close of the window, the box
+  also takes a dictation made with System Settings in front, since macOS may decline
+  the activation. The window never comes forward on its own in any other case. The
+  dictation itself is the real one, with the talk key, the
+  microphone, the speech model and the rules. The text stays in memory in WelcomeTryBox
+  until the window closes. The box is emptied then, and the controller forgets the text
+  for Copy Last Dictation and Paste Original Text. It is never logged or saved. The
+  sentences the box offers to read are constants in TryExample that the rule steps leave
+  as they are.
 - Transcribe File reads only the one file the user drops on its window or picks in its open
   panel, through AVFoundation, which may follow no reference to another file or a URL, and
   it refuses a file that is not on this Mac yet instead of having macOS download it. It
@@ -170,6 +186,15 @@ trusted once in Xcode. docs/dependencies.md has the details.
   call takes its turn through EngineTurns, as caption calls do, so a press of the talk key
   or the translation key gets the speech model before the next segment, and the file waits
   while Live Captions run. It uses no language model but the speech model.
+- Import Words in Settings, Vocabulary reads only the text the user pastes into its sheet
+  or the one text file the user picks in its open panel, of at most 1 MB, and it refuses a
+  file that is not on this Mac yet instead of having macOS download it. Nothing is read
+  before that paste or that pick, and it never reads the clipboard itself or Contacts. It
+  finds names and terms with its own rules and those of ScreenNames, with no language
+  model. The text stays in memory, in VocabularyImportModel, until the sheet closes, and
+  Orra keeps only the words the user ticks, in the vocabulary. A document comes with no
+  word ticked. It never logs the text, a word or the file name, only counts, the mode and
+  timings, and it goes online for nothing.
 - Orra never writes audio to disk or to the log. The one exception, approved by the maintainer
   on 2026-10-15, is Remember my voice in Settings, off until the user turns it on. It keeps
   the voice sample's audio, never what is said in it, in
@@ -226,6 +251,13 @@ trusted once in Xcode. docs/dependencies.md has the details.
   true and ends it as soon as it is not, and macOS drops it when Orra quits. The activity
   never keeps the Mac awake with its displays off, and never holds back a lock the user
   asks for, Sleep or a closed lid.
+- MacMemory is the one place that reads the Mac's memory for a decision, and its test
+  value, the preference debugMemoryGigabytes, only lowers it. On a Mac with 16 GB of
+  memory or less, Orra lowers MLX's buffer cache limit to 512 MB before a model loads and
+  clears the cache after each spoken translation, inside the voice's hold of the model
+  gate, see MemoryBudget. The limit is one for the process, so code that sets
+  `Memory.cacheLimit` must keep the smaller value. A Mac with more than 16 GB behaves as
+  before, and a change to that needs the maintainer's approval.
 - Orra goes online only for the speech model download the user starts from the menu or the
   welcome window, the cleanup model download the user agrees to in Settings, for Clean Up
   Text, Polish, Translation or Projects, or starts in the welcome window (with the speech model

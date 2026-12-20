@@ -58,12 +58,12 @@ final class SetupDownload {
     @ObservationIgnored private let savedChoice: () -> Bool?
 
     /// - Parameters:
-    ///   - physicalMemory: This Mac's memory. Tests pass other sizes.
+    ///   - physicalMemory: This Mac's memory, see MacMemory. Tests pass other sizes.
     ///   - savedChoice: The cleanup setting as saved, nil when the user never chose.
     init(
         speech: ModelInstaller,
         cleanup: TextCleanup,
-        physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory,
+        physicalMemory: UInt64 = MacMemory.physical,
         savedChoice: @escaping () -> Bool? = { CleanupPreference.saved() }
     ) {
         self.speech = speech
@@ -385,9 +385,9 @@ nonisolated enum GuideStep: Equatable, Sendable, CaseIterable {
         case .downloading: "Still downloading. It goes on if you close this window."
         case .ready:
             switch talkMode {
-            case .hold: "All set! Hold the talk key and say hello."
-            case .toggle: "All set! Press the talk key and say hello."
-            case .doubleTap: "All set! Press the talk key twice and say hello."
+            case .hold: "All set! Hold the talk key and read the sentence below."
+            case .toggle: "All set! Press the talk key and read the sentence below."
+            case .doubleTap: "All set! Press the talk key twice and read the sentence below."
             }
         }
         resource.locale = locale

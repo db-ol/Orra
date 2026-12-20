@@ -678,24 +678,24 @@
         }
       }
     },
-    "%@. Chinese becomes English, and English becomes Chinese." : {
+    "%@. Chinese becomes English, and English becomes Chinese. To get English whatever you say, also when you mix the two, choose English under Translate into." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. El chino pasa a inglés y el inglés, a chino."
+            "value" : "%@. El chino pasa a inglés y el inglés, a chino. Para obtener inglés digas lo que digas, también cuando mezclas los dos, elige Inglés en Traducir a."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。中国語は英語に、英語は中国語になります。"
+            "value" : "%@。中国語は英語に、英語は中国語になります。中国語と英語を混ぜて話すときも含めて、話した内容を常に英語にするには、“翻訳先”で“英語”を選択してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。中文变成英文，英文变成中文。"
+            "value" : "%@。中文变成英文，英文变成中文。想让说的内容都变成英文（中英文混着说也一样），请在“翻译成”中选择“英文”。"
           }
         }
       }
@@ -762,6 +762,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已选 %1$lld 个，最多 %2$lld 个"
+          }
+        }
+      }
+    },
+    "%lld items were too long to be a word and were left out." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elementos eran demasiado largos para ser una palabra y se omitieron."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld項目は単語としては長すぎるため、除外しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 项太长，不像是一个词，已略过。"
+          }
+        }
+      }
+    },
+    "%lld of %lld selected" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld seleccionadas"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld語中%1$lld語を選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选 %1$lld 个，共 %2$lld 个"
           }
         }
       }
@@ -856,6 +900,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共 %1$lld 个词。Orra 会把最近添加或用过的 %2$lld 个提供给语音模型。"
+          }
+        }
+      }
+    },
+    "1 item was too long to be a word and was left out." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 elemento era demasiado largo para ser una palabra y se omitió."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1項目は単語としては長すぎるため、除外しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 1 项太长，不像是一个词，已略过。"
           }
         }
       }
@@ -1476,6 +1542,50 @@
         }
       }
     },
+    "Add %lld Words" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar %lld palabras"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld語を追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 %lld 个词"
+          }
+        }
+      }
+    },
+    "Add 1 Word" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar 1 palabra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1語を追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 1 个词"
+          }
+        }
+      }
+    },
     "Add a Folder to “%@”…" : {
       "localizations" : {
         "es-419" : {
@@ -1718,6 +1828,28 @@
         }
       }
     },
+    "Add Words" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar palabras"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語を追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加词语"
+          }
+        }
+      }
+    },
     "Added “%@” to Vocabulary" : {
       "localizations" : {
         "es-419" : {
@@ -1736,6 +1868,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已把“%@”加入个人词库"
+          }
+        }
+      }
+    },
+    "Added %lld words." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agregaron %lld palabras."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld語を追加しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加 %lld 个词。"
+          }
+        }
+      }
+    },
+    "Added 1 word." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agregó 1 palabra."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1語を追加しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加 1 个词。"
           }
         }
       }
@@ -1806,68 +1982,68 @@
         }
       }
     },
-    "All set! Hold the talk key and say hello." : {
+    "All set! Hold the talk key and read the sentence below." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Todo listo! Mantén presionada la tecla para hablar y saluda."
+            "value" : "¡Todo listo! Mantén presionada la tecla para hablar y lee la oración de abajo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "準備ができました。音声入力キーを押したまま、“こんにちは”と話してみてください。"
+            "value" : "準備ができました。音声入力キーを押したまま、下の文を読んでみてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备好了！按住说话键，打个招呼吧。"
+            "value" : "准备好了！按住说话键，读一读下面这句话。"
           }
         }
       }
     },
-    "All set! Press the talk key and say hello." : {
+    "All set! Press the talk key and read the sentence below." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Todo listo! Presiona la tecla para hablar y saluda."
+            "value" : "¡Todo listo! Presiona la tecla para hablar y lee la oración de abajo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "準備ができました。音声入力キーを押して、“こんにちは”と話してみてください。"
+            "value" : "準備ができました。音声入力キーを押して、下の文を読んでみてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备好了！按一下说话键，打个招呼吧。"
+            "value" : "准备好了！按一下说话键，读一读下面这句话。"
           }
         }
       }
     },
-    "All set! Press the talk key twice and say hello." : {
+    "All set! Press the talk key twice and read the sentence below." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Todo listo! Presiona dos veces la tecla para hablar y saluda."
+            "value" : "¡Todo listo! Presiona dos veces la tecla para hablar y lee la oración de abajo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "準備ができました。音声入力キーを2回押して、“こんにちは”と話してみてください。"
+            "value" : "準備ができました。音声入力キーを2回押して、下の文を読んでみてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备好了！连按两下说话键，打个招呼吧。"
+            "value" : "准备好了！连按两下说话键，读一读下面这句话。"
           }
         }
       }
@@ -2088,6 +2264,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已允许"
+          }
+        }
+      }
+    },
+    "Already in your vocabulary" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya están en tu vocabulario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すでに用語集にある単語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在个人词库中"
           }
         }
       }
@@ -2640,6 +2838,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自动（未安装 Orra Microphone）"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrás"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
           }
         }
       }
@@ -3393,6 +3613,28 @@
         }
       }
     },
+    "Check that the bars at the bottom of the screen move while you speak, then try again." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que las barras de la parte inferior de la pantalla se muevan mientras hablas y vuelve a intentarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話している間、画面下部の音量バーが動いていることを確認して、もう一度試してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请确认说话时屏幕底部的音量条在跳动，然后再试一次。"
+          }
+        }
+      }
+    },
     "Check the words before speaking" : {
       "localizations" : {
         "es-419" : {
@@ -3525,24 +3767,46 @@
         }
       }
     },
-    "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in." : {
+    "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in. If you only write in English, choose English." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El chino se traduce al inglés y el inglés, al chino. Un texto mixto se traduce según el idioma que predomina."
+            "value" : "El chino se traduce al inglés y el inglés, al chino. Un texto mixto se traduce según el idioma que predomina. Si solo escribes en inglés, elige Inglés."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中国語は英語に、英語は中国語に翻訳されます。中国語と英語が混在したテキストは、多く含まれている方の言語として扱われます。"
+            "value" : "中国語は英語に、英語は中国語に翻訳されます。中国語と英語が混在したテキストは、多く含まれている方の言語として扱われます。英語だけで書く場合は“英語”を選択してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中文翻译成英文，英文翻译成中文。中英混说时，按说得多的那种语言来判断。"
+            "value" : "中文翻译成英文，英文翻译成中文。中英混说时，按说得多的那种语言来判断。如果你只需要写英文，请选择“英文”。"
+          }
+        }
+      }
+    },
+    "Choose a Text File…" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar archivo de texto…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキストファイルを選択…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选取文本文件…"
           }
         }
       }
@@ -3701,6 +3965,28 @@
         }
       }
     },
+    "Choose the names and terms you say. A short list works best, and names that sound alike can be mixed up." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige los nombres y términos que dices. Una lista corta funciona mejor, y los nombres que suenan parecido se pueden confundir."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分が口にする名前や用語を選んでください。リストは短いほうがうまくいきます。発音の似た名前は取り違えられることがあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择你会说到的名字和术语。列表短一些效果最好，读音相近的名字可能会被混淆。"
+          }
+        }
+      }
+    },
     "Choose where Orra speaks the translation in Settings." : {
       "localizations" : {
         "es-419" : {
@@ -3719,6 +4005,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在设置中选择 Orra 把译文说到哪里。"
+          }
+        }
+      }
+    },
+    "Choose Words to Add" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige las palabras que quieres agregar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加する単語を選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要添加的词"
           }
         }
       }
@@ -5029,6 +5337,28 @@
         }
       }
     },
+    "Document" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書類"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文档"
+          }
+        }
+      }
+    },
     "Domains" : {
       "localizations" : {
         "es-419" : {
@@ -5804,6 +6134,72 @@
         }
       }
     },
+    "English was translated into Chinese. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al chino. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語は中国語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成中文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
+    "English was translated into Japanese. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al japonés. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語は日本語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成日文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
+    "English was translated into Spanish. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al español. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語はスペイン語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成西班牙文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
     "Enter" : {
       "comment" : "A key name",
       "localizations" : {
@@ -5827,6 +6223,28 @@
         }
       }
     },
+    "Every word found is already in your vocabulary." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las palabras encontradas ya están en tu vocabulario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見つかった単語はすべて用語集にあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到的词都已在个人词库中。"
+          }
+        }
+      }
+    },
     "Everything you say is pasted in Chinese. Common English terms, such as PR or iPhone, may stay in English." : {
       "localizations" : {
         "es-419" : {
@@ -5845,6 +6263,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你说的内容都会以中文粘贴。PR、iPhone 这类常用英文词可能保留英文。"
+          }
+        }
+      }
+    },
+    "Everything you say is pasted in English, also when you mix Chinese and English. English words and names stay as you said them, and Chinese names are written in pinyin." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que dices se pega en inglés, también cuando mezclas chino e inglés. Las palabras y los nombres en inglés quedan como los dijiste, y los nombres chinos se escriben en pinyin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話した内容はすべて英語でペーストされます。中国語と英語を混ぜて話したときも同じです。話した英語の単語や名前はそのまま残り、中国語の人名はピンインで書かれます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的内容都会以英文粘贴，中英文混着说也一样。你说的英文词和名字会保持原样，中文人名写成拼音。"
           }
         }
       }
@@ -6329,6 +6769,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在这个列表里找到 Orra，打开它的开关。"
+          }
+        }
+      }
+    },
+    "Find Words" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar palabras"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語を探す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找词语"
+          }
+        }
+      }
+    },
+    "Finding words…" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando palabras…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語を探しています…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在查找词语…"
           }
         }
       }
@@ -7413,6 +7897,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导入音频文件…"
+          }
+        }
+      }
+    },
+    "Import Words" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar palabras"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語を読み込む"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入词语"
+          }
+        }
+      }
+    },
+    "Import Words…" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar palabras…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語を読み込む…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入词语…"
           }
         }
       }
@@ -8610,6 +9138,28 @@
         }
       }
     },
+    "Let go of the key when you are done." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suelta la tecla cuando termines."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話し終わったらキーを離してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说完后松开按键。"
+          }
+        }
+      }
+    },
     "Let me hear you. Allow the microphone." : {
       "localizations" : {
         "es-419" : {
@@ -8654,6 +9204,28 @@
         }
       }
     },
+    "List" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列表"
+          }
+        }
+      }
+    },
     "List mail with none of the project's people" : {
       "localizations" : {
         "es-419" : {
@@ -8672,6 +9244,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这封群发邮件未涉及任何项目的联系人"
+          }
+        }
+      }
+    },
+    "List takes every line or comma separated item as a word. Document looks for names and terms in sentences." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista toma cada línea o cada elemento separado por comas como una palabra. Documento busca nombres y términos en las oraciones."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“リスト”では、各行またはコンマで区切られた各項目を1つの単語として扱います。“書類”では、文の中から名前や用語を探します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“列表”把每一行或每个用逗号隔开的项当作一个词。“文档”在句子里找名字和术语。"
           }
         }
       }
@@ -8716,6 +9310,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在听取声音样本…"
+          }
+        }
+      }
+    },
+    "Listening…" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escuchando…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聞き取り中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在聆听…"
           }
         }
       }
@@ -9953,6 +10569,28 @@
         }
       }
     },
+    "Names" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字"
+          }
+        }
+      }
+    },
     "Needs a Project" : {
       "localizations" : {
         "es-419" : {
@@ -10235,6 +10873,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有连接麦克风。连接麦克风后字幕就会开始。"
+          }
+        }
+      }
+    },
+    "No names or terms found. Paste a list with one word per line, or add words one at a time in Vocabulary." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron nombres ni términos. Pega una lista con una palabra por línea o agrega las palabras una por una en Vocabulario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前や用語は見つかりませんでした。1行に1語ずつ書いたリストをペーストするか、“用語集”で1語ずつ追加してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到名字或术语。请粘贴一份每行一个词的列表，或者在“个人词库”里逐个添加。"
           }
         }
       }
@@ -11296,6 +11956,50 @@
         }
       }
     },
+    "Only %lld more words fit in your vocabulary. Choose fewer." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tu vocabulario solo caben %lld palabras más. Elige menos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用語集に追加できるのはあと%lld語だけです。選択を減らしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人词库只能再放 %lld 个词。请少选一些。"
+          }
+        }
+      }
+    },
+    "Only 1 more word fits in your vocabulary. Choose fewer." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tu vocabulario solo cabe 1 palabra más. Elige menos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用語集に追加できるのはあと1語だけです。選択を減らしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人词库只能再放 1 个词。请少选一些。"
+          }
+        }
+      }
+    },
     "Only the points. Rambling speech often comes out about half as long." : {
       "localizations" : {
         "es-419" : {
@@ -12090,6 +12794,28 @@
         }
       }
     },
+    "Orra could not read this file as text. Open it, copy the words and paste them here." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra no pudo leer este archivo como texto. Ábrelo, copia las palabras y pégalas aquí."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orraはこのファイルをテキストとして読み込めませんでした。ファイルを開き、単語をコピーしてここにペーストしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra 无法把这个文件读成文字。请打开它，拷贝其中的词，再粘贴到这里。"
+          }
+        }
+      }
+    },
     "Orra could not remove itself from Login Items" : {
       "localizations" : {
         "es-419" : {
@@ -12200,6 +12926,28 @@
         }
       }
     },
+    "Orra did not catch that." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra no lo captó."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orraは聞き取れませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra 没有听清。"
+          }
+        }
+      }
+    },
     "Orra does not paste into password fields. Use Copy Last Dictation." : {
       "localizations" : {
         "es-419" : {
@@ -12218,6 +12966,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orra 不会粘贴到密码栏。请使用“拷贝上次听写”。"
+          }
+        }
+      }
+    },
+    "Orra found many words and shows 500 of them." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra encontró muchas palabras y muestra 500 de ellas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orraは多くの単語を見つけました。そのうち500語を表示しています。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra 找到了很多词，这里显示其中 500 个。"
           }
         }
       }
@@ -12706,6 +13476,28 @@
         }
       }
     },
+    "Orra read the first 100,000 characters." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra leyó solo los primeros 100,000 caracteres."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orraは最初の100,000文字だけを読み取りました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra 只读取了前 10 万个字符。"
+          }
+        }
+      }
+    },
     "Orra reads mail in the Mail app only while Mail is open." : {
       "localizations" : {
         "es-419" : {
@@ -12856,6 +13648,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orra 把 Mac 播放的声音，或你选择麦克风后对它说的话，译成字幕，显示在浮动窗口中。"
+          }
+        }
+      }
+    },
+    "Other terms" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros términos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の用語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他术语"
           }
         }
       }
@@ -13016,6 +13830,28 @@
         }
       }
     },
+    "Paste a list of names and terms, or a document that holds them. Orra finds the words on this Mac and adds only the ones you choose. The text is not kept." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega una lista de nombres y términos, o un documento que los contenga. Orra busca las palabras en esta Mac y agrega solo las que elijas. El texto no se conserva."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前や用語のリスト、またはそれらを含む書類をペーストしてください。OrraはこのMac上で単語を見つけ、選択したものだけを追加します。テキストは保持されません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴一份名字和术语的列表，或者一篇包含它们的文档。Orra 在这台 Mac 上找出其中的词，只添加你选中的。这些文字不会保留。"
+          }
+        }
+      }
+    },
     "Paste Original Text" : {
       "localizations" : {
         "es-419" : {
@@ -13056,6 +13892,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orra 菜单中的“粘贴原文”可以找回翻译之前的文字，“拷贝上次听写”拷贝的是译文。"
+          }
+        }
+      }
+    },
+    "Paste text here" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega el texto aquí"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここにテキストをペースト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这里粘贴文字"
           }
         }
       }
@@ -13694,6 +14552,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按下一组快捷键，例如 ⌃ ⌥ ⌘ C。按 Esc 键取消。"
+          }
+        }
+      }
+    },
+    "Press the key again when you are done." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presiona la tecla otra vez cuando termines."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話し終わったらもう一度キーを押してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说完后再按一下按键。"
           }
         }
       }
@@ -14909,6 +15789,28 @@
         }
       }
     },
+    "Read as" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer como"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取り方法"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取方式"
+          }
+        }
+      }
+    },
     "Read Mailbox Names from Mail" : {
       "localizations" : {
         "es-419" : {
@@ -14949,6 +15851,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在安静的地方，用平常的声音朗读下面这段话。Orra 最多使用 %lld 秒。"
+          }
+        }
+      }
+    },
+    "Read this aloud, or say anything you like:" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee esto en voz alta o di lo que quieras:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の文を読み上げるか、好きなことを話してください:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朗读下面这句话，或者随便说点什么："
           }
         }
       }
@@ -16674,6 +17598,28 @@
         }
       }
     },
+    "Select All" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar todo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてを選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全选"
+          }
+        }
+      }
+    },
     "Select an email and click Explain. If a draft follows, read every line of it and change what you need." : {
       "localizations" : {
         "es-419" : {
@@ -16692,6 +17638,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择一封邮件，然后点按“解释”。如果下面有草稿，请逐行阅读，按需修改。"
+          }
+        }
+      }
+    },
+    "Select None" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deseleccionar todo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての選択を解除"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全不选"
           }
         }
       }
@@ -18484,6 +19452,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字号和外观"
+          }
+        }
+      }
+    },
+    "That is all. In any other app, the text goes where you are typing." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso es todo. En cualquier otra app, el texto aparece donde estás escribiendo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これだけです。ほかのアプリでは、入力中の場所にテキストが表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就是这样。在其他 App 中，文字会出现在你正在输入的位置。"
           }
         }
       }
@@ -20772,6 +21762,28 @@
         }
       }
     },
+    "This file is not on this Mac yet. Download it in Finder, then choose it again." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo todavía no está en esta Mac. Descárgalo en el Finder y vuelve a elegirlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイルはまだこのMacにありません。Finderでダウンロードしてから、もう一度選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个文件还不在这台 Mac 上。请先在“访达”中下载它，然后重新选取。"
+          }
+        }
+      }
+    },
     "This file is protected, so Orra cannot read its audio." : {
       "localizations" : {
         "es-419" : {
@@ -20790,6 +21802,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个文件受保护，Orra 无法读取其中的音频。"
+          }
+        }
+      }
+    },
+    "This file is too large. Choose a text file under 1 MB, or paste the part with the names." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo es demasiado grande. Elige un archivo de texto de menos de 1 MB o pega la parte que tiene los nombres."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイルは大きすぎます。1 MB未満のテキストファイルを選択するか、名前のある部分をペーストしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个文件太大。请选取小于 1 MB 的文本文件，或者只粘贴有名字的那部分。"
           }
         }
       }
@@ -20900,6 +21934,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未能读取这个列表。"
+          }
+        }
+      }
+    },
+    "This Mac has %lld GB of memory. With cleanup, Polish or Translation on, Orra uses up to about 7 GB while you dictate, so other apps may slow down." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta Mac tiene %lld GB de memoria. Con la limpieza, el pulido o Traducción activados, Orra usa hasta unos 7 GB mientras dictas, así que otras apps pueden volverse más lentas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのメモリは%lld GBです。整文、推敲、または翻訳をオンにすると、音声入力中にOrraが最大で約7 GBを使用するため、ほかのアプリの動作が遅くなることがあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 有 %lld GB 内存。打开整理、润色或翻译后，听写时 Orra 最多会占用约 7 GB，其他 App 可能变慢。"
           }
         }
       }
@@ -21583,72 +22639,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试"
-          }
-        }
-      }
-    },
-    "Try it in any app: hold the talk key, say something, and let go. The text appears where you are typing." : {
-      "localizations" : {
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pruébalo en cualquier app: mantén presionada la tecla para hablar, di algo y suéltala. El texto aparece donde estás escribiendo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どのアプリでも試せます。音声入力キーを押したまま何か話して、指を離してください。入力中の場所にテキストが表示されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在任何 App 中试试：按住说话键，说点什么，然后松开。文字会出现在你正在输入的位置。"
-          }
-        }
-      }
-    },
-    "Try it in any app: press the talk key twice, say something, and press it once more. The text appears where you are typing." : {
-      "localizations" : {
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pruébalo en cualquier app: presiona dos veces la tecla para hablar, di algo y presiónala una vez más. El texto aparece donde estás escribiendo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どのアプリでも試せます。音声入力キーを2回押して何か話し、もう一度押してください。入力中の場所にテキストが表示されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在任何 App 中试试：连按两下说话键，说点什么，再按一下。文字会出现在你正在输入的位置。"
-          }
-        }
-      }
-    },
-    "Try it in any app: press the talk key, say something, and press it again. The text appears where you are typing." : {
-      "localizations" : {
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pruébalo en cualquier app: presiona la tecla para hablar, di algo y vuelve a presionarla. El texto aparece donde estás escribiendo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どのアプリでも試せます。音声入力キーを押して何か話し、もう一度押してください。入力中の場所にテキストが表示されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在任何 App 中试试：按一下说话键，说点什么，再按一下。文字会出现在你正在输入的位置。"
           }
         }
       }
@@ -22556,6 +23546,28 @@
         }
       }
     },
+    "What you say appears here." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que digas aparece aquí."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話した内容がここに表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的话会显示在这里。"
+          }
+        }
+      }
+    },
     "When it explained this email, Projects gave the model excerpts of these files. Cited in explanation means a point under What it says names one of them as its source." : {
       "localizations" : {
         "es-419" : {
@@ -22821,6 +23833,50 @@
         }
       }
     },
+    "With Speak translations to others on, Orra uses up to about 9 GB of memory, and this Mac has %lld GB. Expect long waits, and other apps may stall." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Leer traducciones a los demás activado, Orra usa hasta unos 9 GB de memoria, y esta Mac tiene %lld GB. Espera demoras largas, y otras apps pueden dejar de responder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“翻訳を相手に読み上げる”をオンにすると、Orraは最大で約9 GBのメモリを使用しますが、このMacのメモリは%lld GBです。待ち時間が長くなり、ほかのアプリが止まることがあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“为对方朗读译文”后，Orra 最多会占用约 9 GB 内存，而这台 Mac 只有 %lld GB。等待时间会很长，其他 App 可能卡住。"
+          }
+        }
+      }
+    },
+    "With Speak translations to others on, Orra uses up to about 9 GB of this Mac's %lld GB of memory. Close the apps you do not need during a meeting." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Leer traducciones a los demás activado, Orra usa hasta unos 9 GB de los %lld GB de memoria de esta Mac. Cierra las apps que no necesites durante una reunión."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“翻訳を相手に読み上げる”をオンにすると、OrraはこのMacのメモリ%lld GBのうち最大で約9 GBを使用します。会議中は使わないアプリを終了してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“为对方朗读译文”后，Orra 最多会占用这台 Mac %lld GB 内存中的约 9 GB。开会时请关掉用不到的 App。"
+          }
+        }
+      }
+    },
     "With text" : {
       "localizations" : {
         "es-419" : {
@@ -22849,6 +23905,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "词语"
+          }
+        }
+      }
+    },
+    "Words" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras"
           }
         },
         "ja" : {
@@ -23041,6 +24119,28 @@
         }
       }
     },
+    "Your first dictation" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu primer dictado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初の音声入力"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的第一次听写"
+          }
+        }
+      }
+    },
     "Your projects hold no files yet." : {
       "localizations" : {
         "es-419" : {
@@ -23103,6 +24203,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的内容太长，链接放不下，所以 GitHub 只显示开头部分。完整内容已放到剪贴板上。请在 GitHub 上全选“发生了什么”框里的文字，再粘贴。"
+          }
+        }
+      }
+    },
+    "Your vocabulary is full. Remove words before you add more." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu vocabulario está lleno. Elimina palabras antes de agregar más."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用語集がいっぱいです。単語を削除してから追加してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人词库已满。请先移除一些词，再添加新的。"
+          }
+        }
+      }
+    },
+    "Your vocabulary will hold more than 200 words. Orra gives the speech model the 200 added or used most recently, so some of your older words will no longer reach it." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu vocabulario tendrá más de 200 palabras. Orra le da al modelo de transcripción las 200 que agregaste o usaste más recientemente, así que algunas de tus palabras más antiguas dejarán de llegarle."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加すると用語集は200語を超えます。Orraは最近追加または使用した200語を音声認識モデルに渡すため、以前からある単語の一部は渡されなくなります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加后个人词库会超过 200 个词。Orra 只把最近添加或使用的 200 个词交给语音模型，所以一些较早的词将不再交给它。"
           }
         }
       }

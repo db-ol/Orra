@@ -74,6 +74,20 @@ enum VocabularyList {
         learning.removedFromVocabulary(words)
     }
 
+    /// Undo after Import Words: takes out the words the import added, through the path of
+    /// Remove, and nothing else. A word that was there before the import is not among them,
+    /// whatever its spelling.
+    static func undoImport(of words: [String], pushToTalk: PushToTalkController, learning: CorrectionLearning) {
+        remove(Set(words.map { $0.lowercased() }), pushToTalk: pushToTalk, learning: learning)
+    }
+
+    /// The words of an import that the vocabulary still holds, ignoring case.
+    static func stillThere(_ words: [String], in vocabulary: [VocabularyWord]) -> [String] {
+        guard !words.isEmpty else { return words }
+        let ids = Set(vocabulary.map(\.id))
+        return words.filter { ids.contains($0.lowercased()) }
+    }
+
     /// The line above the table: the count, and how many words the model gets once there
     /// are more than it takes.
     static func summary(count: Int) -> String {

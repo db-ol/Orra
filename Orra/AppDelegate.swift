@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             voice: speech.voiceForDictation,
             insert: Self.dictationInsertion(
                 projects: { [weak self] words in self?.projectsWindow.takeDictation(words) ?? false },
+                welcome: { [weak self] text in self?.welcome.takeDictation(text) ?? false },
                 paste: inserter.insert
             ),
             talkKey: talkKey,
@@ -91,7 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         folders: { [voiceModels] in voiceModels.folders },
         settings: .load(),
         save: { $0.save() },
-        voiceFile: .live
+        voiceFile: .live,
+        idleUnloadDelay: SpeechPreference.idleUnloadDelay()
     )
     /// Meeting captions, off at every launch, listening to what the Mac plays until the
     /// user chooses the microphone. They watch the screen lock, except in the copy of Orra
@@ -130,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var captionWindow = CaptionWindow(captions: captions, pushToTalk: pushToTalk, cleanup: cleanup, turns: turns)
     /// Projects, off until the user turns it on in Settings, and only in builds that show
     /// it. Reading the switch starts nothing.
-    let projects = ProjectsSwitch()
+    let projects = ProjectsSwitch(physicalMemory: MacMemory.physical)
     /// The Mail mailboxes Projects reads, which Settings shows and the scan reads. Creating
     /// it reads only the preferences.
     let mailChoice = MailChoice()
@@ -528,6 +530,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the launch was a default one is logged for the login test, nothing reads it yet.
         let launchedAtLogin = LaunchWindow.isLoginLaunch(NSAppleEventManager.shared().currentAppleEvent)
         let defaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool
+        if MacMemory.isOverridden {
+            Logger.launch.notice("Memory override: \(CleanupDefault.gigabytes(MacMemory.physical), privacy: .public) GB, detected \(CleanupDefault.gigabytes(MacMemory.detected), privacy: .public) GB")
+        }
         // Checks only once the user allowed it, so launching stays offline until then.
         updater.start()
         // The installer is what loads the speech model: at launch when the model is in
@@ -539,12 +544,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Cues can come from inside the keyboard tap's callback, which every key press on
         // the Mac waits for. The indicator and the sounds follow right after it returns,
-        // in the same order.
-        pushToTalk.onCue = { [feedback] cue in
-            DispatchQueue.main.async {
-                feedback.handle(cue)
-            }
-        }
+        // in the same order. The try box of the welcome window follows them too.
+        pushToTalk.onCue = Self.cueDelivery(indicator: feedback.handle, welcome: welcome.handle)
         // After the cues sent before it, in order.
         pushToTalk.onLiveText = { [feedback] text in
             DispatchQueue.main.async {
@@ -644,17 +645,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    /// Where the cues of a dictation go, one turn of the main queue after the controller
+    /// sent them: to the recording indicator with its sounds, then to the try box of the
+    /// welcome window, see WelcomeWindow.handle(_:).
+    static func cueDelivery(
+        indicator: @escaping @MainActor (DictationCue) -> Void,
+        welcome: @escaping @MainActor (DictationCue) -> Void
+    ) -> (DictationCue) -> Void {
+        { cue in
+            DispatchQueue.main.async {
+                indicator(cue)
+                welcome(cue)
+            }
+        }
+    }
+
     /// Where a dictation goes: straight into the change box of the Projects window when the
     /// window takes it, with no clipboard and no Command V (decision 13), see
-    /// ProjectsWindow.takeDictation(_:), and into the app in front through `paste`
-    /// otherwise. The translation key's text goes the same way, so in the window's draft it
-    /// is pasted as in any app. Words the change box took count as pasted.
+    /// ProjectsWindow.takeDictation(_:), then into the try box of the welcome window when
+    /// that window takes it, see WelcomeWindow.takeDictation(_:), and into the app in front
+    /// through `paste` otherwise. The translation key's text goes the same way, so in the
+    /// Projects window's draft it is pasted as in any app. Words the change box or the try
+    /// box took count as pasted.
     static func dictationInsertion(
         projects: @escaping @MainActor (String) -> Bool,
+        welcome: @escaping @MainActor (String) -> Bool,
         paste: @escaping @MainActor (String) async -> InsertionResult
     ) -> @MainActor (String) async -> InsertionResult {
         { text in
-            if projects(text) {
+            if projects(text) || welcome(text) {
                 return .pasted
             }
             return await paste(text)

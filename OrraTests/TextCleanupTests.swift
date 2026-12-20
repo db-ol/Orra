@@ -15,6 +15,7 @@ struct TextCleanupTests {
         saved: @escaping (Bool) -> Void = { _ in },
         savedTranslation: @escaping (Bool) -> Void = { _ in },
         savedDirection: @escaping (TranslationDirection) -> Void = { _ in },
+        takeDirectionHint: @escaping () -> Bool = { false },
         engine: CleanupEngine = .live()
     ) -> TextCleanup {
         TextCleanup(
@@ -23,6 +24,7 @@ struct TextCleanupTests {
             translationIsOn: translationIsOn,
             saveTranslation: savedTranslation,
             saveDirection: savedDirection,
+            takeDirectionHint: takeDirectionHint,
             models: ModelInstaller(
                 manifest: temporary.manifest,
                 folders: temporary.folders,
@@ -622,6 +624,21 @@ struct TextCleanupTests {
         #expect(fake.prepared == [.english, .chinese])
         #expect(cleanup.translation.isReady())
         #expect(await cleanup.model.waitUntilLoaded() == false)
+    }
+
+    /// The dictation asks through the translation closures whether it may carry the hint
+    /// about English, and without one given there is never a hint.
+    @Test func theTranslationClosuresAskForTheHintAboutEnglish() {
+        defer { temporary.remove() }
+        var asked = 0
+        let cleanup = makeCleanup(fetch: FileFetch { _, _, _, _, _, _ in }, takeDirectionHint: {
+            asked += 1
+            return asked <= 1
+        })
+        #expect(cleanup.translation.takeDirectionHint())
+        #expect(!cleanup.translation.takeDirectionHint())
+        #expect(asked == 2)
+        #expect(!makeCleanup(fetch: FileFetch { _, _, _, _, _, _ in }).translation.takeDirectionHint())
     }
 
     /// With the model loaded for cleanup, turning translation on reads the prompts ahead

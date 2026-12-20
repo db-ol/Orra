@@ -10,6 +10,10 @@ struct TranslationVoice {
     var alsoPastes: (TranslationTarget) -> Bool
     /// Queues a translation to be spoken, and returns at once.
     var speak: (String, TranslationTarget) -> Void
+    /// The translation key went down. With an idle unload of the voice model, this stops
+    /// the idle timer, so the model is not unloaded during the dictation that needs it,
+    /// and loads a model that was unloaded once the dictation is over.
+    var prepare: () -> Void = {}
 
     static let off = TranslationVoice(speaks: { false }, alsoPastes: { _ in true }, speak: { _, _ in })
 }
@@ -22,6 +26,11 @@ struct TranslationVoice {
 /// Dictation comes first: a piece waits to be synthesized while the user dictates, so the
 /// speech and cleanup models are not kept waiting for the GPU by the voice. No text and no
 /// audio is logged, and no text is saved.
+///
+/// The voice model loads when the switch is turned on and at launch, and stays loaded
+/// until the switch is turned off. With `idleUnloadDelay`, which only the preference of
+/// SpeechPreference.idleUnloadDelay sets, it is unloaded after that long without a spoken
+/// translation, and loads again at the next press of the translation key.
 @Observable
 final class TranslationSpeech {
     nonisolated enum State: Equatable, Sendable {
@@ -108,6 +117,13 @@ final class TranslationSpeech {
     @ObservationIgnored private let folders: () -> VoiceModelFolders?
     @ObservationIgnored private let save: (Settings) -> Void
     @ObservationIgnored private let dictationPoll: Duration
+    /// How long the voice model stays loaded without a spoken translation, nil for as long
+    /// as Speak translations is on.
+    @ObservationIgnored private let idleUnloadDelay: Duration?
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    /// Unloads the voice model once `idleUnloadDelay` has passed with nothing queued. It
+    /// runs only between two pieces of queued work, never during one.
+    @ObservationIgnored private var idleTimer: Task<Void, Never>?
     /// Counts the voice samples picked and removed, so a sample that is still being
     /// written down when another is picked or Remove is clicked is dropped.
     @ObservationIgnored private var voiceRequest = 0
@@ -185,6 +201,9 @@ final class TranslationSpeech {
     ///   - voiceFile: Where Remember my voice keeps the voice sample, nil to keep it in
     ///     memory only. Tests pass a temporary folder.
     ///   - dictationPoll: How often a waiting piece checks whether the dictation ended.
+    ///   - idleUnloadDelay: How long the voice model stays loaded without a spoken
+    ///     translation, nil for as long as Speak translations is on.
+    ///   - sleep: Waits for a time. Tests pass a clock they move.
     init(
         engines: VoiceEngines,
         playback: any SpeechPlayback,
@@ -193,7 +212,9 @@ final class TranslationSpeech {
         settings: Settings = Settings(),
         save: @escaping (Settings) -> Void = { _ in },
         voiceFile: VoiceSampleFile? = nil,
-        dictationPoll: Duration = .milliseconds(50)
+        dictationPoll: Duration = .milliseconds(50),
+        idleUnloadDelay: Duration? = nil,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.engines = engines
         let engine = VoiceEngineChoice.resolve(saved: settings.voiceModel, available: engines.available)
@@ -211,6 +232,8 @@ final class TranslationSpeech {
         self.save = save
         self.voiceFile = voiceFile
         self.dictationPoll = dictationPoll
+        self.idleUnloadDelay = idleUnloadDelay
+        self.sleep = sleep
     }
 
     /// For PushToTalkController. A translation is pasted even with Also Paste off while
@@ -224,7 +247,12 @@ final class TranslationSpeech {
                 guard let self else { return true }
                 return self.alsoPastes || self.folders() == nil || self.currentDevice() == nil || self.engine?.speaks(language) == false
             },
-            speak: { [weak self] text, language in self?.speak(text, in: language) }
+            speak: { [weak self] text, language in self?.speak(text, in: language) },
+            // Only with an idle unload. Without one the model is loaded already.
+            prepare: { [weak self] in
+                guard let self, self.idleUnloadDelay != nil else { return }
+                self.prepare()
+            }
         )
     }
 
@@ -289,6 +317,7 @@ final class TranslationSpeech {
     func setEngine(_ kind: VoiceEngineKind) {
         guard kind != engine, engines.available.contains(kind) else { return }
         stop()
+        cancelIdleUnload()
         let old = synthesizer
         enqueue {
             await old?.unload()
@@ -546,7 +575,7 @@ final class TranslationSpeech {
     func prepare() {
         guard speaks else { return }
         let generation = generation
-        enqueueStoppable { [weak self] in
+        enqueueUse { [weak self] in
             guard let self, generation == self.generation, self.folders() != nil else { return }
             await self.waitWhileDictating(generation)
             guard generation == self.generation else { return }
@@ -558,7 +587,7 @@ final class TranslationSpeech {
     func speak(_ text: String, in language: TranslationTarget) {
         guard speaks else { return }
         let generation = generation
-        enqueueStoppable { [weak self] in
+        enqueueUse { [weak self] in
             await self?.run(text, in: language, generation: generation)
         }
     }
@@ -586,10 +615,56 @@ final class TranslationSpeech {
     }
 
     private func unload() {
+        cancelIdleUnload()
         let synthesizer = synthesizer
         enqueue { [weak self] in
             await synthesizer?.unload()
             self?.isLoaded = false
+        }
+    }
+
+    /// Queues `work` that uses the voice model, a load or a translation, like
+    /// enqueueStoppable. The idle timer stops when the work is asked for and again when it
+    /// starts, and starts anew when it ends, so it never runs out during a piece or while
+    /// one waits in the queue for more than the piece before it.
+    private func enqueueUse(_ work: @escaping () async -> Void) {
+        cancelIdleUnload()
+        enqueueStoppable { [weak self] in
+            self?.cancelIdleUnload()
+            await work()
+            self?.scheduleIdleUnload()
+        }
+    }
+
+    private func cancelIdleUnload() {
+        idleTimer?.cancel()
+        idleTimer = nil
+    }
+
+    /// Starts the idle timer again, when the model is loaded and an idle unload is set.
+    private func scheduleIdleUnload() {
+        cancelIdleUnload()
+        guard let idleUnloadDelay, isLoaded else { return }
+        idleTimer = Task { [weak self, sleep] in
+            guard (try? await sleep(idleUnloadDelay)) != nil, !Task.isCancelled else { return }
+            self?.unloadWhileIdle()
+        }
+    }
+
+    /// Unloads the voice model after `idleUnloadDelay` without a spoken translation.
+    /// Queued like every load and unload, so a translation that comes during the unload
+    /// loads the model again right after it. The voice sample stays in memory, and what
+    /// the model made of it is made again at the next piece.
+    private func unloadWhileIdle() {
+        idleTimer = nil
+        guard isLoaded, let synthesizer else { return }
+        let revision = synthesizerRevision
+        logger.notice("Unloading the voice model after no spoken translation for \(self.idleUnloadDelay ?? .zero, privacy: .public)")
+        enqueue { [weak self] in
+            await synthesizer.unload()
+            // Another model picked meanwhile has its own state.
+            guard let self, revision == self.synthesizerRevision else { return }
+            self.isLoaded = false
         }
     }
 

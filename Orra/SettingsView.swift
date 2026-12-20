@@ -620,12 +620,19 @@ extension View {
 }
 
 /// The user's words and names, laid out as System Settings shows text replacements: a
-/// field to add a word, then the words in a table, over the full height of the window.
+/// field to add a word, then the words in a table, over the full height of the window,
+/// with Import Words… for many words at once beside their count.
 private struct VocabularySettings: View {
     let pushToTalk: PushToTalkController
     let learning: CorrectionLearning
     @State private var newTerm = ""
     @FocusState private var fieldFocused: Bool
+    /// The state of Import Words while its sheet is open. It holds the text the user
+    /// pasted, so it goes when the sheet closes.
+    @State private var importing: VocabularyImportModel?
+    /// The words the last import added that are still in the vocabulary, which Undo
+    /// removes. Empty once undone, and gone with the page.
+    @State private var imported: [String] = []
 
     var body: some View {
         Form {
@@ -641,21 +648,57 @@ private struct VocabularySettings: View {
                         Label("Add", systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(pushToTalk.vocabulary.count >= Vocabulary.maximumCount)
+                    .disabled(isFull)
                 }
             } footer: {
                 Text("People, products and terms you use. Orra gives them to the speech model so it writes them your way. They stay on this Mac.")
                     .foregroundStyle(.secondary)
             }
             Section {
+                if !imported.isEmpty {
+                    HStack {
+                        Text(verbatim: VocabularyImportText.added(imported.count))
+                        Spacer()
+                        Button("Undo") {
+                            VocabularyList.undoImport(of: imported, pushToTalk: pushToTalk, learning: learning)
+                            imported = []
+                        }
+                    }
+                }
                 VocabularyTable(pushToTalk: pushToTalk, learning: learning)
             } header: {
-                Text(verbatim: VocabularyList.summary(count: pushToTalk.vocabulary.count))
+                // Beside the count and not beside Add, where it would clip the hint in the
+                // field in the languages with longer words.
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: VocabularyList.summary(count: pushToTalk.vocabulary.count))
+                    Spacer()
+                    Button("Import Words…") {
+                        importing = VocabularyImportModel(vocabulary: { [pushToTalk] in pushToTalk.vocabulary })
+                    }
+                    .font(.body)
+                    .disabled(isFull)
+                }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Vocabulary")
         .onAppear { fieldFocused = true }
+        .onChange(of: pushToTalk.vocabulary) {
+            // A word of the import that was removed since is no longer undone.
+            imported = VocabularyList.stillThere(imported, in: pushToTalk.vocabulary)
+        }
+        .sheet(item: $importing) { model in
+            VocabularyImportSheet(model: model, add: { words in
+                imported = pushToTalk.importIntoVocabulary(words)
+                importing = nil
+            }, close: {
+                importing = nil
+            })
+        }
+    }
+
+    private var isFull: Bool {
+        pushToTalk.vocabulary.count >= Vocabulary.maximumCount
     }
 
     private func add() {

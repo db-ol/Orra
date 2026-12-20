@@ -18,12 +18,15 @@ struct TranslationVoiceDictationTests {
         var alsoPastes = true
         /// Languages the voice does not speak, whose translations are pasted anyway.
         var unspoken: Set<TranslationTarget> = []
+        /// How often the voice was told that the translation key went down.
+        var prepared = 0
 
         var voice: TranslationVoice {
             TranslationVoice(
                 speaks: { self.speaks },
                 alsoPastes: { self.alsoPastes || self.unspoken.contains($0) },
-                speak: { text, language in self.spoken.append("\(language.rawValue) \(text)") }
+                speak: { text, language in self.spoken.append("\(language.rawValue) \(text)") },
+                prepare: { self.prepared += 1 }
             )
         }
     }
@@ -86,6 +89,45 @@ struct TranslationVoiceDictationTests {
         #expect(voice.spoken == ["en We have a meeting next Tuesday."])
         #expect(inserter.inserted == ["We have a meeting next Tuesday."])
         #expect(controller.lastTranscript == "We have a meeting next Tuesday.")
+    }
+
+    /// The voice hears of each press of the translation key once, so it can load a model
+    /// that was unloaded while idle. Never of the talk key, and not while the switch is off.
+    @Test func theVoiceHearsOfTheTranslationKeyOnly() async throws {
+        let voice = Recorder()
+        let controller = await controller(PushToTalkControllerTests.FakeTranslation(), voice: voice)
+        try await mic.dictate(controller, with: .rightControl)
+        #expect(voice.prepared == 0)
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(voice.prepared == 1)
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(voice.prepared == 2)
+        voice.speaks = false
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(voice.prepared == 2)
+    }
+
+    /// A press that may still turn out to be a shortcut starts the microphone early. The
+    /// voice hears of it once it counts, and never of one that was dropped.
+    @Test func theVoiceHearsOfAnEarlyPressOnceItCounts() async throws {
+        let voice = Recorder()
+        let controller = await controller(PushToTalkControllerTests.FakeTranslation(), voice: voice)
+        controller.handle(.armed, key: .key(.rightOption))
+        try await waitUntil { mic.calls == ["start"] }
+        #expect(voice.prepared == 0)
+        controller.handle(.cancelled, key: .key(.rightOption))
+        #expect(controller.state == .idle)
+        #expect(voice.prepared == 0)
+        try await waitUntil { mic.calls.count == 2 }
+
+        controller.handle(.armed, key: .key(.rightOption))
+        try await waitUntil { mic.calls.count == 3 }
+        controller.handle(.pressed(isRepeat: false), key: .key(.rightOption))
+        #expect(voice.prepared == 1)
+        controller.handle(.released, key: .key(.rightOption))
+        try await waitUntil { controller.state == .idle }
+        #expect(voice.prepared == 1)
+        #expect(voice.spoken == ["en We have a meeting next Tuesday."])
     }
 
     /// With Also paste off, the translation is only spoken.

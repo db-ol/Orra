@@ -105,6 +105,15 @@ struct ProblemReportTests {
         #expect(report.contains("### Orra-2026-10-09-120000.ips\n{\"crash\":1}"))
     }
 
+    /// While the test value of MacMemory is in effect, the memory line names the Mac's
+    /// memory and the memory Orra acts on.
+    @Test func reportNamesTheMemoryTestValue() {
+        var facts = Self.facts
+        facts.memoryOverrideBytes = 8_000_000_000
+        let report = ProblemReport.format(facts, log: [], logSource: "log store", crashReports: [], created: Date(timeIntervalSince1970: 1_791_000_000))
+        #expect(report.contains("Memory: 36.0 GB (test override: Orra acts as on 8.0 GB)\n"))
+    }
+
     /// The language settings with their values: Translate into and the caption target as
     /// saved, what each acts as for the dictation language when that differs, and whether
     /// the caption target was picked or is the default.

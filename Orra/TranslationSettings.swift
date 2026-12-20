@@ -7,6 +7,7 @@ import SwiftUI
 struct TranslationSettings: View {
     let pushToTalk: PushToTalkController
     let cleanup: TextCleanup
+    @Environment(\.macMemory) private var macMemory
 
     var body: some View {
         Form {
@@ -41,6 +42,10 @@ struct TranslationSettings: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Translation uses the local model of Clean Up Text on this Mac, with about 4 GB of memory, also while cleanup is off. A dictation that is too long, or a translation that fails Orra's checks, is pasted as you said it.")
                     Text("Live Captions have their own language, on the Meeting Interpretation page.")
+                    // What the local model costs on a Mac with less than 16 GB.
+                    if let memoryNote = MemoryGuidance.textModel(memory: macMemory) {
+                        Text(verbatim: memoryNote)
+                    }
                 }
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -140,7 +145,9 @@ extension TranslationDirection {
         switch (self, language) {
         case (.automatic, .japanese): "Japanese is translated into English, and English into Japanese. Mixed text goes by the language most of it is in, and text in another script, such as Korean, is translated into English."
         case (.automatic, .spanish): "Spanish is translated into English, and English into Spanish. Mixed text goes by the language most of it is in, and text in another script, such as Korean, is translated into English."
-        case (.automatic, .chinese): "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in."
+        case (.automatic, .chinese): "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in. If you only write in English, choose English."
+        // Measured for Chinese only, on the mixed cases of Tools/rewrite-eval.
+        case (.english, .chinese): "Everything you say is pasted in English, also when you mix Chinese and English. English words and names stay as you said them, and Chinese names are written in pinyin."
         case (.english, _): "Everything you say is pasted in English."
         case (.chinese, _): "Everything you say is pasted in Chinese. Common English terms, such as PR or iPhone, may stay in English."
         case (.japanese, _): "Everything you say is pasted in Japanese. Common English terms, such as PR or iPhone, may stay in English."

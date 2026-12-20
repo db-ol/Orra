@@ -17,6 +17,9 @@ nonisolated enum ProblemReport {
         var model: String
         var chip: String
         var memoryBytes: UInt64
+        /// The memory Orra goes by in place of the Mac's, while the test value of MacMemory
+        /// is in effect, nil otherwise.
+        var memoryOverrideBytes: UInt64? = nil
         var preferredLanguages: [String]
         var interfaceLanguage: String
         var speechModel: String
@@ -156,7 +159,11 @@ nonisolated enum ProblemReport {
         lines.append("macOS: \(facts.macOS)")
         lines.append("Model: \(facts.model)")
         lines.append("Chip: \(facts.chip)")
-        lines.append("Memory: \(gigabytes(Int64(clamping: facts.memoryBytes)))")
+        if let override = facts.memoryOverrideBytes {
+            lines.append("Memory: \(gigabytes(Int64(clamping: facts.memoryBytes))) (test override: Orra acts as on \(gigabytes(Int64(clamping: override))))")
+        } else {
+            lines.append("Memory: \(gigabytes(Int64(clamping: facts.memoryBytes)))")
+        }
         lines.append("Preferred languages: \(facts.preferredLanguages.joined(separator: ", "))")
         lines.append("")
         lines.append("## Speech model")

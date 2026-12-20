@@ -484,6 +484,33 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     dictation passes the vocabulary to the model, nil when it is empty, only the 200 most
     recent of a longer list, that a paste dates the words it holds while a text that was not
     pasted dates none, that a change is saved, and that learning is refused only at the cap.
+  - VocabularyImportTests checks Import Words: which text is read as a list and which as a
+    document, the words of a list (trimmed, without bullets, numbers and quotes, once each,
+    in order, without mail addresses, links and items without a letter, with an item over
+    40 characters left out and counted), the names and other terms of English, Chinese and
+    mixed documents, with Chinese names from Orra's own rules, counts added up over the
+    blocks a document is read in, no number, menu path, quoted sentence, link or mail
+    address among them and a quoted button name as a term and no name, that links and
+    addresses go out one run of ASCII characters at a time, so a line of 100,000 letters
+    costs no more than its length, and what stays without common words. It checks that words of the vocabulary are set apart ignoring
+    case, the cut at 500 words and at 100,000 characters, which ends at a line break or a
+    space, that a cancelled search gives nothing, the decoding of UTF-8, UTF-16 and
+    GB 18030 and the refusal of bytes that are no text, that a file over 1 MB, a folder
+    and a missing file are refused, and the open panel, made but never shown, which offers
+    one text file and has macOS download nothing. For the sheet it checks that a list comes
+    ticked and a document with nothing ticked, that Add takes the ticked words in the order
+    of the checklist, the warning past 200 words, the refusal past 5,000, that a file goes
+    into the text box while a file that cannot be read leaves the text alone, that a long
+    file is cut after a whole word and the line about the cut holds until the text changes,
+    and the lines built in code. VocabularyTests checks that an import adds only new words as the
+    user's own with one date, stops at the cap, lets the top of a long checklist reach the
+    model, and that Undo removes exactly the imported words that are still there.
+    PushToTalkControllerTests checks that an import saves once and returns only the words
+    it added. `TEST_RUNNER_ORRA_SETTINGS_SNAPSHOTS` set to a folder also renders the sheet
+    in each of its states to PNG files there, in the language of `-testLanguage`.
+    VocabularyImportMeasurementTests, opt in, times long texts and counts what a document
+    gives, and its comment has the command. No test of a file in iCloud Drive that is not
+    on the Mac, of the sheet in the running app or of a dictation after an import.
   - CorrectionFinderTests, SoundAlikeTests and CorrectionStoreTests cover finding a fixed
     word in the pasted text (Chinese, a name across scripts, a whole Latin word), leaving
     out changes of meaning, deletions, additions, rewrites and edits outside the paste,
@@ -1164,6 +1191,30 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     the badge texts 译, EN and 中, what VoiceOver reads, and that the indicator draws more
     with the badge than without. With TEST_RUNNER_ORRA_SETTINGS_SNAPSHOTS set, it renders
     the indicator with the badge to PNG files.
+  - Mixed speech into English, added on 2026-12-19. The model, the prompt and the checks
+    are unchanged. The line under Translate into for English, for a user who dictates in
+    Chinese, now says that mixed Chinese and English is pasted in English, the line for
+    Automatic points at English, and so does the welcome window's Try next.
+    TranslationDirectionTests checks, on the 75 cases of
+    Tools/rewrite-eval/mixed-english.jsonl after the filler and number rules, that English
+    sends every one into English and that Automatic sends 19 into Chinese: all 10 rough
+    English ones, all 5 clear English ones, mx58, mx69, mx71 and mx74. It also checks that
+    the hint about English is taken three times at most and never once a choice under
+    Translate into is saved. TranslationGuardTests checks that every reference of the 75
+    cases passes the checks into English, holds every string its case says must stay and
+    none that must go. PushToTalkControllerTests checks with a stand in model that an
+    English dictation Automatic translated into Chinese leaves the notice "English was
+    translated into Chinese. To always get English, choose English in Settings,
+    Translation." while hints are left, with the paste and Paste Original Text as without
+    it, that Chinese into English, English under a fixed choice, the talk key and a failed
+    translation leave none and use none up, and that Japanese and Spanish get the notice
+    with their language. TextCleanupTests checks that the dictation asks for the hint
+    through the translation closures and that there is none without one given.
+    SettingsPageTests checks that English has a line of its own for Chinese and the same
+    line for Japanese and Spanish. MixedEnglishEvaluationTests, opt in with
+    TEST_RUNNER_ORRA_MIXED_EVAL=1 in a Release build, runs the real model on the 75 cases
+    into English and, for the 19, into Chinese as Automatic would, see
+    Tools/rewrite-eval/README.md for its numbers.
   - TranslationDirectionTests checks that the direction rule gives each of 493 texts the
     source language direction.py of the translation benchmark gave it, the 358 it was
     tuned on among them, and that it is wrong on one labelled case only (cm04).
@@ -1697,6 +1748,60 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   and SPI, an Intel MacBook's own keyboard on USB, a mouse that also lists a keyboard
   usage, a headset and a virtual keyboard, the conditions of the keyboard tip, that it
   shows once ever, its text in both languages, and how it waits in the notice queue.
+- WelcomeTryBoxTests cover the try box of the welcome window, added on 2026-12-19, without
+  a microphone, a keyboard tap or a window: the box follows the cues of a dictation from
+  listening to the text, the cue that ends a dictation keeps a text the box took, a
+  second dictation replaces the text, a dictation without speech shows its reason and a
+  short press says that Orra did not catch it, cues of a dictation into another app
+  never move the box, and a dictation the box follows ends also after the user left the
+  window, with its reason when it gave no text and with an empty box when the text was
+  pasted into the other app, also through a controller. The window takes a text only when Orra is active, the window is key and setup
+  is complete, or on a first try with System Settings in front, in all sixteen
+  combinations, and never an empty text. AppDelegate's
+  insertion asks the Projects window, then the welcome window, then pastes, and its cue
+  delivery hands each cue to the indicator, then to the welcome window, one turn of the
+  main queue later. The tests through a controller use a real WelcomeWindow that never
+  makes its NSWindow and is told what is in front, with that insertion and that
+  delivery. When setup turns complete, the window comes to the front only while it is on
+  screen and System Settings is in front, once per opening, and never with another app
+  or the window itself in front or while it is closed. After that moment a dictation
+  with System Settings in front shows "Listening…" in the box and ends there without a
+  paste, also a second one, a dictation with anything else in front ends that, so a
+  later one in System Settings is pasted, and so does closing the window. Without that
+  moment a dictation in System Settings is pasted. Through a
+  controller with a fake microphone and a fake speech model, a dictation with the window
+  in front ends in the box and is never pasted, one with another app in front is pasted
+  and leaves the box alone, closing the window clears the box and has the controller
+  forget the text for Copy Last Dictation and Paste Original Text, and a later dictation
+  into another app is left alone. Each dictation language has its sentence, a Mac with
+  none of the languages gets the English one, and the rules change no sentence, with
+  every rule the controller runs. The guide's line is checked in the four languages.
+  `TEST_RUNNER_ORRA_TRY_BOX_SNAPSHOTS` set to a folder renders the block in each state
+  and language to PNG files. The pictures were read on 2026-12-19. The scroll to the
+  block, the window on screen and VoiceOver are not covered, and neither is whether
+  macOS lets Orra become the active app while System Settings is in front. Three lines
+  that need the real window have no test: the view telling the window that setup turned
+  complete, the window's close observer calling what the tests call, and the call that
+  brings the real window to the front. The checks by hand below cover them.
+- MacMemoryTests cover the memory sizes (small under 16 GB, medium at 16 GB, large above),
+  that the test value `debugMemoryGigabytes` only lowers the memory and ignores 0, negative
+  values and values that are no number, and that the copy of Orra that hosts the tests
+  ignores it. MemoryBudgetTests cover that a Mac with more than 16 GB gets no cache limit
+  and no cache clear, that a Mac with 16 GB or less gets 512 MB and the clear, that the
+  limit is only ever lowered and that the voice's own cap keeps it. VoiceCacheReleaseTests
+  cover that the cache is released once after each piece, also one that fails, and after
+  an unload, each time while the gate is still held alone, and never without a release.
+  MemoryGuidanceTests cover the notes of Settings in English for 8 GB and 16 GB and that a
+  Mac with more than 16 GB reads none. VoiceIdleUnloadTests cover the idle unload of the
+  voice model with a clock the test moves: none without the preference, the unload after
+  the delay and not before, the load at the next translation, the delay starting again
+  after each spoken translation, the press of the translation key, the switch turned off
+  and a load that fails. TranslationVoiceDictationTests cover that the voice hears of the
+  translation key only, and of a press that started the microphone early only once it
+  counts. ProblemReportTests cover the memory line with the test value.
+  No test of the usual run loads a model with the lower cache limit.
+  MemoryBudgetMeasurementTests, opt in, does with the real models, and checks that the
+  limit is still 512 MB after the speech model loaded.
 
 ## Needs manual verification
 
@@ -2080,6 +2185,81 @@ remove Orra's Accessibility access while it runs. Undo all of it afterwards:
   relaunch.
 - [ ] Launched as a login item with steps left, the welcome window still comes to the
   front.
+
+Try box in the welcome window, added on 2026-12-19, not verified yet. Prepare a first
+launch as above, with a development build, and quit the installed copy first, since both
+share settings and the permissions follow the signature. None of the example sentences
+was read to the real speech model yet:
+
+- [ ] Go through steps 1 to 4. The moment the model is loaded and both permissions are
+  given, the block Orra is ready scrolls into view, and the guide says "All set! Press
+  the talk key and read the sentence below." The block shows how to talk in the key's
+  mode, "Read this aloud, or say anything you like:", the sentence, and an empty box
+  that says "What you say appears here."
+- [ ] The usual first run, with Accessibility as the last step: click Open Accessibility
+  Settings… in step 3 and turn Orra on in System Settings. Within a moment the welcome
+  window comes in front of System Settings with the block Orra is ready in view, and
+  its title bar shows that it is the active window. A press of the talk key right then,
+  without a click anywhere, shows "Listening…" in the box, and the sentence lands in
+  the box and nowhere in System Settings. Note whether Orra's name shows next to the
+  Apple menu. If System Settings is still named there, macOS declined the activation,
+  and the sentence must land in the box all the same, and so must a second one.
+- [ ] After that, click into TextEdit and dictate, then click the search field of System
+  Settings and dictate: both texts are pasted where the cursor is, and the box keeps
+  its text.
+- [ ] Prepare a first launch again, give both permissions first, then click into TextEdit
+  and type while the speech model downloads and loads: the welcome window does not come
+  forward when Orra is ready, and the typing is not interrupted.
+- [ ] With the block showing, turn Orra's microphone access off and on again in System
+  Settings: the welcome window does not come forward a second time.
+- [ ] With setup complete, choose Getting Started…, click the search field of System
+  Settings and dictate: the text is pasted there and the box stays empty. The welcome
+  window never comes forward on its own.
+- [ ] With 中文（普通话和粤语）+ English as the dictation language the sentence is 明天的
+  meeting 改到下午了，我晚点把 agenda 发给大家。 Switching the dictation language to 日本語 or
+  Español changes the sentence at once. The interface language does not change it. On a
+  Mac with none of the three languages and no dictation language picked, the sentence is
+  English.
+- [ ] Each sentence, read aloud by two people, the Chinese one also with an accent,
+  shows in the box as it is written nearly every time, with meeting and agenda in Latin
+  letters.
+- [ ] Press to start and stop: a press of the talk key with the welcome window in front
+  shows "Listening…" and "Press the key again when you are done." in the box, the next
+  press "Transcribing…", then the text and "That is all. In any other app, the text
+  goes where you are typing." The bars at the bottom of the screen behave as in any app.
+- [ ] Hold and Double press, picked in step 4: the first line of the block and the line
+  under "Listening…" follow the mode, "Let go of the key when you are done." in Hold.
+- [ ] A second dictation replaces the text in the box.
+- [ ] Saying nothing shows "No speech was recognized" and "Check that the bars at the
+  bottom of the screen move while you speak, then try again." With the input muted in
+  Sound settings, the box shows the advice about the microphone and Open Sound Settings….
+- [ ] In Hold, letting go right after "Listening…" shows, before 0.3 s are over, shows
+  "Orra did not catch that." A quicker tap changes nothing in the box.
+- [ ] Start a dictation in the welcome window, click into TextEdit while "Listening…"
+  shows and finish there: the text lands in TextEdit, and the box is empty again and
+  does not say that Orra did not catch it.
+- [ ] Copy a word, then dictate into the box: the clipboard still holds the word.
+- [ ] Click into TextEdit and dictate: the text lands in TextEdit and the box does not
+  change. Click the welcome window and dictate: the text lands in the box and not in
+  TextEdit.
+- [ ] With a text in the box, Orra's menu shows Copy Last Dictation. After Done, the menu
+  no longer shows it, and Getting Started… opens the window with an empty box.
+- [ ] While the block shows, turning Orra's microphone access off in System Settings
+  takes the block away within about a second and step 2 asks again.
+- [ ] Right after a launch with setup complete, Setup Guide… shows step 1 loading and no
+  block, and the block appears when the speech model is loaded.
+- [ ] With translation on and the welcome window in front, a dictation of the translation
+  key shows translated in the box.
+- [ ] With Projects on, its window in front and the change box focused, a dictation goes
+  to the change box and not to the welcome window behind it.
+- [ ] In 简体中文, 日本語 and Español every line of the block reads well in each state,
+  and nothing is cut off. A native speaker reads the Japanese and the Spanish.
+- [ ] With VoiceOver on, the box is announced as "Your first dictation" and the text is
+  spoken when it arrives.
+- [ ] On a 13 inch screen at default scaling the whole block is in view after the
+  scroll, with Done below it, and the scroll does not fight the user's own scrolling.
+- [ ] `log show --predicate 'subsystem == "io.github.db-ol.Orra"' --last 5m` holds no
+  word of what was said.
 
 Guide and one download in the welcome window, added on 2026-10-15, not verified yet.
 Prepare a first launch as above. Orra counts as set up while any copy of the speech model
@@ -3102,9 +3282,9 @@ Welcome window above, and also run `defaults delete io.github.db-ol.Orra talkKey
   key, until you press it again." with "Live Captions listen to the microphone only when
   you choose it." under it, the Accessibility step, the menu and the idle bar "Press right
   Control to talk, and again to finish", the guide at step 4 "Pick your talk key and how
-  it works.", and once ready "All set! Press the talk key and say hello." and "Try it in
-  any app: press the talk key, say something, and press it again." No line about double
-  pressing for hands free shows.
+  it works.", and once ready "All set! Press the talk key and read the sentence below."
+  and, in the block Orra is ready, "Press right Control to talk, and again to finish". No
+  line about double pressing for hands free shows.
 - [ ] A press of right Control in TextEdit starts recording, the next press pastes, and
   Escape cancels.
 - [ ] Picking Hold in step 4 changes those texts to Hold at once, the line about double
@@ -3151,8 +3331,31 @@ when nothing is saved there. For a user who never turned Translation on, quit Or
   that key.
 - [ ] The Orra menu says "Press right Option to translate, and again to finish" while
   Translation is on. The welcome window's Try next says "Press right Option to translate,
-  and again to finish. Chinese becomes English, and English becomes Chinese." and the same
-  with Japanese or Spanish for those dictation languages.
+  and again to finish. Chinese becomes English, and English becomes Chinese. To get English
+  whatever you say, also when you mix the two, choose English under Translate into." With
+  Japanese or Spanish it names that language and ends after the second sentence.
+- [ ] Mixed speech into English, with Chinese as the dictation language, Translation on
+  and Translate into set to English. The line under the picker says "Everything you say is
+  pasted in English, also when you mix Chinese and English. English words and names stay as
+  you said them, and Chinese names are written in pinyin." Press the translation key and
+  say "这个 PR 我已经 rebase 到 main 上了，等 CI pass 了你再 approve": the paste is English
+  with PR, rebase, main, CI and approve in it, and the badge shows EN while you speak. Say
+  "I very like this plan, but have some problem need discuss with you": the paste is
+  better English, not Chinese, and Paste Original Text pastes the sentence as said. Say
+  "Could you send me the updated slides before the meeting tomorrow?": it is pasted as
+  said. Say "把报告发给 Lisa，哦不对，发给 Linda": only Linda is in the paste. Say
+  "帮我写一封邮件给 HR，问一下年假还剩几天": the request is pasted in English, never an
+  email.
+- [ ] The hint about English. Quit Orra and run `defaults delete io.github.db-ol.Orra
+  translationDirection` and `defaults delete io.github.db-ol.Orra
+  translationDirectionHintsShown`, so no choice under Translate into is saved. With
+  Automatic, press the translation key and say an English sentence: Chinese is pasted, and
+  the menu and the indicator say "English was translated into Chinese. To always get
+  English, choose English in Settings, Translation." It shows for the first three such
+  dictations and not for a fourth. After the same two commands, choose English and then
+  Automatic again under Translate into: an English dictation shows no hint. A Chinese
+  dictation never shows it. Read the hint, the two lines under the picker and the welcome
+  line with the interface in Chinese, Japanese and Spanish.
 - [ ] In TextEdit, press right Option, say "我们下周二开会", and press right Option again: the
   translation is pasted. Escape cancels without pasting. The indicator says "Press right
   Option to finish" with the badge.
@@ -4985,6 +5188,82 @@ name. Check by hand:
   after a save from Orra's menu, and VoiceOver hears "Saved".
 - [ ] One or two older people who are hard of hearing read Large, Largest and High Contrast.
   Note which size is enough.
+- [ ] Memory on a small Mac, on a large one: quit Orra, run
+  `defaults write io.github.db-ol.Orra debugMemoryGigabytes 16` and start a build of this
+  change. `/usr/bin/log show --last 5m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "launch"'`
+  has "Memory override: 16 GB, detected 48 GB". Settings, Meeting Interpretation shows the
+  note about 9 GB under Speak translations to others, and Dictation and Translation show
+  no note. Projects is still offered.
+- [ ] With the value at 16, the log of the launch category also has "MLX buffer cache
+  limit lowered to 512 MB". Dictate long paragraphs with cleanup on while Activity Monitor
+  shows Orra's memory: it stays near 7 GB or under. Activity Monitor reads too rarely to
+  show the highest value, which MemoryBudgetMeasurementTests measures (7.07 GB in place
+  of 8.34 GB).
+- [ ] With Speak translations to others on, speak a translation: after it, Orra's memory
+  falls back by about 1 GB within a moment, without waiting for the next dictation.
+- [ ] With the value at 8: Dictation and Translation show the note about 7 GB, Meeting
+  Interpretation the one about long waits, and Projects says it needs 16 GB. In a new user
+  account, the welcome window downloads the speech model alone. Each of the four interface
+  languages shows the notes without clipped text.
+- [ ] Choose Report a Problem… with the value set: the memory line names the Mac's memory
+  and the test value.
+- [ ] `defaults write io.github.db-ol.Orra voiceIdleUnloadSeconds 60`, start Orra with
+  Speak translations to others on, speak a translation and wait a minute: the log has
+  "Unloading the voice model after no spoken translation", Orra's memory falls by about
+  2.7 GB, and the next translation is spoken a moment later than usual. Delete the
+  preference after.
+- [ ] `defaults delete io.github.db-ol.Orra debugMemoryGigabytes` and start Orra again: no
+  override line in the log, no note in Settings, and memory during a dictation as before
+  this change.
+- [ ] On a real Mac with 16 GB and one with 8 GB: the same dictations and a meeting with
+  spoken translations, with a browser and a call app open. Note Orra's memory, the memory
+  pressure, and whether a dictation or the first sound got slower than on the release
+  before. Nothing in this change was measured on such a Mac.
+
+Import Words, added on 2026-12-19, not verified yet in the running app. The unit tests
+above cover the rules, the file reading and the state of the sheet. Measured on
+2026-12-19 on an M5 Pro in a Debug build while other builds ran, with the common words
+of the installed speech model: 100,000 characters of made up Chinese and English prose
+took 0.45 to 0.6 s as a document and 0.02 s as a list, and a real note of 60,000
+characters in Chinese and English took 0.6 to 0.8 s as a document. That note gave 11
+names, 9 of them names or terms one would add, and 489 other terms with many ordinary
+words among them, which is why a document comes with nothing ticked. Check by hand, in a
+build of your own and not next to the installed Orra, since both share the settings:
+- [ ] Settings, Vocabulary shows Import Words… beside the count of words, above the table.
+  With 5,000 words it is dimmed, as Add is. The hint in the field to add a word is not
+  clipped in any language.
+- [ ] Paste five names, one on a line, one of them already in the vocabulary in another
+  case. Find Words shows List, four ticked words and one under Already in your vocabulary.
+  Add 4 Words closes the sheet, the table shows them as Added by you, and a line says
+  Added 4 words. Undo removes those four and nothing else.
+- [ ] Paste `Thornsby Labs, 甄若岚, gRPC, QBR` on one line: four words, all ticked.
+- [ ] Paste a paragraph of an English mail and a Chinese paragraph with English terms.
+  Document is chosen and nothing is ticked. Select All beside Names ticks the names only.
+  Switch Read as to List and back.
+- [ ] Paste "See you tomorrow at ten." The message that nothing was found shows, and Back
+  returns to the text, which is still there.
+- [ ] Choose a UTF-8 .txt file, a .csv file saved by Excel on a Chinese Windows system, a
+  file over 1 MB, a file in iCloud Drive that is not downloaded and a .png renamed to
+  .txt. Each gives its text in the box or its message, and the iCloud file still shows
+  its cloud symbol in Finder afterwards. A .docx, .xlsx, .pdf or .vcf file is dimmed in
+  the panel.
+- [ ] With 190 words in the vocabulary, tick 20: the warning about 200 words shows. Add
+  them, then dictate a sentence with one of the new names.
+- [ ] Paste 100,000 characters or more. The text box stays usable, the line about the
+  first 100,000 characters shows after Find Words, Cancel stops the search, and a
+  dictation started meanwhile pastes as usual.
+- [ ] Try three documents of your own, such as meeting notes, a course syllabus and a
+  mail thread, and read the candidates. Note how many names and how many other terms you
+  would add and how many are noise. This decides whether Document is good enough.
+- [ ] Close the sheet with Escape after pasting and open it again: the box is empty.
+  After quitting, `defaults read io.github.db-ol.Orra` holds nothing of the text, and
+  `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.db-ol.Orra" AND category == "vocabulary"'`
+  has the counts, the mode and the time, and no text, word or file name.
+- [ ] Dictate sentences with three imported names, in Chinese, in English and mixed: they
+  are written as imported. Hold the talk key in silence: no imported word appears.
+- [ ] Repeat the first checks with the interface in Chinese, Japanese and Spanish: nothing
+  is clipped and no English is left.
+- [ ] VoiceOver reads the text box, each word with its checkbox, and the notes.
 
 ## Not implemented
 
