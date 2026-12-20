@@ -7,6 +7,7 @@ import SwiftUI
 struct TranslationSettings: View {
     let pushToTalk: PushToTalkController
     let cleanup: TextCleanup
+    @Environment(\.macMemory) private var macMemory
 
     var body: some View {
         Form {
@@ -41,6 +42,10 @@ struct TranslationSettings: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Translation uses the local model of Clean Up Text on this Mac, with about 4 GB of memory, also while cleanup is off. A dictation that is too long, or a translation that fails Orra's checks, is pasted as you said it.")
                     Text("Live Captions have their own language, on the Meeting Interpretation page.")
+                    // What the local model costs on a Mac with less than 16 GB.
+                    if let memoryNote = MemoryGuidance.textModel(memory: macMemory) {
+                        Text(verbatim: memoryNote)
+                    }
                 }
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

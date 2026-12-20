@@ -34,6 +34,9 @@ actor Qwen3Engine {
         // dictations. It also raises MLX's wired limit (MetalBudget.pinMemory in
         // speech-swift), so the model's MLX buffers stay wired in memory while Orra runs.
         // That last point is read from the source, not measured.
+        // On a Mac with 16 GB or less, Orra lowers the cache limit first, and speech-swift
+        // keeps the lower of the two, see MemoryBudget.
+        MemoryBudget.current.capCache()
         let loaded = try await Qwen3ASRModel.fromPretrained(modelId: modelID, cacheDir: folder, offlineMode: true)
         // One second of silence before the first dictation. MLX reads the weights only when
         // they are first used. In a benchmark on 2026-10-05, the first launch of a program

@@ -253,6 +253,7 @@ private struct SpeakTranslationRows: View {
     let outputs: [AudioOutput]
     /// Opens the sheet that records a voice sample.
     let record: () -> Void
+    @Environment(\.macMemory) private var macMemory
 
     var body: some View {
         Group {
@@ -276,6 +277,11 @@ private struct SpeakTranslationRows: View {
                 note(Text("This build of Orra has no voice model."))
             } else if !translationIsOn {
                 note(Text("Turn on Translation on the Translation page to use this."))
+            }
+            // What the voice model costs on a Mac with 16 GB or less, on or off, so the
+            // user reads it before turning the switch on.
+            if speech.canSpeak, let memoryNote = MemoryGuidance.speakTranslations(memory: macMemory) {
+                note(Text(verbatim: memoryNote))
             }
             if !speech.engineChoices.isEmpty {
                 Picker(selection: Binding(

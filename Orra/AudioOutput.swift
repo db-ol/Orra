@@ -161,6 +161,12 @@ nonisolated enum SpeechPreference {
     static let voiceModelKey = "speakTranslationVoiceModel"
     static let checksWordsKey = "speakTranslationChecksWords"
     static let remembersVoiceKey = "speakTranslationRemembersVoice"
+    /// How long the voice model stays loaded without a spoken translation. No setting in
+    /// the interface, and not set for anyone: the model stays loaded while Speak
+    /// translations is on, as before. For tests on a Mac with little memory,
+    /// `defaults write io.github.db-ol.Orra voiceIdleUnloadSeconds 300` unloads it after 5
+    /// minutes, and the next press of the translation key loads it again.
+    static let idleUnloadKey = "voiceIdleUnloadSeconds"
     /// Whether the word check is on until the user turns it on or off, see SpeechWordCheck.
     /// On: in the benchmark it failed no good sentence, caught sentences that said other
     /// words, and added about 0.15 s per sentence.
@@ -205,6 +211,12 @@ nonisolated enum SpeechPreference {
 
     static func saveChecksWords(_ on: Bool, to defaults: UserDefaults = .standard) {
         defaults.set(on, forKey: checksWordsKey)
+    }
+
+    /// The idle unload of the voice model, nil to keep it loaded, also for 0.
+    static func idleUnloadDelay(in defaults: UserDefaults = .standard) -> Duration? {
+        let seconds = defaults.double(forKey: idleUnloadKey)
+        return seconds > 0 ? .seconds(seconds) : nil
     }
 
     /// Remember my voice, off until the user turns it on.

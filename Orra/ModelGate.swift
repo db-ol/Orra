@@ -402,10 +402,15 @@ extension CleanupEngine {
 nonisolated struct ExclusiveSynthesizer: SpeechSynthesizer {
     let inner: any SpeechSynthesizer
     let gate: ModelGate
+    /// Gives back the buffers the voice model left in MLX's cache, see MemoryBudget. It
+    /// runs after each piece the model made and after an unload, while this still holds
+    /// the gate alone, so no other model works meanwhile. Nil for nothing.
+    let releaseCache: (@Sendable () -> Void)?
 
-    init(_ inner: any SpeechSynthesizer, gate: ModelGate = .live) {
+    init(_ inner: any SpeechSynthesizer, gate: ModelGate = .live, releaseCache: (@Sendable () -> Void)? = nil) {
         self.inner = inner
         self.gate = gate
+        self.releaseCache = releaseCache
     }
 
     func load(model: URL, codec: URL) async throws {
@@ -413,7 +418,10 @@ nonisolated struct ExclusiveSynthesizer: SpeechSynthesizer {
     }
 
     func unload() async {
-        await gate.runEvenIfCancelled(.exclusive) { await inner.unload() }
+        await gate.runEvenIfCancelled(.exclusive) {
+            await inner.unload()
+            releaseCache?()
+        }
     }
 
     func forgetVoice() async {
@@ -426,7 +434,7 @@ nonisolated struct ExclusiveSynthesizer: SpeechSynthesizer {
 
     func speak(_ text: String, in language: TranslationTarget, voice: VoiceSample?) -> AsyncThrowingStream<SpokenAudio, any Error> {
         let (stream, continuation) = AsyncThrowingStream<SpokenAudio, any Error>.makeStream()
-        let waiting = Task { [inner, gate] in
+        let waiting = Task { [inner, gate, releaseCache] in
             do {
                 try await gate.acquire(.exclusive)
             } catch {
@@ -443,6 +451,8 @@ nonisolated struct ExclusiveSynthesizer: SpeechSynthesizer {
             // after the reader left are dropped.
             Task {
                 let failure: (any Error)? = await gate.holding(.exclusive) {
+                    // The model is done with the piece when its stream ends, either way.
+                    defer { releaseCache?() }
                     do {
                         for try await part in inner.speak(text, in: language, voice: voice) {
                             continuation.yield(part)

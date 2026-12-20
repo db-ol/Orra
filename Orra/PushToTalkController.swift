@@ -1150,6 +1150,7 @@ final class PushToTalkController {
             // Before the reservation, so captions and Projects take a call that waits at
             // the model gate out of it first, see EngineTurns.whenDictationStarts.
             cleanup.dictationStarted()
+            prepareVoice()
             reserveModelGate()
             startReadingScreen()
             startLiveText()
@@ -1185,6 +1186,7 @@ final class PushToTalkController {
             // speaks, for cleanup and for translation. Before the reservation, so captions
             // and Projects take a call that waits at the model gate out of it first.
             cleanup.dictationStarted()
+            prepareVoice()
             reserveModelGate()
             startRecording(cueDelay: transition == .startedHandsFree ? .zero : listeningCueDelay)
         case .awaitingSecondPress:
@@ -1465,6 +1467,13 @@ final class PushToTalkController {
             ProcessInfo.processInfo.endActivity(userActivity)
         }
         userActivity = nil
+    }
+
+    /// A dictation of the translation key began: tells the voice of Speak translations, see
+    /// TranslationVoice.prepare. Nothing for the talk key, whose text is never spoken.
+    private func prepareVoice() {
+        guard holdTranslation != nil, voice.speaks() else { return }
+        voice.prepare()
     }
 
     private func reserveModelGate() {

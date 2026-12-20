@@ -569,7 +569,7 @@ final class TextCleanup {
         captionsOn: @escaping () -> Bool,
         memoryPressure: @escaping () -> ProjectsMemoryPressure.Level,
         voiceLoaded: @escaping () -> Bool,
-        physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
+        physicalMemory: UInt64 = MacMemory.physical
     ) -> ProjectsModelEnvironment {
         ProjectsModelEnvironment(
             startJob: engine.startJob,

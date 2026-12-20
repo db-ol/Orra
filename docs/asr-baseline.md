@@ -163,6 +163,56 @@ unless the line says otherwise:
 - On this M5 Pro every engine stays far under 1 s for a 10 s clip, except Fun-ASR-Nano at
   its worst.
 
+## Memory on a Mac with 16 GB or less
+
+Measured on 2026-12-19 on the M5 Pro with 48 GB, in a Release build in the test host, with
+the footprint Activity Monitor shows (`ri_phys_footprint`). The app adds its windows and
+menus on top. None of these numbers is from a Mac with 8 or 16 GB.
+
+On a Mac with 16 GB or less Orra lowers MLX's buffer cache limit to 512 MB before a model
+loads and clears the cache after each spoken translation (MemoryBudget). A Mac with more
+than 16 GB keeps what it had. MemoryBudgetMeasurementTests ran the real speech, cleanup
+and voice models through the app's own code with each budget, one process each, and read
+the footprint every 2 ms for the highest value:
+
+| | More than 16 GB (as before) | 16 GB or less |
+|---|---|---|
+| MLX cache limit after the speech model loaded | 4.29 GB | 0.54 GB |
+| Speech model at rest | 2.62 GB | 2.62 GB |
+| Dictation with the speech model alone, 16 FLEURS clips of 4 to 15 s, highest | 4.75 GB | 4.09 GB |
+| Same, median time of a clip | 0.255 s | 0.256 s |
+| Speech and cleanup models at rest, with the translation and Polish prompt caches | 5.61 GB | 5.63 GB |
+| Dictation, cleanup, translation and Polish in turns, highest | 8.34 GB | 7.07 GB |
+| Same, median times: speech, cleanup, translation, Polish, long cleanup | 0.249, 0.241, 0.553, 0.320, 0.307 s | 0.245, 0.241, 0.551, 0.321, 0.304 s |
+| All three models while the voice speaks, highest | 9.22 GB | 8.76 GB |
+| All three at rest after a spoken piece | 8.33 GB | 7.28 GB |
+| Voice, first sound of a streamed piece, median of 4 | 0.028 s | 0.033 s |
+| Voice unloaded again, at rest | 5.51 GB | 5.53 GB |
+| Voice loaded again, then first sound | 0.618 s, 0.040 s | 0.594 s, 0.035 s |
+
+- MLX keeps freed buffers in a cache for reuse. speech-swift sets its limit to 4 GiB when the
+  speech model loads, or a quarter of the memory on a Mac with less than 16 GB, and keeps a
+  lower limit it finds, which the first row shows.
+- An earlier sweep on the same day set the limit by hand and read the footprint after each
+  clip only, so its values are lower than the highest ones above. Speech model alone at
+  4 GB, 2 GB, 1 GB, 512 MB and 128 MB: 4.33, 4.56, 3.69, 3.20 and 2.85 GB, with median
+  times of 0.303, 0.305, 0.296, 0.321 and 0.301 s, and 0.286 s at 4 GB again, which is run
+  to run noise. Speech and cleanup models in turns at 4 GB, 1 GB, 512 MB and 128 MB,
+  sampled every 2 ms: 7.73, 7.18, 7.02 and 6.62 GB, with cleanup at 0.242, 0.242, 0.249 and
+  0.252 s, translation at 0.555, 0.553, 0.552 and 0.551 s and Polish at 0.319, 0.321,
+  0.320 and 0.321 s. 512 MB was chosen over 128 MB to leave more room on a slower GPU,
+  which may pay more for allocating buffers again. Not measured.
+- The voice model leaves about 1.1 GB in the cache after it speaks, until the next
+  dictation clears it. The clear after each spoken piece runs while the voice still holds
+  the model gate alone.
+- Loads, for the idle unloads: the cleanup model loaded again in 1.72 to 1.88 s in the
+  installed app (three loads from the log of 2026-12-16 and 2026-12-18), and in 3.97 s as
+  the first load of a process. The voice model loaded again in 0.59 to 0.76 s with its
+  files still in the file cache, and in 3.39 s as the first load of a process. The speech
+  model, which Orra never unloads, loaded again in 0.47 to 0.48 s, and in 3.29 s as the
+  first load. A Mac that is short of memory loses the file cache first, so a load there is
+  closer to a first load.
+
 ## Limits
 
 - Read speech and Hong Kong conversational speech, not the maintainer's voice, mic or

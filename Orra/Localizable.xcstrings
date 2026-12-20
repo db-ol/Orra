@@ -21938,6 +21938,28 @@
         }
       }
     },
+    "This Mac has %lld GB of memory. With cleanup, Polish or Translation on, Orra uses up to about 7 GB while you dictate, so other apps may slow down." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta Mac tiene %lld GB de memoria. Con la limpieza, el pulido o Traducción activados, Orra usa hasta unos 7 GB mientras dictas, así que otras apps pueden volverse más lentas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのメモリは%lld GBです。整文、推敲、または翻訳をオンにすると、音声入力中にOrraが最大で約7 GBを使用するため、ほかのアプリの動作が遅くなることがあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 有 %lld GB 内存。打开整理、润色或翻译后，听写时 Orra 最多会占用约 7 GB，其他 App 可能变慢。"
+          }
+        }
+      }
+    },
     "This Mac is offline. Connect to the internet, then try again." : {
       "localizations" : {
         "es-419" : {
@@ -23807,6 +23829,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“按住”用法下，打开连按两下的开关后，快速连按两下翻译键，松开后会继续录音。"
+          }
+        }
+      }
+    },
+    "With Speak translations to others on, Orra uses up to about 9 GB of memory, and this Mac has %lld GB. Expect long waits, and other apps may stall." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Leer traducciones a los demás activado, Orra usa hasta unos 9 GB de memoria, y esta Mac tiene %lld GB. Espera demoras largas, y otras apps pueden dejar de responder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“翻訳を相手に読み上げる”をオンにすると、Orraは最大で約9 GBのメモリを使用しますが、このMacのメモリは%lld GBです。待ち時間が長くなり、ほかのアプリが止まることがあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“为对方朗读译文”后，Orra 最多会占用约 9 GB 内存，而这台 Mac 只有 %lld GB。等待时间会很长，其他 App 可能卡住。"
+          }
+        }
+      }
+    },
+    "With Speak translations to others on, Orra uses up to about 9 GB of this Mac's %lld GB of memory. Close the apps you do not need during a meeting." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Leer traducciones a los demás activado, Orra usa hasta unos 9 GB de los %lld GB de memoria de esta Mac. Cierra las apps que no necesites durante una reunión."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“翻訳を相手に読み上げる”をオンにすると、OrraはこのMacのメモリ%lld GBのうち最大で約9 GBを使用します。会議中は使わないアプリを終了してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“为对方朗读译文”后，Orra 最多会占用这台 Mac %lld GB 内存中的约 9 GB。开会时请关掉用不到的 App。"
           }
         }
       }

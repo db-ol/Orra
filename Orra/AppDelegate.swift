@@ -92,7 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         folders: { [voiceModels] in voiceModels.folders },
         settings: .load(),
         save: { $0.save() },
-        voiceFile: .live
+        voiceFile: .live,
+        idleUnloadDelay: SpeechPreference.idleUnloadDelay()
     )
     /// Meeting captions, off at every launch, listening to what the Mac plays until the
     /// user chooses the microphone. They watch the screen lock, except in the copy of Orra
@@ -131,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var captionWindow = CaptionWindow(captions: captions, pushToTalk: pushToTalk, cleanup: cleanup, turns: turns)
     /// Projects, off until the user turns it on in Settings, and only in builds that show
     /// it. Reading the switch starts nothing.
-    let projects = ProjectsSwitch()
+    let projects = ProjectsSwitch(physicalMemory: MacMemory.physical)
     /// The Mail mailboxes Projects reads, which Settings shows and the scan reads. Creating
     /// it reads only the preferences.
     let mailChoice = MailChoice()
@@ -529,6 +530,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the launch was a default one is logged for the login test, nothing reads it yet.
         let launchedAtLogin = LaunchWindow.isLoginLaunch(NSAppleEventManager.shared().currentAppleEvent)
         let defaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool
+        if MacMemory.isOverridden {
+            Logger.launch.notice("Memory override: \(CleanupDefault.gigabytes(MacMemory.physical), privacy: .public) GB, detected \(CleanupDefault.gigabytes(MacMemory.detected), privacy: .public) GB")
+        }
         // Checks only once the user allowed it, so launching stays offline until then.
         updater.start()
         // The installer is what loads the speech model: at launch when the model is in
