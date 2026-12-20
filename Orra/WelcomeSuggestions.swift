@@ -82,7 +82,7 @@ nonisolated struct WelcomeSuggestion: Equatable, Sendable, Identifiable {
             // How to use the key in its mode, such as "Press right Option to translate, and
             // again to finish", then what comes out.
             line = switch language {
-            case .chinese: text("\(translateHint). Chinese becomes English, and English becomes Chinese.")
+            case .chinese: text("\(translateHint). Chinese becomes English, and English becomes Chinese. To get English whatever you say, also when you mix the two, choose English under Translate into.")
             case .japanese: text("\(translateHint). Japanese becomes English, and English becomes Japanese.")
             case .spanish: text("\(translateHint). Spanish becomes English, and English becomes Spanish.")
             }

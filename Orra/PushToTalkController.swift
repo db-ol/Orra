@@ -617,6 +617,17 @@ final class PushToTalkController {
         return .added
     }
 
+    /// Adds the words the user ticked in Import Words, dated now, and saves once. Returns
+    /// the words it added, in the order given: not the ones that were already there, and
+    /// none beyond the sanity cap, `Vocabulary.maximumCount`.
+    @discardableResult
+    func importIntoVocabulary(_ terms: [String]) -> [String] {
+        let words = Vocabulary.importing(terms, into: vocabulary, at: now())
+        let added = words.dropFirst(vocabulary.count).reversed().map(\.text)
+        setVocabulary(words)
+        return Array(added)
+    }
+
     /// Takes the words out of the vocabulary, ignoring case.
     func removeFromVocabulary(_ terms: some Sequence<String>) {
         setVocabulary(Vocabulary.removing(terms, from: vocabulary))
@@ -1937,13 +1948,27 @@ final class PushToTalkController {
         }
     }
 
+    /// Forgets the latest dictation when `text` is what it pasted or its original, so the
+    /// menu offers neither Copy Last Dictation nor Paste Original Text for it, and learning
+    /// stops following it. The welcome window calls this when it closes, for the text its
+    /// try box took, which is to leave nothing behind. A later dictation is left alone.
+    func forgetLastDictation(_ text: String) {
+        guard lastTranscript == text || originalText == text else { return }
+        if let lastTranscript {
+            onPasteOriginal(lastTranscript)
+        }
+        lastTranscript = nil
+        originalText = nil
+    }
+
     /// The translation of a dictation of the translation key and its target language, or
     /// nil when the translation step did not run: not a dictation of the translation key,
     /// the model not ready, also after a bounded wait for a load the press of the key
     /// started, the text too long, or nothing in it to translate, such as digits only. The
     /// step's result holds the text without translation whenever the translation cannot be
     /// used. Every case that pastes the text untranslated, other than one with nothing to
-    /// translate or already in the target language, leaves a notice that says so. Without
+    /// translate or already in the target language, leaves a notice that says so, and a
+    /// translation of English under Automatic may leave the hint about English. Without
     /// `cleansUp`, the model's cleanup of the text never stands in for the translation.
     /// `spoken` is the dictation language the text was transcribed in, and the direction
     /// acts as it does for that language, see TranslationDirection.effective(for:).
@@ -1967,7 +1992,23 @@ final class PushToTalkController {
         case .unreadable, .heldBack, .timedOut, .failed:
             addNotice(String(localized: "This dictation was pasted without translation."))
         }
+        // Automatic sent an English dictation into the dictation language. A user who never
+        // picked under Translate into may have wanted better English, so the first few such
+        // dictations say where that choice is, see TranslationDirectionHint.
+        if result.outcome == .translated, plan.source == .english, cue.direction.effective(for: spoken) == .automatic, translation.takeDirectionHint() {
+            addNotice(Self.directionHint(for: spoken))
+        }
         return (result, plan.route.target)
+    }
+
+    /// What the menu and the indicator say when Automatic translated an English dictation
+    /// into the dictation language, for a user who never picked under Translate into.
+    private static func directionHint(for language: DictationLanguage) -> String {
+        switch language {
+        case .chinese: String(localized: "English was translated into Chinese. To always get English, choose English in Settings, Translation.")
+        case .japanese: String(localized: "English was translated into Japanese. To always get English, choose English in Settings, Translation.")
+        case .spanish: String(localized: "English was translated into Spanish. To always get English, choose English in Settings, Translation.")
+        }
     }
 
     /// The polish of a dictation of the talk key while Polish is on, or nil when there is

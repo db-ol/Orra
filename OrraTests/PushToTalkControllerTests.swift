@@ -1969,6 +1969,39 @@ struct PushToTalkControllerTests {
         #expect(controller.vocabulary.count == Vocabulary.maximumCount)
     }
 
+    /// Import Words adds its words with one save, returns the ones it added in the order
+    /// given, leaves the words that were there as they were, and adds nothing at the cap.
+    @Test func anImportSavesOnceAndReturnsOnlyTheWordsItAdded() {
+        var saved: [[VocabularyWord]] = []
+        let added = Date(timeIntervalSince1970: 1_000)
+        let pasteTime = Date(timeIntervalSince1970: 5_000)
+        let controller = PushToTalkController(
+            capture: mic.capture,
+            transcription: speech.transcription,
+            insert: inserter.insert,
+            vocabulary: vocabularyWords("Orra", added: added),
+            saveVocabulary: { saved.append($0) },
+            dictationLanguage: .chinese,
+            now: { pasteTime }
+        )
+        #expect(controller.importIntoVocabulary(["Quorvia", "ORRA", "甄若岚", "quorvia", "  "]) == ["Quorvia", "甄若岚"])
+        #expect(saved.count == 1)
+        #expect(saved.last == controller.vocabulary)
+        #expect(controller.vocabulary.first == VocabularyWord("Orra", added: added))
+        #expect(Set(controller.vocabulary.dropFirst()) == [
+            VocabularyWord("Quorvia", added: pasteTime, source: .user),
+            VocabularyWord("甄若岚", added: pasteTime, source: .user),
+        ])
+        // Nothing new: no word added and no save.
+        #expect(controller.importIntoVocabulary(["orra", "Quorvia"]).isEmpty)
+        #expect(controller.importIntoVocabulary([]).isEmpty)
+        #expect(saved.count == 1)
+        controller.setVocabulary((0..<(Vocabulary.maximumCount - 1)).map { VocabularyWord("term\($0)", added: .distantPast) })
+        #expect(controller.importIntoVocabulary(["Velloria", "Tessaro"]) == ["Velloria"])
+        #expect(controller.importIntoVocabulary(["Tessaro"]).isEmpty)
+        #expect(controller.vocabulary.count == Vocabulary.maximumCount)
+    }
+
     private func controller(vocabulary: [String]) async -> PushToTalkController {
         await controller(vocabulary: vocabularyWords(vocabulary))
     }
@@ -2416,6 +2449,8 @@ struct PushToTalkControllerTests {
 
         var ready = true
         var direction = TranslationDirection.automatic
+        /// How many more dictations may carry the hint about English.
+        var hintsLeft = 0
         let shared: Shared
 
         init(answer: String = PushToTalkControllerTests.goodTranslation) {
@@ -2430,6 +2465,11 @@ struct PushToTalkControllerTests {
                     shared.received.withLock { $0.append((text, route)) }
                     if shared.fails.withLock({ $0 }) { throw TestError() }
                     return shared.answer.withLock { $0 }
+                },
+                takeDirectionHint: {
+                    guard self.hintsLeft > 0 else { return false }
+                    self.hintsLeft -= 1
+                    return true
                 }
             )
         }
@@ -2492,6 +2532,91 @@ struct PushToTalkControllerTests {
         #expect(inserter.inserted == ["We have a meeting next Tuesday.", ruled])
         #expect(reported.isEmpty)
         #expect(stopped == ["We have a meeting next Tuesday."])
+    }
+
+    private static let englishHint = "English was translated into Chinese. To always get English, choose English in Settings, Translation."
+    private static let roughEnglish = "I very like this plan, but have some problem."
+    private static let englishIntoChinese = #"{"cleaned": "I very like this plan, but have some problem.", "translation": "我很喜欢这个方案，但有些问题。"}"#
+
+    /// Under Automatic an English dictation goes into Chinese. While hints are left, the
+    /// notice says that English under Translate into always gives English, and the paste
+    /// and Paste Original Text are as without it.
+    @Test func automaticSaysThatEnglishIsAChoiceWhenItTranslatesEnglish() async throws {
+        let translation = FakeTranslation(answer: Self.englishIntoChinese)
+        translation.hintsLeft = 2
+        let controller = await controller(translation: translation)
+        speech.reply = Self.roughEnglish
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(translation.received == ["zh \(Self.roughEnglish)"])
+        #expect(inserter.inserted == ["我很喜欢这个方案，但有些问题。"])
+        #expect(controller.originalText == Self.roughEnglish)
+        #expect(controller.notices == [Self.englishHint])
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(controller.notices == [Self.englishHint])
+        // No hint is left.
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(controller.notices == [])
+        #expect(inserter.inserted.count == 3)
+    }
+
+    /// The hint is only for English that Automatic translated: not for Chinese into
+    /// English, not under a fixed choice, not for the talk key and not for a translation
+    /// that was not pasted. None of these uses a hint up.
+    @Test func theHintAboutEnglishIsOnlyForEnglishUnderAutomatic() async throws {
+        let translation = FakeTranslation()
+        translation.hintsLeft = 1
+        let controller = await controller(translation: translation)
+        // Chinese into English.
+        speech.reply = Self.spoken
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(controller.notices == [])
+        // English under English, which the model repairs.
+        translation.direction = .english
+        translation.shared.answer.withLock { $0 = #"{"cleaned": "I very like this plan.", "translation": "I really like this plan."}"# }
+        speech.reply = "I very like this plan."
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(translation.received.last == "en I very like this plan.")
+        #expect(inserter.inserted.last == "I really like this plan.")
+        #expect(controller.originalText == "I very like this plan.")
+        #expect(controller.notices == [])
+        // English under Chinese.
+        translation.direction = .chinese
+        translation.shared.answer.withLock { $0 = Self.englishIntoChinese }
+        speech.reply = Self.roughEnglish
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(inserter.inserted.last == "我很喜欢这个方案，但有些问题。")
+        #expect(controller.notices == [])
+        // The talk key.
+        translation.direction = .automatic
+        try await mic.dictate(controller)
+        #expect(inserter.inserted.last == Self.roughEnglish)
+        #expect(controller.notices == [])
+        // A translation that fails.
+        translation.shared.fails.withLock { $0 = true }
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(controller.notices == ["This dictation was pasted without translation."])
+        #expect(translation.hintsLeft == 1)
+        // And then the hint, once.
+        translation.shared.fails.withLock { $0 = false }
+        try await mic.dictate(controller, with: .rightOption)
+        #expect(controller.notices == [Self.englishHint])
+        #expect(translation.hintsLeft == 0)
+    }
+
+    /// A user who dictates in Japanese or Spanish gets the hint with that language.
+    @Test func theHintAboutEnglishNamesTheDictationLanguage() async throws {
+        let translation = FakeTranslation(answer: #"{"cleaned": "Can you send me the file?", "translation": "ファイルを送ってもらえますか？"}"#)
+        translation.hintsLeft = 1
+        let japanese = await controller(translation: translation, language: .japanese)
+        speech.reply = "Can you send me the file?"
+        try await mic.dictate(japanese, with: .rightOption)
+        #expect(japanese.notices == ["English was translated into Japanese. To always get English, choose English in Settings, Translation."])
+        translation.shared.answer.withLock { $0 = #"{"cleaned": "Can you send me the report today?", "translation": "¿Me puedes mandar el reporte hoy?"}"# }
+        translation.hintsLeft = 1
+        let spanish = await controller(translation: translation, language: .spanish)
+        speech.reply = "Can you send me the report today?"
+        try await mic.dictate(spanish, with: .rightOption)
+        #expect(spanish.notices == ["English was translated into Spanish. To always get English, choose English in Settings, Translation."])
     }
 
     /// With cleanup on, the translation step does the cleanup, so the cleanup step does

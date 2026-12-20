@@ -198,18 +198,25 @@ struct TranslationModel {
     var direction: () -> TranslationDirection
     /// The model's answer for a transcript and a route, see RewriteEngine.translate.
     var complete: @Sendable (String, TranslationRoute) async throws -> String
+    /// Whether to say, after Automatic translated an English dictation into the dictation
+    /// language, that English under Translate into always gives English. Counts the hint
+    /// when it says yes, see TranslationDirectionHint.
+    var takeDirectionHint: () -> Bool
 
-    /// Without `waitUntilLoaded`, nothing is waited for and `isReady` decides.
+    /// Without `waitUntilLoaded`, nothing is waited for and `isReady` decides. Without
+    /// `takeDirectionHint`, there is never a hint.
     init(
         isReady: @escaping () -> Bool,
         waitUntilLoaded: (() async -> Bool)? = nil,
         direction: @escaping () -> TranslationDirection,
-        complete: @escaping @Sendable (String, TranslationRoute) async throws -> String
+        complete: @escaping @Sendable (String, TranslationRoute) async throws -> String,
+        takeDirectionHint: @escaping () -> Bool = { false }
     ) {
         self.isReady = isReady
         self.waitUntilLoaded = waitUntilLoaded ?? { isReady() }
         self.direction = direction
         self.complete = complete
+        self.takeDirectionHint = takeDirectionHint
     }
 
     /// No translation, for tests and previews.

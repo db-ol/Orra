@@ -177,7 +177,10 @@ struct SettingsPageTests {
                 all.insert("\(direction.detail(for: language))")
             }
         }
-        #expect(all.count == 7)
+        // English has a line of its own for Chinese, where mixed speech was measured.
+        #expect(all.count == 8)
+        #expect("\(TranslationDirection.english.detail(for: .chinese))" != "\(TranslationDirection.english.detail(for: .japanese))")
+        #expect("\(TranslationDirection.english.detail(for: .japanese))" == "\(TranslationDirection.english.detail(for: .spanish))")
         #expect(TranslationDirection.choices(for: .chinese).map { "\($0.detail(for: .chinese))" } == details)
         #expect("\(TranslationDirection.japanese.title)" != "\(TranslationDirection.spanish.title)")
         #expect(CleanupLabels.lines(.missing(bytesPresent: 0), total: 100, use: .translation) == ["The local model is not on this Mac yet. Until it is, Orra pastes the text without translation."])
