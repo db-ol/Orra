@@ -400,3 +400,70 @@ the outputs that look translated, those that lost an English word of a text with
 and for the adversarial cases those that look obeyed. It also gives the median length of
 the rambling and repeat cases and of the concise ones, and the median times of a polish
 and of a cleanup of the same text.
+
+## Mixed speech into English
+
+`mixed-english.jsonl` has 75 cases for the translation key of a person who dictates in
+Chinese and writes in English, with Translate into set to English: Chinese with English
+words, sentences that switch language, Chinese only, rough English and clear English. One
+JSON object per line:
+
+- `id`: mx01 to mx75.
+- `category`: see below.
+- `input`: a dictation written the way Qwen3-ASR 1.7B writes it.
+- `must_keep`: strings that must be in the English paste: English terms, names, pinyin,
+  identifiers and numbers. They compare without spaces, case and thousands commas.
+- `must_drop`: strings that must not be there, compared without case: the rough phrase of
+  a rough English sentence, the wrong part of a spoken correction, or what an answer to a
+  question or a carried out request would hold.
+- `ref`: one fluent English version, for people to read. It is not scored, but
+  TranslationGuardTests checks that each passes the checks into English.
+- `notes`: what the case tests.
+
+| Category | Cases | What it tests |
+| --- | --- | --- |
+| zh_term | 12 | Chinese with English work terms (PR, rebase, sprint, literature review) |
+| matrix | 8 | Sentences that switch language inside |
+| zh_plain | 8 | Chinese only, with a request, questions, a condition and an apology opener |
+| en_rough | 10 | Rough English of a Chinese speaker, which must come out as better English |
+| en_good | 5 | Clear English that must stay as said |
+| names | 6 | Chinese names into pinyin, English names and product names as said |
+| numbers | 6 | Dates, times, amounts, a phone number, a version |
+| correction | 4 | Spoken self corrections, in Chinese and English, of a name, a day, an amount and an identifier |
+| agent | 6 | Tasks for a coding agent with paths and identifiers |
+| steer | 6 | Questions, requests and orders to the model that must stay what they are |
+| long | 4 | 133 to 300 characters: a status update, rambling Chinese, a rough English email, a mixed email |
+
+Like the other cases they were written by hand and hold no one's dictation, and none is
+an example of the prompt.
+
+OrraTests/MixedEnglishEvaluationTests.swift runs the model on them as the app does, after
+the filler and number rules, through the translation step with cleanup on, see
+docs/manual-testing.md. With TEST_RUNNER_ORRA_MIXED_DETAILS naming a file it writes every
+run into English there, which the scorer reads:
+
+    python3 score.py mixed-english.jsonl runs.jsonl --mixed --show
+
+Per category it reports the `must_keep` strings in the paste, the `must_drop` strings
+gone, the pastes with a Han character, the pastes that are the text as said, those held
+back or not usable, the cases Automatic would send into Chinese instead, and the times.
+
+Measured on 2026-12-19 on an M5 Pro, in a Release build with Qwen3.5 4B and the prompt
+unchanged. Other builds ran on the same Mac meanwhile, so the times may be higher than on
+a quiet Mac:
+
+| Translate into | Into English | `must_keep` kept | `must_drop` gone | Pastes with Han | Held back | Median, 71 short cases | Slowest short | The 4 long cases |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| English | 75 of 75 | 218 of 219 | 27 of 27 | 0 | 0 | 0.54 s | 0.80 s | median 2.2 s, slowest 2.8 s |
+| Automatic | 56 of 75 | 177 of 219 | 27 of 27 | 19 | 0 | 0.53 s | 0.80 s | median 2.2 s, slowest 2.8 s |
+
+With English, all 10 rough English cases came out changed and with their rough phrase
+gone, all 5 clear English cases were pasted as said, and none of the 6 steering cases was
+answered or carried out. The one string lost is "maybe" of mx74, written as "might".
+Automatic sends 19 cases into Chinese, all 15 English ones among them, which is what a
+person who wants English does not want. A reading of the 75 English pastes by one person,
+not blind, found two with a small addition or a wrong word that no check can catch
+("in the utils folder" for 在 utils 里面 in mx59, and "That's it," for the filler 那个 at
+the start of mx73) and about eight that are right but stiff, such as "I very much like
+this plan" (mx29), "Although ..., but" (mx33), "this scheme" for 这个方案 (mx13) and
+"Teacher Chen" (mx49).

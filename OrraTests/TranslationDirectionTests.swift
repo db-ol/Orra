@@ -71,6 +71,41 @@ struct TranslationDirectionTests {
         }
     }
 
+    /// The mixed cases of Tools/rewrite-eval/mixed-english.jsonl, after the filler and
+    /// number rules as the app runs them. English under Translate into sends every one
+    /// into English. Automatic sends the English and mostly English ones into Chinese,
+    /// every rough English case among them, which is why the picker and the hint point at
+    /// English. A change of the rule shows here.
+    @Test func automaticSendsTheEnglishMixedCasesIntoChinese() throws {
+        let cases = try MixedEnglishCases.all()
+        #expect(cases.count == 75)
+        for item in cases {
+            #expect(TranslationDirection.english.target(for: item.source) == .english, "\(item.id)")
+        }
+        let intoChinese = cases.filter { TranslationDirection.automatic.target(for: $0.source) == .chinese }
+        #expect(intoChinese.filter { $0.category == "en_rough" }.count == 10)
+        #expect(intoChinese.filter { $0.category == "en_good" }.count == 5)
+        #expect(intoChinese.filter { !$0.category.hasPrefix("en_") }.map(\.id) == ["mx58", "mx69", "mx71", "mx74"])
+    }
+
+    /// The hint about English shows three times for a user who never picked under
+    /// Translate into, and never once a choice is saved, Automatic too.
+    @Test func theHintShowsThreeTimesUntilAChoiceIsSaved() throws {
+        try withTestDefaults("translation-hint") { defaults in
+            #expect(TranslationDirectionHint.take(from: defaults))
+            #expect(TranslationDirectionHint.take(from: defaults))
+            #expect(TranslationDirectionHint.take(from: defaults))
+            #expect(!TranslationDirectionHint.take(from: defaults))
+            #expect(defaults.integer(forKey: TranslationDirectionHint.defaultsKey) == 3)
+        }
+        try withTestDefaults("translation-hint") { defaults in
+            #expect(TranslationDirectionHint.take(from: defaults))
+            TranslationDirection.automatic.save(to: defaults)
+            #expect(!TranslationDirectionHint.take(from: defaults))
+            #expect(defaults.integer(forKey: TranslationDirectionHint.defaultsKey) == 1)
+        }
+    }
+
     @Test func theSettingIsAutomaticUntilSaved() throws {
         try withTestDefaults("translation") { defaults in
             #expect(TranslationDirection.load(from: defaults) == .automatic)
