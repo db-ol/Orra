@@ -51,8 +51,10 @@ https://db-ol.github.io/Orra/.
   said-words spans, since site.js rebuilds each span from its text.
 - The Features section after the demos has six tiles, two to a row on a wide page: the
   vocabulary, learning from corrections, the two languages, translation, Polish and
-  Transcribe File. Each says in a few sentences what the README says of it. Keep their
-  number even, so the last row is full.
+  Transcribe File. Each says in a few sentences what the README or the user guide says of
+  it. The vocabulary tile names Import Words…, and the translation tile says what English
+  under Translate into does for someone who dictates in Chinese and writes in English.
+  Keep their number even, so the last row is full.
 - The Meeting Interpretation section draws the Live Captions window and a call in HTML and
   CSS. style.css plays it once when each part scrolls into view, through the class that
   site.js adds. Without site.js, or with reduced motion, it shows its last frame.
@@ -75,6 +77,10 @@ https://db-ol.github.io/Orra/.
   preview-label class in style.css, in the word Orra uses in that language. Remove the
   label from all four pages when Projects leaves the preview. The sections after it keep
   the plain and the soft background alternating.
+- The closing section, under its Download button, has a short note in the small text of
+  the version line (the closing-note class in style.css). It says that the welcome window
+  lets you try a first sentence, and what Orra does about memory on a Mac with 16 GB or
+  less, with no numbers, since none was measured on such a Mac.
 - site/icon.png and site/favicon.png are the app icon at 512 and 64 pixels. They are exported
   from Orra/AppIcon.icon with the ictool that ships inside Icon Composer.
 - site/sitemap.xml lists the four pages for search engines, each with the same alternate
@@ -119,12 +125,12 @@ The Download button points to
 https://github.com/db-ol/Orra/releases/latest/download/Orra.dmg, so every release must
 upload a copy of its DMG named Orra.dmg, as docs/releasing.md describes.
 
-The version under the top Download button is plain text, once in each page ("Version 0.7.3",
-"版本 0.7.3", "バージョン0.7.3" and "Versión 0.7.3"), next to the system requirements. After a
+The version under the top Download button is plain text, once in each page ("Version 0.8.0",
+"版本 0.8.0", "バージョン0.8.0" and "Versión 0.8.0"), next to the system requirements. After a
 release is published, change it in all four pages and merge, so the site never names a
 version that is not out yet. To find every place:
 
-    grep -rn "0\.7\.2" site
+    grep -rn "0\.8\.0" site
 
 The Download Orra Microphone link in the Meeting Interpretation section points at
 OrraMicrophone.pkg in the v0.4.0 release, as README.md does. Change it only when a newer

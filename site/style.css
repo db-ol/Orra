@@ -232,7 +232,8 @@ h1 {
   border-radius: 980px;
 }
 
-.version {
+.version,
+.closing-note {
   font-size: 14px;
   color: var(--muted);
   margin: 12px auto 0;
