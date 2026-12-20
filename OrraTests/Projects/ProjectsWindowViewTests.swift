@@ -1436,6 +1436,7 @@ struct ProjectsWindowViewTests {
                 seen.offered.append(words)
                 return seen.takes
             },
+            welcome: { _ in false },
             paste: { text in
                 seen.pasted.append(text)
                 return .pasted

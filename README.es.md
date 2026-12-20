@@ -120,7 +120,7 @@ Orra solo busca una versión nueva después de que se lo permites, y solo la ins
 - La app está firmada con un Developer ID y notariada por Apple, así que se abre sin advertencias.
 - No está en la Mac App Store, porque el entorno aislado (sandbox) de la App Store no permite que una app detecte una tecla en otras apps ni pegue texto en ellas.
 
-Al abrir Orra, una ventana de bienvenida te guía para descargar los modelos, permitir el acceso al micrófono y a Accesibilidad, y elegir tu tecla para hablar y cómo funciona. La [guía del usuario](docs/user-guide.es.md) explica cada función y su configuración.
+Al abrir Orra, una ventana de bienvenida te guía para descargar los modelos, permitir el acceso al micrófono y a Accesibilidad, y elegir tu tecla para hablar y cómo funciona, y luego te deja probar tu primera oración ahí mismo. La [guía del usuario](docs/user-guide.es.md) explica cada función y su configuración.
 
 ## Privacidad
 
