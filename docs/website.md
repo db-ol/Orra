@@ -77,6 +77,19 @@ https://db-ol.github.io/Orra/.
   the plain and the soft background alternating.
 - site/icon.png and site/favicon.png are the app icon at 512 and 64 pixels. They are exported
   from Orra/AppIcon.icon with the ictool that ships inside Icon Composer.
+- site/sitemap.xml lists the four pages for search engines, each with the same alternate
+  links as the head of the pages. It carries no dates, so it changes only when a page is
+  added or the address changes. There is no robots.txt, since a crawler reads it only at
+  the root of the host, which is not this site.
+- The head of each page says what a search result and a shared link show. The title and
+  the description name what people search for: free, dictation or voice input, the Mac,
+  and on the English and Chinese pages Chinese and English mixed in one sentence. The
+  Open Graph tags repeat the title and the description word for word, give the page's own
+  address and its locale, and show site/icon.png by its full address, with a summary
+  Twitter card. A block of JSON-LD data describes Orra as a free Mac app with the same
+  description. It has no version and no rating. Tools/ci/test_site.py, which runs with the
+  rules check, fails when these drift apart, when a page or the sitemap misses an
+  alternate link, or when a page loads something from another server.
 
 The site is plain HTML and CSS with one small script of its own. There is no build step, no
 framework, no web font, no cookie, no analytics and no tracker, and the page loads nothing
@@ -84,7 +97,9 @@ from another server. Keep it that way.
 
 ## Editing
 
-1. Change all four pages together, so they say the same thing.
+1. Change all four pages together, so they say the same thing. A new title or description
+   goes into the title, the description, the Open Graph tags and the JSON-LD block of that
+   page.
 2. Keep every claim in line with README.md, the user guide in docs/user-guide.md and
    docs/privacy.md. Describe what the latest release does, not what is still in a pull
    request. Make up no numbers or quotes.
@@ -128,6 +143,9 @@ To export the icon again after the icon changes:
    the style sheet and the script.
 2. Add an alternate link with the page's hreflang to the head of every page, and a link to
    the page in the top bar and the footer of every other page, in the same order on each.
+   Set og:url, og:locale and inLanguage in the new page, add the page to site/sitemap.xml
+   with its alternate links, add its alternate link to the other entries there, and add it
+   to the pages of Tools/ci/test_site.py.
 3. Link the privacy details in that language, and show the demos in that language as above,
    with its own lang on each line in another language. A language written without spaces
    between words, as Chinese and Japanese are, goes into the rule of site.js that times
@@ -159,4 +177,6 @@ Until Pages uses GitHub Actions as its source, the deploy step of the workflow f
 3. Once the certificate is ready, turn on Enforce HTTPS.
 4. Verify the domain in your account's or organization's Settings > Pages (not the
    repository's), so nobody else can claim it.
-5. Update the canonical and alternate links at the top of every page to the new address.
+5. Update the canonical and alternate links at the top of every page to the new address,
+   and with them og:url, og:image, the addresses in the JSON-LD block, site/sitemap.xml
+   and the address in Tools/ci/test_site.py.

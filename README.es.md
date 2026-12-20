@@ -11,7 +11,7 @@
 <p align="center"><sub><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · Español</sub></p>
 
 <p align="center">
-  <strong>Dictado por voz de código abierto para la Mac.</strong><br>
+  <strong>Dictado por voz gratuito y de código abierto para la Mac.</strong><br>
   Presiona una tecla, habla, vuelve a presionarla y tus palabras aparecen en la app en la que estás escribiendo.<br>
   Tu voz se convierte en texto en tu propia Mac, nunca en un servidor.
 </p>

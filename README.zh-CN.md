@@ -11,8 +11,8 @@
 <p align="center"><sub><a href="README.md">English</a> · 简体中文 · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a></sub></p>
 
 <p align="center">
-  <strong>开源的 Mac 语音输入 App。</strong><br>
-  按一下键开始说话，说完再按一下，文字就会出现在你正在输入的 App 里。<br>
+  <strong>免费开源的 Mac 语音输入 App。</strong><br>
+  按一下键开始说话，中文、英文或者一句话里中英混说都可以，说完再按一下，文字就会出现在你正在输入的 App 里。<br>
   语音在你自己的 Mac 上转成文字，从不经过服务器。
 </p>
 
