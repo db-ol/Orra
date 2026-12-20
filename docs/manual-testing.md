@@ -1164,6 +1164,30 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     the badge texts 译, EN and 中, what VoiceOver reads, and that the indicator draws more
     with the badge than without. With TEST_RUNNER_ORRA_SETTINGS_SNAPSHOTS set, it renders
     the indicator with the badge to PNG files.
+  - Mixed speech into English, added on 2026-12-19. The model, the prompt and the checks
+    are unchanged. The line under Translate into for English, for a user who dictates in
+    Chinese, now says that mixed Chinese and English is pasted in English, the line for
+    Automatic points at English, and so does the welcome window's Try next.
+    TranslationDirectionTests checks, on the 75 cases of
+    Tools/rewrite-eval/mixed-english.jsonl after the filler and number rules, that English
+    sends every one into English and that Automatic sends 19 into Chinese: all 10 rough
+    English ones, all 5 clear English ones, mx58, mx69, mx71 and mx74. It also checks that
+    the hint about English is taken three times at most and never once a choice under
+    Translate into is saved. TranslationGuardTests checks that every reference of the 75
+    cases passes the checks into English, holds every string its case says must stay and
+    none that must go. PushToTalkControllerTests checks with a stand in model that an
+    English dictation Automatic translated into Chinese leaves the notice "English was
+    translated into Chinese. To always get English, choose English in Settings,
+    Translation." while hints are left, with the paste and Paste Original Text as without
+    it, that Chinese into English, English under a fixed choice, the talk key and a failed
+    translation leave none and use none up, and that Japanese and Spanish get the notice
+    with their language. TextCleanupTests checks that the dictation asks for the hint
+    through the translation closures and that there is none without one given.
+    SettingsPageTests checks that English has a line of its own for Chinese and the same
+    line for Japanese and Spanish. MixedEnglishEvaluationTests, opt in with
+    TEST_RUNNER_ORRA_MIXED_EVAL=1 in a Release build, runs the real model on the 75 cases
+    into English and, for the 19, into Chinese as Automatic would, see
+    Tools/rewrite-eval/README.md for its numbers.
   - TranslationDirectionTests checks that the direction rule gives each of 493 texts the
     source language direction.py of the translation benchmark gave it, the 358 it was
     tuned on among them, and that it is wrong on one labelled case only (cm04).
@@ -3261,8 +3285,31 @@ when nothing is saved there. For a user who never turned Translation on, quit Or
   that key.
 - [ ] The Orra menu says "Press right Option to translate, and again to finish" while
   Translation is on. The welcome window's Try next says "Press right Option to translate,
-  and again to finish. Chinese becomes English, and English becomes Chinese." and the same
-  with Japanese or Spanish for those dictation languages.
+  and again to finish. Chinese becomes English, and English becomes Chinese. To get English
+  whatever you say, also when you mix the two, choose English under Translate into." With
+  Japanese or Spanish it names that language and ends after the second sentence.
+- [ ] Mixed speech into English, with Chinese as the dictation language, Translation on
+  and Translate into set to English. The line under the picker says "Everything you say is
+  pasted in English, also when you mix Chinese and English. English words and names stay as
+  you said them, and Chinese names are written in pinyin." Press the translation key and
+  say "这个 PR 我已经 rebase 到 main 上了，等 CI pass 了你再 approve": the paste is English
+  with PR, rebase, main, CI and approve in it, and the badge shows EN while you speak. Say
+  "I very like this plan, but have some problem need discuss with you": the paste is
+  better English, not Chinese, and Paste Original Text pastes the sentence as said. Say
+  "Could you send me the updated slides before the meeting tomorrow?": it is pasted as
+  said. Say "把报告发给 Lisa，哦不对，发给 Linda": only Linda is in the paste. Say
+  "帮我写一封邮件给 HR，问一下年假还剩几天": the request is pasted in English, never an
+  email.
+- [ ] The hint about English. Quit Orra and run `defaults delete io.github.db-ol.Orra
+  translationDirection` and `defaults delete io.github.db-ol.Orra
+  translationDirectionHintsShown`, so no choice under Translate into is saved. With
+  Automatic, press the translation key and say an English sentence: Chinese is pasted, and
+  the menu and the indicator say "English was translated into Chinese. To always get
+  English, choose English in Settings, Translation." It shows for the first three such
+  dictations and not for a fourth. After the same two commands, choose English and then
+  Automatic again under Translate into: an English dictation shows no hint. A Chinese
+  dictation never shows it. Read the hint, the two lines under the picker and the welcome
+  line with the interface in Chinese, Japanese and Spanish.
 - [ ] In TextEdit, press right Option, say "我们下周二开会", and press right Option again: the
   translation is pasted. Escape cancels without pasting. The indicator says "Press right
   Option to finish" with the badge.

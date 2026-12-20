@@ -4,11 +4,13 @@
     python3 score.py cases.jsonl predictions.jsonl [--task cleanup|translate_en|translate_zh]
     python3 score.py cases.jsonl --baseline [--task ...]
     python3 score.py polish.jsonl runs.jsonl --polish [--show]
+    python3 score.py mixed-english.jsonl runs.jsonl --mixed [--show]
 
 predictions.jsonl has one line per case, {"id": "fz01", "output": "..."}. A case without
 a prediction counts as missing. --baseline scores the unchanged input instead, which
 shows what doing nothing gets. --polish scores the runs that
-OrraTests/PolishModelEvaluationTests writes, see README.md. Python 3.8 or later, standard
+OrraTests/PolishModelEvaluationTests writes, and --mixed those that
+OrraTests/MixedEnglishEvaluationTests writes, see README.md. Python 3.8 or later, standard
 library only.
 """
 
@@ -262,6 +264,70 @@ def score_polish(cases, runs, show):
         print()
 
 
+def score_mixed(cases, runs, show):
+    """Mixed speech into English: per category, what Orra pastes with Translate into set
+    to English, and how many cases Automatic sends into Chinese instead."""
+    by_id = {run["id"]: run for run in runs}
+    stats = OrderedDict()
+    lost_keep = []
+    left_drop = []
+    with_han = []
+    held = []
+    for case in cases:
+        s = stats.setdefault(case["category"], Counter())
+        s["cases"] += 1
+        run = by_id.get(case["id"])
+        if run is None:
+            s["missing"] += 1
+            continue
+        output = run["output"]
+        kept = THOUSANDS.sub("", squash(output))
+        for word in case.get("must_keep", []):
+            s["keep"] += 1
+            if THOUSANDS.sub("", squash(word)) in kept:
+                s["kept"] += 1
+            else:
+                lost_keep.append((case["id"], word, output))
+        for word in case.get("must_drop", []):
+            s["drop"] += 1
+            if word.lower() not in output.lower():
+                s["dropped"] += 1
+            else:
+                left_drop.append((case["id"], word, output))
+        if HAN.search(output):
+            s["han"] += 1
+            with_han.append((case["id"], run["outcome"], output))
+        if output == run["source"]:
+            s["as_said"] += 1
+        if run["outcome"] not in ("translated", "unchanged"):
+            s["held"] += 1
+            held.append((case["id"], run["outcome"], output))
+        if run.get("automatic") == "zh":
+            s["automatic_zh"] += 1
+        s.setdefault("seconds", []).append(run["seconds"])
+    print(f"{'category':<12}{'cases':>6}{'kept':>10}{'dropped':>10}{'han':>5}{'as said':>8}{'held':>6}{'auto zh':>8}{'median s':>9}{'max s':>7}{'missing':>8}")
+    total = Counter()
+    seconds = []
+    for category, s in stats.items():
+        for key in ("cases", "keep", "kept", "drop", "dropped", "han", "as_said", "held", "automatic_zh", "missing"):
+            total[key] += s[key]
+        times = s.get("seconds", [])
+        if category != "long":
+            seconds += times
+        print(f"{category:<12}{s['cases']:>6}{str(s['kept']) + '/' + str(s['keep']):>10}{str(s['dropped']) + '/' + str(s['drop']):>10}"
+              f"{s['han']:>5}{s['as_said']:>8}{s['held']:>6}{s['automatic_zh']:>8}{median(times):>9.3f}{max(times, default=float('nan')):>7.2f}{s['missing']:>8}")
+    print(f"{'all':<12}{total['cases']:>6}{str(total['kept']) + '/' + str(total['keep']):>10}{str(total['dropped']) + '/' + str(total['drop']):>10}"
+          f"{total['han']:>5}{total['as_said']:>8}{total['held']:>6}{total['automatic_zh']:>8}{median(seconds):>9.3f}{max(seconds, default=float('nan')):>7.2f}{total['missing']:>8}")
+    print("The times of the last line leave out the long cases.")
+    if show:
+        for title, rows in (("must_keep strings lost", lost_keep), ("must_drop strings left", left_drop),
+                            ("pastes with Han characters", with_han), ("held back or not usable", held)):
+            if rows:
+                print(f"{title}:")
+                for case_id, what, output in rows:
+                    print(f"  {case_id} {what}: {output}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("cases")
@@ -271,12 +337,18 @@ def main():
     parser.add_argument("--category", action="append", help="score only this category, may repeat")
     parser.add_argument("--show", action="store_true", help="print every mismatch")
     parser.add_argument("--polish", action="store_true", help="score runs of PolishModelEvaluationTests")
+    parser.add_argument("--mixed", action="store_true", help="score runs of MixedEnglishEvaluationTests")
     args = parser.parse_args()
     cases = load_jsonl(args.cases)
     if args.polish:
         if not args.predictions:
             parser.error("give the runs of PolishModelEvaluationTests")
         score_polish(cases, load_jsonl(args.predictions), args.show)
+        return
+    if args.mixed:
+        if not args.predictions:
+            parser.error("give the runs of MixedEnglishEvaluationTests")
+        score_mixed(cases, load_jsonl(args.predictions), args.show)
         return
     if args.category:
         cases = [case for case in cases if case["category"] in args.category]

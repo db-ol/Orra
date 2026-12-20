@@ -197,6 +197,26 @@ nonisolated enum TranslationDirection: String, CaseIterable, Sendable {
     private static let word = try! NSRegularExpression(pattern: "[A-Za-z]+(?:['’][A-Za-z]+)*")
 }
 
+/// The hint for a user who never picked under Translate into, where Automatic stays: when
+/// the translation key turned an English dictation into the dictation language, a notice
+/// says that English under Translate into always gives English. A person who speaks
+/// English, or mostly English words, and wants better English would otherwise get the
+/// other language every time. At most `limit` times, and never once a choice is saved,
+/// Automatic too, since then the user has seen the picker.
+nonisolated enum TranslationDirectionHint {
+    static let defaultsKey = "translationDirectionHintsShown"
+    static let limit = 3
+
+    /// Whether to show the hint now. Counts it when so.
+    static func take(from defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: TranslationDirection.defaultsKey) == nil else { return false }
+        let shown = defaults.integer(forKey: defaultsKey)
+        guard shown < limit else { return false }
+        defaults.set(shown + 1, forKey: defaultsKey)
+        return true
+    }
+}
+
 /// Whether the user turned translation on, so the translation key pastes translated text.
 /// Off until they do.
 nonisolated enum TranslationPreference {
