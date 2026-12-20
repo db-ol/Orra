@@ -678,24 +678,24 @@
         }
       }
     },
-    "%@. Chinese becomes English, and English becomes Chinese." : {
+    "%@. Chinese becomes English, and English becomes Chinese. To get English whatever you say, also when you mix the two, choose English under Translate into." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. El chino pasa a inglés y el inglés, a chino."
+            "value" : "%@. El chino pasa a inglés y el inglés, a chino. Para obtener inglés digas lo que digas, también cuando mezclas los dos, elige Inglés en Traducir a."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。中国語は英語に、英語は中国語になります。"
+            "value" : "%@。中国語は英語に、英語は中国語になります。中国語と英語を混ぜて話すときも含めて、話した内容を常に英語にするには、“翻訳先”で“英語”を選択してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。中文变成英文，英文变成中文。"
+            "value" : "%@。中文变成英文，英文变成中文。想让说的内容都变成英文（中英文混着说也一样），请在“翻译成”中选择“英文”。"
           }
         }
       }
@@ -1982,68 +1982,68 @@
         }
       }
     },
-    "All set! Hold the talk key and say hello." : {
+    "All set! Hold the talk key and read the sentence below." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Todo listo! Mantén presionada la tecla para hablar y saluda."
+            "value" : "¡Todo listo! Mantén presionada la tecla para hablar y lee la oración de abajo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "準備ができました。音声入力キーを押したまま、“こんにちは”と話してみてください。"
+            "value" : "準備ができました。音声入力キーを押したまま、下の文を読んでみてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备好了！按住说话键，打个招呼吧。"
+            "value" : "准备好了！按住说话键，读一读下面这句话。"
           }
         }
       }
     },
-    "All set! Press the talk key and say hello." : {
+    "All set! Press the talk key and read the sentence below." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Todo listo! Presiona la tecla para hablar y saluda."
+            "value" : "¡Todo listo! Presiona la tecla para hablar y lee la oración de abajo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "準備ができました。音声入力キーを押して、“こんにちは”と話してみてください。"
+            "value" : "準備ができました。音声入力キーを押して、下の文を読んでみてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备好了！按一下说话键，打个招呼吧。"
+            "value" : "准备好了！按一下说话键，读一读下面这句话。"
           }
         }
       }
     },
-    "All set! Press the talk key twice and say hello." : {
+    "All set! Press the talk key twice and read the sentence below." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Todo listo! Presiona dos veces la tecla para hablar y saluda."
+            "value" : "¡Todo listo! Presiona dos veces la tecla para hablar y lee la oración de abajo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "準備ができました。音声入力キーを2回押して、“こんにちは”と話してみてください。"
+            "value" : "準備ができました。音声入力キーを2回押して、下の文を読んでみてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备好了！连按两下说话键，打个招呼吧。"
+            "value" : "准备好了！连按两下说话键，读一读下面这句话。"
           }
         }
       }
@@ -3613,6 +3613,28 @@
         }
       }
     },
+    "Check that the bars at the bottom of the screen move while you speak, then try again." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que las barras de la parte inferior de la pantalla se muevan mientras hablas y vuelve a intentarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話している間、画面下部の音量バーが動いていることを確認して、もう一度試してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请确认说话时屏幕底部的音量条在跳动，然后再试一次。"
+          }
+        }
+      }
+    },
     "Check the words before speaking" : {
       "localizations" : {
         "es-419" : {
@@ -3745,24 +3767,24 @@
         }
       }
     },
-    "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in." : {
+    "Chinese is translated into English, and English into Chinese. Mixed text goes by the language most of it is in. If you only write in English, choose English." : {
       "localizations" : {
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El chino se traduce al inglés y el inglés, al chino. Un texto mixto se traduce según el idioma que predomina."
+            "value" : "El chino se traduce al inglés y el inglés, al chino. Un texto mixto se traduce según el idioma que predomina. Si solo escribes en inglés, elige Inglés."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中国語は英語に、英語は中国語に翻訳されます。中国語と英語が混在したテキストは、多く含まれている方の言語として扱われます。"
+            "value" : "中国語は英語に、英語は中国語に翻訳されます。中国語と英語が混在したテキストは、多く含まれている方の言語として扱われます。英語だけで書く場合は“英語”を選択してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中文翻译成英文，英文翻译成中文。中英混说时，按说得多的那种语言来判断。"
+            "value" : "中文翻译成英文，英文翻译成中文。中英混说时，按说得多的那种语言来判断。如果你只需要写英文，请选择“英文”。"
           }
         }
       }
@@ -6112,6 +6134,72 @@
         }
       }
     },
+    "English was translated into Chinese. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al chino. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語は中国語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成中文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
+    "English was translated into Japanese. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al japonés. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語は日本語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成日文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
+    "English was translated into Spanish. To always get English, choose English in Settings, Translation." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inglés se tradujo al español. Para obtener siempre inglés, elige Inglés en Configuración > Traducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語はスペイン語に翻訳されました。常に英語にするには、“設定”＞“翻訳”で“英語”を選択してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文已翻译成西班牙文。想始终得到英文，请在“设置 → 翻译”中选择“英文”。"
+          }
+        }
+      }
+    },
     "Enter" : {
       "comment" : "A key name",
       "localizations" : {
@@ -6175,6 +6263,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你说的内容都会以中文粘贴。PR、iPhone 这类常用英文词可能保留英文。"
+          }
+        }
+      }
+    },
+    "Everything you say is pasted in English, also when you mix Chinese and English. English words and names stay as you said them, and Chinese names are written in pinyin." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que dices se pega en inglés, también cuando mezclas chino e inglés. Las palabras y los nombres en inglés quedan como los dijiste, y los nombres chinos se escriben en pinyin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話した内容はすべて英語でペーストされます。中国語と英語を混ぜて話したときも同じです。話した英語の単語や名前はそのまま残り、中国語の人名はピンインで書かれます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的内容都会以英文粘贴，中英文混着说也一样。你说的英文词和名字会保持原样，中文人名写成拼音。"
           }
         }
       }
@@ -9028,6 +9138,28 @@
         }
       }
     },
+    "Let go of the key when you are done." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suelta la tecla cuando termines."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話し終わったらキーを離してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说完后松开按键。"
+          }
+        }
+      }
+    },
     "Let me hear you. Allow the microphone." : {
       "localizations" : {
         "es-419" : {
@@ -9178,6 +9310,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在听取声音样本…"
+          }
+        }
+      }
+    },
+    "Listening…" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escuchando…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聞き取り中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在聆听…"
           }
         }
       }
@@ -12772,6 +12926,28 @@
         }
       }
     },
+    "Orra did not catch that." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra no lo captó."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orraは聞き取れませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orra 没有听清。"
+          }
+        }
+      }
+    },
     "Orra does not paste into password fields. Use Copy Last Dictation." : {
       "localizations" : {
         "es-419" : {
@@ -14380,6 +14556,28 @@
         }
       }
     },
+    "Press the key again when you are done." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presiona la tecla otra vez cuando termines."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話し終わったらもう一度キーを押してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说完后再按一下按键。"
+          }
+        }
+      }
+    },
     "Press the key once to start, and once more to paste. Escape cancels." : {
       "localizations" : {
         "es-419" : {
@@ -15653,6 +15851,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在安静的地方，用平常的声音朗读下面这段话。Orra 最多使用 %lld 秒。"
+          }
+        }
+      }
+    },
+    "Read this aloud, or say anything you like:" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee esto en voz alta o di lo que quieras:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の文を読み上げるか、好きなことを話してください:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朗读下面这句话，或者随便说点什么："
           }
         }
       }
@@ -19236,6 +19456,28 @@
         }
       }
     },
+    "That is all. In any other app, the text goes where you are typing." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso es todo. En cualquier otra app, el texto aparece donde estás escribiendo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これだけです。ほかのアプリでは、入力中の場所にテキストが表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就是这样。在其他 App 中，文字会出现在你正在输入的位置。"
+          }
+        }
+      }
+    },
     "The %@ key can't be the talk key. Holding it would type or do something in the app in front." : {
       "localizations" : {
         "es-419" : {
@@ -22379,72 +22621,6 @@
         }
       }
     },
-    "Try it in any app: hold the talk key, say something, and let go. The text appears where you are typing." : {
-      "localizations" : {
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pruébalo en cualquier app: mantén presionada la tecla para hablar, di algo y suéltala. El texto aparece donde estás escribiendo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どのアプリでも試せます。音声入力キーを押したまま何か話して、指を離してください。入力中の場所にテキストが表示されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在任何 App 中试试：按住说话键，说点什么，然后松开。文字会出现在你正在输入的位置。"
-          }
-        }
-      }
-    },
-    "Try it in any app: press the talk key twice, say something, and press it once more. The text appears where you are typing." : {
-      "localizations" : {
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pruébalo en cualquier app: presiona dos veces la tecla para hablar, di algo y presiónala una vez más. El texto aparece donde estás escribiendo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どのアプリでも試せます。音声入力キーを2回押して何か話し、もう一度押してください。入力中の場所にテキストが表示されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在任何 App 中试试：连按两下说话键，说点什么，再按一下。文字会出现在你正在输入的位置。"
-          }
-        }
-      }
-    },
-    "Try it in any app: press the talk key, say something, and press it again. The text appears where you are typing." : {
-      "localizations" : {
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pruébalo en cualquier app: presiona la tecla para hablar, di algo y vuelve a presionarla. El texto aparece donde estás escribiendo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どのアプリでも試せます。音声入力キーを押して何か話し、もう一度押してください。入力中の場所にテキストが表示されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在任何 App 中试试：按一下说话键，说点什么，再按一下。文字会出现在你正在输入的位置。"
-          }
-        }
-      }
-    },
     "Try Loading Again" : {
       "localizations" : {
         "es-419" : {
@@ -23348,6 +23524,28 @@
         }
       }
     },
+    "What you say appears here." : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que digas aparece aquí."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "話した内容がここに表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的话会显示在这里。"
+          }
+        }
+      }
+    },
     "When it explained this email, Projects gave the model excerpts of these files. Cited in explanation means a point under What it says names one of them as its source." : {
       "localizations" : {
         "es-419" : {
@@ -23851,6 +24049,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一句话里可以混说这两种语言。"
+          }
+        }
+      }
+    },
+    "Your first dictation" : {
+      "localizations" : {
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu primer dictado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初の音声入力"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的第一次听写"
           }
         }
       }

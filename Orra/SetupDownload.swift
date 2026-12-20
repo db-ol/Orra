@@ -385,9 +385,9 @@ nonisolated enum GuideStep: Equatable, Sendable, CaseIterable {
         case .downloading: "Still downloading. It goes on if you close this window."
         case .ready:
             switch talkMode {
-            case .hold: "All set! Hold the talk key and say hello."
-            case .toggle: "All set! Press the talk key and say hello."
-            case .doubleTap: "All set! Press the talk key twice and say hello."
+            case .hold: "All set! Hold the talk key and read the sentence below."
+            case .toggle: "All set! Press the talk key and read the sentence below."
+            case .doubleTap: "All set! Press the talk key twice and read the sentence below."
             }
         }
         resource.locale = locale

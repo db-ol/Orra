@@ -11,8 +11,8 @@
 <p align="center"><sub><a href="README.md">English</a> · 简体中文 · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a></sub></p>
 
 <p align="center">
-  <strong>开源的 Mac 语音输入 App。</strong><br>
-  按一下键开始说话，说完再按一下，文字就会出现在你正在输入的 App 里。<br>
+  <strong>免费开源的 Mac 语音输入 App。</strong><br>
+  按一下键开始说话，中文、英文或者一句话里中英混说都可以，说完再按一下，文字就会出现在你正在输入的 App 里。<br>
   语音在你自己的 Mac 上转成文字，从不经过服务器。
 </p>
 
@@ -120,7 +120,7 @@ Orra 也可以在你说话时把它听到的内容显示在屏幕底部的音量
 - 使用 Developer ID 签名并经过苹果公证，打开时不会出现安全警告。
 - 不在 Mac App Store 上架，因为 App Store 的沙盒不允许 App 在其他 App 里监听按键或粘贴文字。
 
-打开 Orra 后，欢迎窗口会带你下载模型、允许使用麦克风和辅助功能，并选择说话键和它的用法。[使用指南](docs/user-guide.zh-CN.md)介绍了每个功能和它的设置。
+打开 Orra 后，欢迎窗口会带你下载模型、允许使用麦克风和辅助功能，并选择说话键和它的用法，然后可以当场试说第一句话。[使用指南](docs/user-guide.zh-CN.md)介绍了每个功能和它的设置。
 
 ## 隐私
 

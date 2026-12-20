@@ -1191,6 +1191,30 @@ got worse than the baseline or has no result, see docs/release-gate.md.
     the badge texts 译, EN and 中, what VoiceOver reads, and that the indicator draws more
     with the badge than without. With TEST_RUNNER_ORRA_SETTINGS_SNAPSHOTS set, it renders
     the indicator with the badge to PNG files.
+  - Mixed speech into English, added on 2026-12-19. The model, the prompt and the checks
+    are unchanged. The line under Translate into for English, for a user who dictates in
+    Chinese, now says that mixed Chinese and English is pasted in English, the line for
+    Automatic points at English, and so does the welcome window's Try next.
+    TranslationDirectionTests checks, on the 75 cases of
+    Tools/rewrite-eval/mixed-english.jsonl after the filler and number rules, that English
+    sends every one into English and that Automatic sends 19 into Chinese: all 10 rough
+    English ones, all 5 clear English ones, mx58, mx69, mx71 and mx74. It also checks that
+    the hint about English is taken three times at most and never once a choice under
+    Translate into is saved. TranslationGuardTests checks that every reference of the 75
+    cases passes the checks into English, holds every string its case says must stay and
+    none that must go. PushToTalkControllerTests checks with a stand in model that an
+    English dictation Automatic translated into Chinese leaves the notice "English was
+    translated into Chinese. To always get English, choose English in Settings,
+    Translation." while hints are left, with the paste and Paste Original Text as without
+    it, that Chinese into English, English under a fixed choice, the talk key and a failed
+    translation leave none and use none up, and that Japanese and Spanish get the notice
+    with their language. TextCleanupTests checks that the dictation asks for the hint
+    through the translation closures and that there is none without one given.
+    SettingsPageTests checks that English has a line of its own for Chinese and the same
+    line for Japanese and Spanish. MixedEnglishEvaluationTests, opt in with
+    TEST_RUNNER_ORRA_MIXED_EVAL=1 in a Release build, runs the real model on the 75 cases
+    into English and, for the 19, into Chinese as Automatic would, see
+    Tools/rewrite-eval/README.md for its numbers.
   - TranslationDirectionTests checks that the direction rule gives each of 493 texts the
     source language direction.py of the translation benchmark gave it, the 358 it was
     tuned on among them, and that it is wrong on one labelled case only (cm04).
@@ -1724,6 +1748,41 @@ got worse than the baseline or has no result, see docs/release-gate.md.
   and SPI, an Intel MacBook's own keyboard on USB, a mouse that also lists a keyboard
   usage, a headset and a virtual keyboard, the conditions of the keyboard tip, that it
   shows once ever, its text in both languages, and how it waits in the notice queue.
+- WelcomeTryBoxTests cover the try box of the welcome window, added on 2026-12-19, without
+  a microphone, a keyboard tap or a window: the box follows the cues of a dictation from
+  listening to the text, the cue that ends a dictation keeps a text the box took, a
+  second dictation replaces the text, a dictation without speech shows its reason and a
+  short press says that Orra did not catch it, cues of a dictation into another app
+  never move the box, and a dictation the box follows ends also after the user left the
+  window, with its reason when it gave no text and with an empty box when the text was
+  pasted into the other app, also through a controller. The window takes a text only when Orra is active, the window is key and setup
+  is complete, or on a first try with System Settings in front, in all sixteen
+  combinations, and never an empty text. AppDelegate's
+  insertion asks the Projects window, then the welcome window, then pastes, and its cue
+  delivery hands each cue to the indicator, then to the welcome window, one turn of the
+  main queue later. The tests through a controller use a real WelcomeWindow that never
+  makes its NSWindow and is told what is in front, with that insertion and that
+  delivery. When setup turns complete, the window comes to the front only while it is on
+  screen and System Settings is in front, once per opening, and never with another app
+  or the window itself in front or while it is closed. After that moment a dictation
+  with System Settings in front shows "Listening…" in the box and ends there without a
+  paste, also a second one, a dictation with anything else in front ends that, so a
+  later one in System Settings is pasted, and so does closing the window. Without that
+  moment a dictation in System Settings is pasted. Through a
+  controller with a fake microphone and a fake speech model, a dictation with the window
+  in front ends in the box and is never pasted, one with another app in front is pasted
+  and leaves the box alone, closing the window clears the box and has the controller
+  forget the text for Copy Last Dictation and Paste Original Text, and a later dictation
+  into another app is left alone. Each dictation language has its sentence, a Mac with
+  none of the languages gets the English one, and the rules change no sentence, with
+  every rule the controller runs. The guide's line is checked in the four languages.
+  `TEST_RUNNER_ORRA_TRY_BOX_SNAPSHOTS` set to a folder renders the block in each state
+  and language to PNG files. The pictures were read on 2026-12-19. The scroll to the
+  block, the window on screen and VoiceOver are not covered, and neither is whether
+  macOS lets Orra become the active app while System Settings is in front. Three lines
+  that need the real window have no test: the view telling the window that setup turned
+  complete, the window's close observer calling what the tests call, and the call that
+  brings the real window to the front. The checks by hand below cover them.
 
 ## Needs manual verification
 
@@ -2107,6 +2166,81 @@ remove Orra's Accessibility access while it runs. Undo all of it afterwards:
   relaunch.
 - [ ] Launched as a login item with steps left, the welcome window still comes to the
   front.
+
+Try box in the welcome window, added on 2026-12-19, not verified yet. Prepare a first
+launch as above, with a development build, and quit the installed copy first, since both
+share settings and the permissions follow the signature. None of the example sentences
+was read to the real speech model yet:
+
+- [ ] Go through steps 1 to 4. The moment the model is loaded and both permissions are
+  given, the block Orra is ready scrolls into view, and the guide says "All set! Press
+  the talk key and read the sentence below." The block shows how to talk in the key's
+  mode, "Read this aloud, or say anything you like:", the sentence, and an empty box
+  that says "What you say appears here."
+- [ ] The usual first run, with Accessibility as the last step: click Open Accessibility
+  Settings… in step 3 and turn Orra on in System Settings. Within a moment the welcome
+  window comes in front of System Settings with the block Orra is ready in view, and
+  its title bar shows that it is the active window. A press of the talk key right then,
+  without a click anywhere, shows "Listening…" in the box, and the sentence lands in
+  the box and nowhere in System Settings. Note whether Orra's name shows next to the
+  Apple menu. If System Settings is still named there, macOS declined the activation,
+  and the sentence must land in the box all the same, and so must a second one.
+- [ ] After that, click into TextEdit and dictate, then click the search field of System
+  Settings and dictate: both texts are pasted where the cursor is, and the box keeps
+  its text.
+- [ ] Prepare a first launch again, give both permissions first, then click into TextEdit
+  and type while the speech model downloads and loads: the welcome window does not come
+  forward when Orra is ready, and the typing is not interrupted.
+- [ ] With the block showing, turn Orra's microphone access off and on again in System
+  Settings: the welcome window does not come forward a second time.
+- [ ] With setup complete, choose Getting Started…, click the search field of System
+  Settings and dictate: the text is pasted there and the box stays empty. The welcome
+  window never comes forward on its own.
+- [ ] With 中文（普通话和粤语）+ English as the dictation language the sentence is 明天的
+  meeting 改到下午了，我晚点把 agenda 发给大家。 Switching the dictation language to 日本語 or
+  Español changes the sentence at once. The interface language does not change it. On a
+  Mac with none of the three languages and no dictation language picked, the sentence is
+  English.
+- [ ] Each sentence, read aloud by two people, the Chinese one also with an accent,
+  shows in the box as it is written nearly every time, with meeting and agenda in Latin
+  letters.
+- [ ] Press to start and stop: a press of the talk key with the welcome window in front
+  shows "Listening…" and "Press the key again when you are done." in the box, the next
+  press "Transcribing…", then the text and "That is all. In any other app, the text
+  goes where you are typing." The bars at the bottom of the screen behave as in any app.
+- [ ] Hold and Double press, picked in step 4: the first line of the block and the line
+  under "Listening…" follow the mode, "Let go of the key when you are done." in Hold.
+- [ ] A second dictation replaces the text in the box.
+- [ ] Saying nothing shows "No speech was recognized" and "Check that the bars at the
+  bottom of the screen move while you speak, then try again." With the input muted in
+  Sound settings, the box shows the advice about the microphone and Open Sound Settings….
+- [ ] In Hold, letting go right after "Listening…" shows, before 0.3 s are over, shows
+  "Orra did not catch that." A quicker tap changes nothing in the box.
+- [ ] Start a dictation in the welcome window, click into TextEdit while "Listening…"
+  shows and finish there: the text lands in TextEdit, and the box is empty again and
+  does not say that Orra did not catch it.
+- [ ] Copy a word, then dictate into the box: the clipboard still holds the word.
+- [ ] Click into TextEdit and dictate: the text lands in TextEdit and the box does not
+  change. Click the welcome window and dictate: the text lands in the box and not in
+  TextEdit.
+- [ ] With a text in the box, Orra's menu shows Copy Last Dictation. After Done, the menu
+  no longer shows it, and Getting Started… opens the window with an empty box.
+- [ ] While the block shows, turning Orra's microphone access off in System Settings
+  takes the block away within about a second and step 2 asks again.
+- [ ] Right after a launch with setup complete, Setup Guide… shows step 1 loading and no
+  block, and the block appears when the speech model is loaded.
+- [ ] With translation on and the welcome window in front, a dictation of the translation
+  key shows translated in the box.
+- [ ] With Projects on, its window in front and the change box focused, a dictation goes
+  to the change box and not to the welcome window behind it.
+- [ ] In 简体中文, 日本語 and Español every line of the block reads well in each state,
+  and nothing is cut off. A native speaker reads the Japanese and the Spanish.
+- [ ] With VoiceOver on, the box is announced as "Your first dictation" and the text is
+  spoken when it arrives.
+- [ ] On a 13 inch screen at default scaling the whole block is in view after the
+  scroll, with Done below it, and the scroll does not fight the user's own scrolling.
+- [ ] `log show --predicate 'subsystem == "io.github.db-ol.Orra"' --last 5m` holds no
+  word of what was said.
 
 Guide and one download in the welcome window, added on 2026-10-15, not verified yet.
 Prepare a first launch as above. Orra counts as set up while any copy of the speech model
@@ -3129,9 +3263,9 @@ Welcome window above, and also run `defaults delete io.github.db-ol.Orra talkKey
   key, until you press it again." with "Live Captions listen to the microphone only when
   you choose it." under it, the Accessibility step, the menu and the idle bar "Press right
   Control to talk, and again to finish", the guide at step 4 "Pick your talk key and how
-  it works.", and once ready "All set! Press the talk key and say hello." and "Try it in
-  any app: press the talk key, say something, and press it again." No line about double
-  pressing for hands free shows.
+  it works.", and once ready "All set! Press the talk key and read the sentence below."
+  and, in the block Orra is ready, "Press right Control to talk, and again to finish". No
+  line about double pressing for hands free shows.
 - [ ] A press of right Control in TextEdit starts recording, the next press pastes, and
   Escape cancels.
 - [ ] Picking Hold in step 4 changes those texts to Hold at once, the line about double
@@ -3178,8 +3312,31 @@ when nothing is saved there. For a user who never turned Translation on, quit Or
   that key.
 - [ ] The Orra menu says "Press right Option to translate, and again to finish" while
   Translation is on. The welcome window's Try next says "Press right Option to translate,
-  and again to finish. Chinese becomes English, and English becomes Chinese." and the same
-  with Japanese or Spanish for those dictation languages.
+  and again to finish. Chinese becomes English, and English becomes Chinese. To get English
+  whatever you say, also when you mix the two, choose English under Translate into." With
+  Japanese or Spanish it names that language and ends after the second sentence.
+- [ ] Mixed speech into English, with Chinese as the dictation language, Translation on
+  and Translate into set to English. The line under the picker says "Everything you say is
+  pasted in English, also when you mix Chinese and English. English words and names stay as
+  you said them, and Chinese names are written in pinyin." Press the translation key and
+  say "这个 PR 我已经 rebase 到 main 上了，等 CI pass 了你再 approve": the paste is English
+  with PR, rebase, main, CI and approve in it, and the badge shows EN while you speak. Say
+  "I very like this plan, but have some problem need discuss with you": the paste is
+  better English, not Chinese, and Paste Original Text pastes the sentence as said. Say
+  "Could you send me the updated slides before the meeting tomorrow?": it is pasted as
+  said. Say "把报告发给 Lisa，哦不对，发给 Linda": only Linda is in the paste. Say
+  "帮我写一封邮件给 HR，问一下年假还剩几天": the request is pasted in English, never an
+  email.
+- [ ] The hint about English. Quit Orra and run `defaults delete io.github.db-ol.Orra
+  translationDirection` and `defaults delete io.github.db-ol.Orra
+  translationDirectionHintsShown`, so no choice under Translate into is saved. With
+  Automatic, press the translation key and say an English sentence: Chinese is pasted, and
+  the menu and the indicator say "English was translated into Chinese. To always get
+  English, choose English in Settings, Translation." It shows for the first three such
+  dictations and not for a fourth. After the same two commands, choose English and then
+  Automatic again under Translate into: an English dictation shows no hint. A Chinese
+  dictation never shows it. Read the hint, the two lines under the picker and the welcome
+  line with the interface in Chinese, Japanese and Spanish.
 - [ ] In TextEdit, press right Option, say "我们下周二开会", and press right Option again: the
   translation is pasted. Escape cancels without pasting. The indicator says "Press right
   Option to finish" with the badge.

@@ -35,6 +35,17 @@ struct TranslationGuardTests {
         }
     }
 
+    /// Every reference of the mixed cases of Tools/rewrite-eval/mixed-english.jsonl passes
+    /// the checks into English and holds what its case says must stay and nothing of what
+    /// must go, so a fluent English version of mixed speech is not held back.
+    @Test func theReferencesOfTheMixedCasesPassIntoEnglish() throws {
+        for item in try MixedEnglishCases.all() {
+            #expect(Self.check(.english, item.source, item.reference) == "", "\(item.id)")
+            #expect(item.lost(in: item.reference) == [], "\(item.id)")
+            #expect(item.left(in: item.reference) == [], "\(item.id)")
+        }
+    }
+
     @Test func aFaithfulTranslationPasses() {
         #expect(Self.check(.english, "我们下周二开会。", "We have a meeting next Tuesday.") == "")
         #expect(Self.check(.chinese, "Can you send me the PDF?", "你能把 PDF 发给我吗？") == "")
